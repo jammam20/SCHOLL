@@ -10,11 +10,15 @@ class AppAnalytics {
 
   static Future<void> logLoginSuccess() => _analytics.logLogin();
 
-  static Future<void> logChildAdded() => _analytics.logEvent(name: 'child_added');
+  static Future<void> logChildAdded() =>
+      _analytics.logEvent(name: 'child_added');
 
   static Future<void> logTrackingOpened({required String tripId}) => _analytics
       .logEvent(name: 'tracking_opened', parameters: {'trip_id': tripId});
 
-  static Future<void> logNotificationOpened({required String type}) => _analytics
-      .logEvent(name: 'notification_opened', parameters: {'type': type});
+  static Future<void> logNotificationOpened({required String type}) =>
+      _analytics.logEvent(
+        name: 'notification_opened',
+        parameters: {'type': type},
+      );
 }

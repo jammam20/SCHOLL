@@ -108,8 +108,9 @@ class ParentRequestsRepository {
               .map((doc) => ParentRequest.fromMap(doc.id, doc.data()))
               .toList();
           requests.sort(
-            (a, b) => (b.lastMessageAt ?? b.createdAt)
-                .compareTo(a.lastMessageAt ?? a.createdAt),
+            (a, b) => (b.lastMessageAt ?? b.createdAt).compareTo(
+              a.lastMessageAt ?? a.createdAt,
+            ),
           );
           return requests;
         });

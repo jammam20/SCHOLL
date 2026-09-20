@@ -15,7 +15,11 @@ import '../../common/presentation/domain_labels.dart';
 /// plus the student roster to find this parent's children — genuinely
 /// everything currently exposed to this role, not an oversight.
 class ParentDetailPage extends StatelessWidget {
-  const ParentDetailPage({super.key, required this.schoolId, required this.uid});
+  const ParentDetailPage({
+    super.key,
+    required this.schoolId,
+    required this.uid,
+  });
 
   final String schoolId;
   final String uid;
@@ -33,43 +37,46 @@ class ParentDetailPage extends StatelessWidget {
           ).of(context),
         ),
       ),
-      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance
-            .collection('schools')
-            .doc(schoolId)
-            .collection('members')
-            .doc(uid)
-            .snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) return const ErrorStateView();
-          if (!snapshot.hasData) {
-            return ListView.builder(
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              itemCount: 4,
-              itemBuilder: (_, _) => const AppSkeletonListTile(),
+      body: SafeArea(
+        top: false,
+        child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: FirebaseFirestore.instance
+              .collection('schools')
+              .doc(schoolId)
+              .collection('members')
+              .doc(uid)
+              .snapshots(),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) return const ErrorStateView();
+            if (!snapshot.hasData) {
+              return ListView.builder(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                itemCount: 4,
+                itemBuilder: (_, _) => const AppSkeletonListTile(),
+              );
+            }
+            final data = snapshot.data!.data();
+            if (data == null) {
+              return EmptyStateView(
+                icon: Icons.person_off_outlined,
+                title: const S(
+                  'This parent is no longer in your school.',
+                  'ولي الأمر ده مبقاش في مدرستك.',
+                  fr: 'Ce parent ne fait plus partie de votre école.',
+                  es: 'Este familiar ya no pertenece a tu colegio.',
+                ).of(context),
+              );
+            }
+            final name = data['displayName']?.toString() ?? uid;
+            final status = data['status']?.toString() ?? 'pending';
+            return _ParentDetailBody(
+              schoolId: schoolId,
+              uid: uid,
+              name: name,
+              status: status,
             );
-          }
-          final data = snapshot.data!.data();
-          if (data == null) {
-            return EmptyStateView(
-              icon: Icons.person_off_outlined,
-              title: const S(
-                'This parent is no longer in your school.',
-                'ولي الأمر ده مبقاش في مدرستك.',
-                fr: 'Ce parent ne fait plus partie de votre école.',
-                es: 'Este familiar ya no pertenece a tu colegio.',
-              ).of(context),
-            );
-          }
-          final name = data['displayName']?.toString() ?? uid;
-          final status = data['status']?.toString() ?? 'pending';
-          return _ParentDetailBody(
-            schoolId: schoolId,
-            uid: uid,
-            name: name,
-            status: status,
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -106,7 +113,10 @@ class _ParentDetailBody extends StatelessWidget {
                 InitialAvatar(name: name, size: 56),
                 const SizedBox(width: AppSpacing.lg),
                 Expanded(
-                  child: Text(name, style: Theme.of(context).textTheme.titleLarge),
+                  child: Text(
+                    name,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                 ),
                 StatusBadge(
                   label: memberStatusLabel(context, status),

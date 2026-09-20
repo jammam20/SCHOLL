@@ -126,7 +126,11 @@ class MapMarkerIcons {
           ..maskFilter = const ui.MaskFilter.blur(BlurStyle.normal, 3),
       );
       canvas.drawCircle(center, 14, Paint()..color = surface);
-      canvas.drawCircle(center, filled ? 14 : 13.5, Paint()..color = filled ? color : surface);
+      canvas.drawCircle(
+        center,
+        filled ? 14 : 13.5,
+        Paint()..color = filled ? color : surface,
+      );
       canvas.drawCircle(
         center,
         12.5,

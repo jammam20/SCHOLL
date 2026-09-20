@@ -106,10 +106,21 @@ TripEta computeTripEta({
   DateTime? now,
 }) {
   final nowTime = now ?? DateTime.now();
-  final completed = stopOrder.where((s) => s.isCompleted).length;
   final remaining = stopOrder.where((s) => !s.isCompleted).toList();
-  final progress =
-      stopOrder.isEmpty ? 0.0 : completed / stopOrder.length;
+
+  // The school is a destination, not a stop the driver services, so it is
+  // left out of every count a human reads. Counting it made the driver's
+  // "N stops left" say 8 on an eight-child run where one child had already
+  // boarded — the school silently held the eighth place — and made the
+  // admin's "X of Y stops done" inflate Y by one on every trip. The ETA
+  // maths below still uses the full [remaining] list, because the school
+  // genuinely is the last place the bus drives to.
+  int serviceable(Iterable<TripStopPoint> stops) =>
+      stops.where((s) => !s.isSchool).length;
+  final completed = serviceable(stopOrder.where((s) => s.isCompleted));
+  final remainingCount = serviceable(remaining);
+  final serviceableTotal = completed + remainingCount;
+  final progress = serviceableTotal == 0 ? 0.0 : completed / serviceableTotal;
 
   if (stopOrder.isEmpty) {
     return TripEta(
@@ -145,7 +156,7 @@ TripEta computeTripEta({
   if (reason != null) {
     return TripEta(
       stopsCompleted: completed,
-      stopsRemaining: remaining.length,
+      stopsRemaining: remainingCount,
       routeProgressFraction: progress,
       nextStopId: nextStop.stopId,
       unavailableReason: reason,
@@ -204,7 +215,7 @@ TripEta computeTripEta({
 
   return TripEta(
     stopsCompleted: completed,
-    stopsRemaining: remaining.length,
+    stopsRemaining: remainingCount,
     routeProgressFraction: progress,
     nextStopId: nextStop.stopId,
     distanceToNextStopMeters: distanceToNext,

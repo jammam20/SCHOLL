@@ -93,10 +93,5 @@ String formatDistanceMeters(BuildContext context, double meters) {
   final text = km == km.roundToDouble()
       ? '${km.round()}'
       : km.toStringAsFixed(1);
-  return S(
-    '$text km',
-    '$text كم',
-    fr: '$text km',
-    es: '$text km',
-  ).of(context);
+  return S('$text km', '$text كم', fr: '$text km', es: '$text km').of(context);
 }

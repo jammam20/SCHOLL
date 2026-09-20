@@ -82,4 +82,28 @@ void main() {
       expect(state, isA<AuthRejected>());
     });
   });
+
+  group('authStateForStreamError — sign-out race (driver app)', () {
+    test('a stream error while genuinely signed out becomes a plain sign-out, '
+        'not a failure', () {
+      final state = authStateForStreamError(
+        Exception('permission-denied'),
+        isSignedIn: false,
+      );
+      expect(state, isA<AuthSignedOut>());
+      // No code at all — the redesigned login screen renders a code as a
+      // scary red banner, and there is nothing to explain here: the
+      // driver asked to sign out and that is exactly what happened.
+      expect((state as AuthSignedOut).code, isNull);
+    });
+
+    test('a stream error while still signed in is reported as a failure', () {
+      final state = authStateForStreamError(
+        Exception('some other error'),
+        isSignedIn: true,
+      );
+      expect(state, isA<AuthSignedOut>());
+      expect((state as AuthSignedOut).code, isNotNull);
+    });
+  });
 }

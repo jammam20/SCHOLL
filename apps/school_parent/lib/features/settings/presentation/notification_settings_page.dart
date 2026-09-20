@@ -93,196 +93,211 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
           ).of(context),
         ),
       ),
-      body: prefs == null
-          ? const _PrefsLoadingView()
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.xl,
-                AppSpacing.lg,
-                AppSpacing.xl,
-                AppSpacing.xl3,
-              ),
-              children: [
-                InfoNotice(
-                  icon: Icons.notifications_active_outlined,
-                  message: const S(
-                    'These control the alerts this app sends to your phone. '
-                        'Everything still appears in your notifications list '
-                        'either way.',
-                    'دي بتتحكم في التنبيهات اللي بتوصل موبايلك. كل حاجة هتفضل '
-                        'تظهر في قائمة الإشعارات على أي حال.',
-                    fr: 'Ceci contrôle les alertes envoyées sur votre téléphone. '
-                        'Tout continue de toute façon à apparaître dans votre '
-                        'liste de notifications.',
-                    es: 'Esto controla las alertas que esta aplicación envía a su '
-                        'teléfono. Todo seguirá apareciendo en su lista de '
-                        'notificaciones de todos modos.',
-                  ).of(context),
+      body: SafeArea(
+        top: false,
+        child: prefs == null
+            ? const _PrefsLoadingView()
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.xl,
+                  AppSpacing.lg,
+                  AppSpacing.xl,
+                  AppSpacing.xl3,
                 ),
-                const SizedBox(height: AppSpacing.xl2),
-                SectionHeader(
-                  title: const S(
-                    'Trip notifications',
-                    'إشعارات الرحلة',
-                    fr: 'Notifications de trajet',
-                    es: 'Notificaciones de viaje',
-                  ).of(context),
-                ),
-                AppListCard(
-                  children: [
-                    _PrefSwitch(
-                      icon: Icons.play_circle_outline_rounded,
-                      tone: colors.info,
-                      title: const S(
-                        'Trip started',
-                        'بدء الرحلة',
-                        fr: 'Trajet démarré',
-                        es: 'Viaje iniciado',
-                      ).of(context),
-                      subtitle: const S(
-                        'When the bus starts its route',
-                        'لما الأتوبيس يبدأ خط سيره',
-                        fr: 'Quand le bus commence son trajet',
-                        es: 'Cuando el autobús empieza su ruta',
-                      ).of(context),
-                      value: prefs.tripStart,
-                      onChanged: (value) =>
-                          _apply((p) => p.copyWith(tripStart: value)),
-                    ),
-                    _PrefSwitch(
-                      icon: Icons.pause_circle_outline_rounded,
-                      tone: colors.warning,
-                      title: const S(
-                        'Trip paused',
-                        'توقف الرحلة مؤقتًا',
-                        fr: 'Trajet en pause',
-                        es: 'Viaje en pausa',
-                      ).of(context),
-                      subtitle: const S(
-                        'When the driver pauses',
-                        'لما السواق يوقف مؤقتًا',
-                        fr: 'Quand le chauffeur fait une pause',
-                        es: 'Cuando el conductor hace una pausa',
-                      ).of(context),
-                      value: prefs.tripPause,
-                      onChanged: (value) =>
-                          _apply((p) => p.copyWith(tripPause: value)),
-                    ),
-                    _PrefSwitch(
-                      icon: Icons.flag_outlined,
-                      tone: colors.info,
-                      title: const S(
-                        'Trip ended',
-                        'انتهاء الرحلة',
-                        fr: 'Trajet terminé',
-                        es: 'Viaje finalizado',
-                      ).of(context),
-                      subtitle: const S(
-                        'When the trip completes or is cancelled',
-                        'لما الرحلة تخلص أو تتلغي',
-                        fr: 'Quand le trajet se termine ou est annulé',
-                        es: 'Cuando el viaje termina o se cancela',
-                      ).of(context),
-                      value: prefs.tripEnd,
-                      onChanged: (value) =>
-                          _apply((p) => p.copyWith(tripEnd: value)),
-                    ),
-                    _PrefSwitch(
-                      icon: Icons.location_on_outlined,
-                      tone: colors.success,
-                      title: const S(
-                        'Arrival at pickup point',
-                        'الوصول لنقطة الاستلام',
-                        fr: 'Arrivée au point de ramassage',
-                        es: 'Llegada al punto de recogida',
-                      ).of(context),
-                      subtitle: const S(
-                        "The moment the bus reaches my child's pickup point",
-                        'أول ما الأتوبيس يوصل نقطة استلام ابني',
-                        fr: "Dès que le bus atteint le point de ramassage de mon enfant",
-                        es: 'En el momento en que el autobús llega al punto de recogida de mi hijo',
-                      ).of(context),
-                      value: prefs.arrival,
-                      onChanged: (value) =>
-                          _apply((p) => p.copyWith(arrival: value)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.xl3),
-                SectionHeader(
-                  title: const S(
-                    'Heads-up timing',
-                    'توقيت التنبيه',
-                    fr: "Délai d'alerte",
-                    es: 'Tiempo de aviso',
-                  ).of(context),
-                  subtitle: const S(
-                    'An early warning before the bus reaches your stop, so '
-                        'nobody is waiting outside longer than they need to.',
-                    'تنبيه بدري قبل ما الأتوبيس يوصل محطتك، عشان محدش يستنى '
-                        'بره أكتر من اللازم.',
-                    fr: "Un avertissement précoce avant que le bus n'atteigne "
-                        "votre arrêt, pour que personne n'attende dehors plus "
-                        "longtemps que nécessaire.",
-                    es: 'Un aviso anticipado antes de que el autobús llegue a su '
-                        'parada, para que nadie espere afuera más de lo '
-                        'necesario.',
-                  ).of(context),
-                ),
-                AppListCard(
-                  children: [
-                    _PrefSwitch(
-                      icon: Icons.timer_outlined,
-                      tone: colors.info,
-                      title: const S(
-                        'Heads-up before arrival',
-                        'تنبيه قبل الوصول',
-                        fr: "Alerte avant l'arrivée",
-                        es: 'Aviso antes de llegar',
-                      ).of(context),
-                      subtitle: prefs.minutesBefore > 0
-                          ? S(
-                              'About ${prefs.minutesBefore} minutes before the '
-                                  'bus arrives',
-                              'قبل وصول الأتوبيس بـ ${prefs.minutesBefore} '
-                                  'دقيقة تقريبًا',
-                              fr: 'Environ ${prefs.minutesBefore} minutes avant '
-                                  "l'arrivée du bus",
-                              es: 'Unos ${prefs.minutesBefore} minutos antes de '
-                                  'que llegue el autobús',
-                            ).of(context)
-                          : const S('Off', 'متوقف', fr: 'Désactivé', es: 'Desactivado').of(context),
-                      value: prefs.minutesBefore > 0,
-                      onChanged: (value) => _apply(
-                        (p) => p.copyWith(
-                          minutesBefore: value
-                              ? (int.tryParse(_minutesController.text) ?? 10)
-                              : 0,
+                children: [
+                  InfoNotice(
+                    icon: Icons.notifications_active_outlined,
+                    message: const S(
+                      'These control the alerts this app sends to your phone. '
+                          'Everything still appears in your notifications list '
+                          'either way.',
+                      'دي بتتحكم في التنبيهات اللي بتوصل موبايلك. كل حاجة هتفضل '
+                          'تظهر في قائمة الإشعارات على أي حال.',
+                      fr:
+                          'Ceci contrôle les alertes envoyées sur votre téléphone. '
+                          'Tout continue de toute façon à apparaître dans votre '
+                          'liste de notifications.',
+                      es:
+                          'Esto controla las alertas que esta aplicación envía a su '
+                          'teléfono. Todo seguirá apareciendo en su lista de '
+                          'notificaciones de todos modos.',
+                    ).of(context),
+                  ),
+                  const SizedBox(height: AppSpacing.xl2),
+                  SectionHeader(
+                    title: const S(
+                      'Trip notifications',
+                      'إشعارات الرحلة',
+                      fr: 'Notifications de trajet',
+                      es: 'Notificaciones de viaje',
+                    ).of(context),
+                  ),
+                  AppListCard(
+                    children: [
+                      _PrefSwitch(
+                        icon: Icons.play_circle_outline_rounded,
+                        tone: colors.info,
+                        title: const S(
+                          'Trip started',
+                          'بدء الرحلة',
+                          fr: 'Trajet démarré',
+                          es: 'Viaje iniciado',
+                        ).of(context),
+                        subtitle: const S(
+                          'When the bus starts its route',
+                          'لما الأتوبيس يبدأ خط سيره',
+                          fr: 'Quand le bus commence son trajet',
+                          es: 'Cuando el autobús empieza su ruta',
+                        ).of(context),
+                        value: prefs.tripStart,
+                        onChanged: (value) =>
+                            _apply((p) => p.copyWith(tripStart: value)),
+                      ),
+                      _PrefSwitch(
+                        icon: Icons.pause_circle_outline_rounded,
+                        tone: colors.warning,
+                        title: const S(
+                          'Trip paused',
+                          'توقف الرحلة مؤقتًا',
+                          fr: 'Trajet en pause',
+                          es: 'Viaje en pausa',
+                        ).of(context),
+                        subtitle: const S(
+                          'When the driver pauses',
+                          'لما السواق يوقف مؤقتًا',
+                          fr: 'Quand le chauffeur fait une pause',
+                          es: 'Cuando el conductor hace una pausa',
+                        ).of(context),
+                        value: prefs.tripPause,
+                        onChanged: (value) =>
+                            _apply((p) => p.copyWith(tripPause: value)),
+                      ),
+                      _PrefSwitch(
+                        icon: Icons.flag_outlined,
+                        tone: colors.info,
+                        title: const S(
+                          'Trip ended',
+                          'انتهاء الرحلة',
+                          fr: 'Trajet terminé',
+                          es: 'Viaje finalizado',
+                        ).of(context),
+                        subtitle: const S(
+                          'When the trip completes or is cancelled',
+                          'لما الرحلة تخلص أو تتلغي',
+                          fr: 'Quand le trajet se termine ou est annulé',
+                          es: 'Cuando el viaje termina o se cancela',
+                        ).of(context),
+                        value: prefs.tripEnd,
+                        onChanged: (value) =>
+                            _apply((p) => p.copyWith(tripEnd: value)),
+                      ),
+                      _PrefSwitch(
+                        icon: Icons.location_on_outlined,
+                        tone: colors.success,
+                        title: const S(
+                          'Arrival at pickup point',
+                          'الوصول لنقطة الاستلام',
+                          fr: 'Arrivée au point de ramassage',
+                          es: 'Llegada al punto de recogida',
+                        ).of(context),
+                        subtitle: const S(
+                          "The moment the bus reaches my child's pickup point",
+                          'أول ما الأتوبيس يوصل نقطة استلام ابني',
+                          fr: "Dès que le bus atteint le point de ramassage de mon enfant",
+                          es: 'En el momento en que el autobús llega al punto de recogida de mi hijo',
+                        ).of(context),
+                        value: prefs.arrival,
+                        onChanged: (value) =>
+                            _apply((p) => p.copyWith(arrival: value)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.xl3),
+                  SectionHeader(
+                    title: const S(
+                      'Heads-up timing',
+                      'توقيت التنبيه',
+                      fr: "Délai d'alerte",
+                      es: 'Tiempo de aviso',
+                    ).of(context),
+                    subtitle: const S(
+                      'An early warning before the bus reaches your stop, so '
+                          'nobody is waiting outside longer than they need to.',
+                      'تنبيه بدري قبل ما الأتوبيس يوصل محطتك، عشان محدش يستنى '
+                          'بره أكتر من اللازم.',
+                      fr:
+                          "Un avertissement précoce avant que le bus n'atteigne "
+                          "votre arrêt, pour que personne n'attende dehors plus "
+                          "longtemps que nécessaire.",
+                      es:
+                          'Un aviso anticipado antes de que el autobús llegue a su '
+                          'parada, para que nadie espere afuera más de lo '
+                          'necesario.',
+                    ).of(context),
+                  ),
+                  AppListCard(
+                    children: [
+                      _PrefSwitch(
+                        icon: Icons.timer_outlined,
+                        tone: colors.info,
+                        title: const S(
+                          'Heads-up before arrival',
+                          'تنبيه قبل الوصول',
+                          fr: "Alerte avant l'arrivée",
+                          es: 'Aviso antes de llegar',
+                        ).of(context),
+                        subtitle: prefs.minutesBefore > 0
+                            ? S(
+                                'About ${prefs.minutesBefore} minutes before the '
+                                    'bus arrives',
+                                'قبل وصول الأتوبيس بـ ${prefs.minutesBefore} '
+                                    'دقيقة تقريبًا',
+                                fr:
+                                    'Environ ${prefs.minutesBefore} minutes avant '
+                                    "l'arrivée du bus",
+                                es:
+                                    'Unos ${prefs.minutesBefore} minutos antes de '
+                                    'que llegue el autobús',
+                              ).of(context)
+                            : const S(
+                                'Off',
+                                'متوقف',
+                                fr: 'Désactivé',
+                                es: 'Desactivado',
+                              ).of(context),
+                        value: prefs.minutesBefore > 0,
+                        onChanged: (value) => _apply(
+                          (p) => p.copyWith(
+                            minutesBefore: value
+                                ? (int.tryParse(_minutesController.text) ?? 10)
+                                : 0,
+                          ),
                         ),
                       ),
-                    ),
-                    if (prefs.minutesBefore > 0)
-                      _MinutesPicker(
-                        presets: _minutePresets,
-                        current: prefs.minutesBefore,
-                        controller: _minutesController,
-                        onPreset: _setMinutes,
-                        onSubmitted: (value) {
-                          final minutes = int.tryParse(value);
-                          if (minutes != null && minutes > 0) {
-                            _setMinutes(minutes);
-                          } else {
-                            // Put the field back to the value actually
-                            // stored, so a typo never leaves the UI showing
-                            // a number that was never saved.
-                            _minutesController.text = '${prefs.minutesBefore}';
-                          }
-                        },
-                      ),
-                  ],
-                ),
-              ],
-            ),
+                      if (prefs.minutesBefore > 0)
+                        _MinutesPicker(
+                          presets: _minutePresets,
+                          current: prefs.minutesBefore,
+                          controller: _minutesController,
+                          onPreset: _setMinutes,
+                          onSubmitted: (value) {
+                            final minutes = int.tryParse(value);
+                            if (minutes != null && minutes > 0) {
+                              _setMinutes(minutes);
+                            } else {
+                              // Put the field back to the value actually
+                              // stored, so a typo never leaves the UI showing
+                              // a number that was never saved.
+                              _minutesController.text =
+                                  '${prefs.minutesBefore}';
+                            }
+                          },
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+      ),
     );
   }
 }
@@ -414,7 +429,12 @@ class _MinutesPicker extends StatelessWidget {
                       horizontal: AppSpacing.md,
                       vertical: AppSpacing.md,
                     ),
-                    suffixText: const S('min', 'د', fr: 'min', es: 'min').of(context),
+                    suffixText: const S(
+                      'min',
+                      'د',
+                      fr: 'min',
+                      es: 'min',
+                    ).of(context),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(AppRadius.pill),
                       borderSide: BorderSide(color: colors.border),
@@ -478,7 +498,12 @@ class _MinutePresetChip extends StatelessWidget {
             ),
           ),
           child: Text(
-            S('$minutes min', '$minutes د', fr: '$minutes min', es: '$minutes min').of(context),
+            S(
+              '$minutes min',
+              '$minutes د',
+              fr: '$minutes min',
+              es: '$minutes min',
+            ).of(context),
             style: theme.textTheme.bodyMedium?.copyWith(
               fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
               color: selected ? accent : colors.textPrimary,

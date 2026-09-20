@@ -71,9 +71,11 @@ class ParentRequestsPage extends StatelessWidget {
                 "Couldn't load your messages — check your connection and "
                     'try again.',
                 'معرفناش نحمّل رسايلك — اتأكد من الاتصال وجرب تاني.',
-                fr: "Impossible de charger vos messages — vérifiez votre "
+                fr:
+                    "Impossible de charger vos messages — vérifiez votre "
                     "connexion et réessayez.",
-                es: 'No se pudieron cargar sus mensajes — revise su conexión '
+                es:
+                    'No se pudieron cargar sus mensajes — revise su conexión '
                     'e inténtelo de nuevo.',
               ).of(context),
             );
@@ -95,10 +97,12 @@ class ParentRequestsPage extends StatelessWidget {
                     'know.',
                 'ابعت لمدرستك رسالة — تغيير في الاستلام، سؤال عن رحلة، أي '
                     'حاجة لازم السواق يعرفها.',
-                fr: "Envoyez un message à votre école — un changement de "
+                fr:
+                    "Envoyez un message à votre école — un changement de "
                     "récupération, une question sur un trajet, tout ce que "
                     "le chauffeur doit savoir.",
-                es: 'Envíe un mensaje a su escuela — un cambio de recogida, '
+                es:
+                    'Envíe un mensaje a su escuela — un cambio de recogida, '
                     'una pregunta sobre un viaje, cualquier cosa que el '
                     'conductor deba saber.',
               ).of(context),
@@ -166,9 +170,11 @@ class _ListHeader extends StatelessWidget {
             'With the school office. They pass anything the driver needs '
                 'on to them.',
             'مع إدارة المدرسة. وهم بيبلغوا السواق باللي يهمه.',
-            fr: "Avec le secrétariat de l'école. Il transmet au chauffeur ce "
+            fr:
+                "Avec le secrétariat de l'école. Il transmet au chauffeur ce "
                 "qu'il doit savoir.",
-            es: 'Con la oficina de la escuela. Le transmiten al conductor lo '
+            es:
+                'Con la oficina de la escuela. Le transmiten al conductor lo '
                 'que necesite saber.',
           ).of(context),
           trailing: unreadCount == 0
@@ -419,14 +425,24 @@ class _ThreadCardSkeleton extends StatelessWidget {
 /// should expect next — nothing in this app promises a reply, because the
 /// reply channel (a phone call, a note home) lives outside it.
 S _statusLabel(ParentRequestStatus status) => switch (status) {
-  ParentRequestStatus.open => const S('Sent', 'اتبعتت', fr: 'Envoyé', es: 'Enviado'),
+  ParentRequestStatus.open => const S(
+    'Sent',
+    'اتبعتت',
+    fr: 'Envoyé',
+    es: 'Enviado',
+  ),
   ParentRequestStatus.read => const S(
     'Seen by school',
     'المدرسة شافتها',
     fr: "Vu par l'école",
     es: 'Visto por la escuela',
   ),
-  ParentRequestStatus.closed => const S('Closed', 'اتقفلت', fr: 'Fermé', es: 'Cerrado'),
+  ParentRequestStatus.closed => const S(
+    'Closed',
+    'اتقفلت',
+    fr: 'Fermé',
+    es: 'Cerrado',
+  ),
 };
 
 StatusTone _statusTone(ParentRequestStatus status) => switch (status) {

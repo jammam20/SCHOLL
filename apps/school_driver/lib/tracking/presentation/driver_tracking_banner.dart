@@ -99,6 +99,29 @@ String tripOperationErrorMessage(
     fr: 'Votre position actuelle est indisponible.',
     es: 'Tu ubicación actual no está disponible.',
   ).of(context),
+  TripOperationError.notNearPickupPoint => const S(
+    "You need to be at the student's own pickup point to record this. "
+        'Move closer and try again.',
+    'محتاج تكون عند نقطة استلام الطالب نفسها عشان تسجّل ده. اقرب أكتر '
+        'وجرب تاني.',
+    fr:
+        "Vous devez être au point de ramassage de l'élève pour "
+        'enregistrer ceci. Rapprochez-vous et réessayez.',
+    es:
+        'Debes estar en el punto de recogida del alumno para registrar '
+        'esto. Acércate e inténtalo de nuevo.',
+  ).of(context),
+  TripOperationError.notNearSchool => const S(
+    'You need to be close to the school to drop off students. Move '
+        'closer and try again.',
+    'محتاج تكون قريب من المدرسة عشان تنزّل الطلاب. اقرب أكتر وجرب تاني.',
+    fr:
+        "Vous devez être proche de l'école pour déposer les élèves. "
+        'Rapprochez-vous et réessayez.',
+    es:
+        'Debes estar cerca de la escuela para bajar a los alumnos. '
+        'Acércate e inténtalo de nuevo.',
+  ).of(context),
 };
 
 /// How to present one [DriverTrackingStatus] transition to the driver —
@@ -204,3 +227,19 @@ String tripOperationErrorMessage(
 /// `void Function(BuildContext, String)` so a widget test can assert on
 /// *which* tone was chosen without needing to mock `ScaffoldMessenger`.
 enum DriverTrackingTone { success, error, warning }
+
+/// Whether this status's snackbar should offer a direct path to actually
+/// fix it, rather than just naming the problem.
+///
+/// [DriverTrackingStatus.permissionPermanentlyDenied] means Android will
+/// not show its own permission dialog again — `Geolocator.requestPermission`
+/// just returns the same denial instantly — so system settings is the only
+/// way out. [DriverTrackingStatus.locationServiceDisabled] means the
+/// device's location service itself (not this app's permission) is off, so
+/// the *location* settings screen, not the app's own, is what's needed. Both
+/// call sites that show this status's snackbar (the trip list and the trip
+/// detail page) use this one function so they can never disagree about
+/// which failures are actionable.
+bool driverTrackingNeedsSettingsAction(DriverTrackingStatus status) =>
+    status == DriverTrackingStatus.permissionPermanentlyDenied ||
+    status == DriverTrackingStatus.locationServiceDisabled;

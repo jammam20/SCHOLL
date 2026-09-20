@@ -61,10 +61,22 @@ class _CommunityPageState extends State<CommunityPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(const S('Community', 'مجتمع المدرسة', fr: 'Communauté', es: 'Comunidad').of(context)),
+        title: Text(
+          const S(
+            'Community',
+            'مجتمع المدرسة',
+            fr: 'Communauté',
+            es: 'Comunidad',
+          ).of(context),
+        ),
         actions: [
           IconButton(
-            tooltip: const S('Search', 'بحث', fr: 'Rechercher', es: 'Buscar').of(context),
+            tooltip: const S(
+              'Search',
+              'بحث',
+              fr: 'Rechercher',
+              es: 'Buscar',
+            ).of(context),
             icon: Icon(_searching ? Icons.close : Icons.search),
             onPressed: () => setState(() {
               _searching = !_searching;
@@ -110,7 +122,12 @@ class _CommunityPageState extends State<CommunityPage> {
                     ),
                     children: [
                       _FilterChip(
-                        label: const S('All', 'الكل', fr: 'Tout', es: 'Todo').of(context),
+                        label: const S(
+                          'All',
+                          'الكل',
+                          fr: 'Tout',
+                          es: 'Todo',
+                        ).of(context),
                         selected: _categoryFilter == null,
                         onTap: () => setState(() => _categoryFilter = null),
                       ),
@@ -137,7 +154,14 @@ class _CommunityPageState extends State<CommunityPage> {
         heroTag: 'community-new-post-fab',
         onPressed: _openComposer,
         icon: const Icon(Icons.add_comment_outlined),
-        label: Text(const S('New post', 'منشور جديد', fr: 'Nouvelle publication', es: 'Nueva publicación').of(context)),
+        label: Text(
+          const S(
+            'New post',
+            'منشور جديد',
+            fr: 'Nouvelle publication',
+            es: 'Nueva publicación',
+          ).of(context),
+        ),
       ),
       body: StreamBuilder<List<CommunityPost>>(
         stream: _repository.watchFeed(
@@ -149,12 +173,11 @@ class _CommunityPageState extends State<CommunityPage> {
             return ListView.builder(
               padding: const EdgeInsets.all(AppSpacing.lg),
               itemCount: 4,
-              itemBuilder: (_, index) =>
-                  Padding(
-                    key: ValueKey('skeleton-$index'),
-                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                    child: const AppSkeletonListTile(),
-                  ),
+              itemBuilder: (_, index) => Padding(
+                key: ValueKey('skeleton-$index'),
+                padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                child: const AppSkeletonListTile(),
+              ),
             );
           }
           if (snapshot.hasError) {
@@ -163,9 +186,11 @@ class _CommunityPageState extends State<CommunityPage> {
                 "Couldn't load the community feed — check your connection "
                     'and try again.',
                 'معرفناش نحمّل مجتمع المدرسة — اتأكد من الاتصال وجرب تاني.',
-                fr: "Impossible de charger le fil de la communauté — vérifiez "
+                fr:
+                    "Impossible de charger le fil de la communauté — vérifiez "
                     "votre connexion et réessayez.",
-                es: 'No se pudo cargar el feed de la comunidad — revise su '
+                es:
+                    'No se pudo cargar el feed de la comunidad — revise su '
                     'conexión e inténtelo de nuevo.',
               ).of(context),
               onRetry: () => setState(() {}),
@@ -195,10 +220,12 @@ class _CommunityPageState extends State<CommunityPage> {
                     'parents.',
                 'كن أول واحد يشارك مشكلة أو سؤال أو اقتراح — هويتك هتفضل '
                     'مجهولة لباقي أولياء الأمور.',
-                fr: "Soyez le premier à partager un problème, une question ou "
+                fr:
+                    "Soyez le premier à partager un problème, une question ou "
                     "une suggestion — votre identité reste anonyme pour les "
                     "autres parents.",
-                es: 'Sea el primero en compartir un problema, una pregunta o '
+                es:
+                    'Sea el primero en compartir un problema, una pregunta o '
                     'una sugerencia — su identidad permanece anónima para los '
                     'demás padres.',
               ).of(context),
@@ -232,10 +259,8 @@ class _CommunityPageState extends State<CommunityPage> {
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => PostDetailPage(
-                          user: widget.user,
-                          post: post,
-                        ),
+                        builder: (_) =>
+                            PostDetailPage(user: widget.user, post: post),
                       ),
                     ),
                   ),
@@ -264,7 +289,7 @@ class _FilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: ChoiceChip(
+      child: AppChoiceChip(
         label: Text(label),
         selected: selected,
         onSelected: (_) => onTap(),

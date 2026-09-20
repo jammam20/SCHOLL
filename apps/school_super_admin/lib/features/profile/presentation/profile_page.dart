@@ -141,15 +141,25 @@ class ProfilePage extends StatelessWidget {
               children: [
                 ListTile(
                   leading: const Icon(Icons.translate),
-                  title: Text(const S('Language', 'اللغة', fr: 'Langue', es: 'Idioma').of(context)),
+                  title: Text(
+                    const S(
+                      'Language',
+                      'اللغة',
+                      fr: 'Langue',
+                      es: 'Idioma',
+                    ).of(context),
+                  ),
                   subtitle: ValueListenableBuilder<Locale>(
                     valueListenable: AppSettings.locale,
-                    builder: (context, locale, _) =>
-                        Text(AppLanguage.fromCode(locale.languageCode).nativeName),
+                    builder: (context, locale, _) => Text(
+                      AppLanguage.fromCode(locale.languageCode).nativeName,
+                    ),
                   ),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () =>
-                      showLanguagePickerSheet(context, onChanged: LanguageSync.save),
+                  onTap: () => showLanguagePickerSheet(
+                    context,
+                    onChanged: LanguageSync.save,
+                  ),
                 ),
                 const Divider(height: 1),
                 ListTile(

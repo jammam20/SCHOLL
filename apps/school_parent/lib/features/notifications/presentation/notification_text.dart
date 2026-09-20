@@ -14,7 +14,10 @@ import 'package:school_shared/school_shared.dart';
 /// must agree on type names and placeholder names. The server still writes
 /// a rendered `title`/`body` alongside, and [notificationBodyText] falls
 /// back to it for records written before this existed.
-String notificationBodyText(AppNotification notification, BuildContext context) {
+String notificationBodyText(
+  AppNotification notification,
+  BuildContext context,
+) {
   final phrase = _bodies[notification.type];
   if (phrase == null) return notification.body;
 

@@ -1,12 +1,16 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:geolocator/geolocator.dart';
 // `hide TextDirection`: intl exports its own bidi `TextDirection` enum,
 // which would otherwise collide with the `dart:ui`/Flutter one used below
 // to force timestamps to render LTR inside an Arabic layout (RTL rule in
 // design-system/MASTER.md §13).
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:school_shared/school_shared.dart';
+
+import '../../../design/driver_design.dart';
+import '../../emergencies/presentation/sos_button.dart';
 
 import '../../emergencies/data/emergencies_repository.dart';
 import '../../incidents/presentation/report_incident_dialog.dart';
@@ -65,6 +69,18 @@ class _TripDetailPageState extends State<TripDetailPage> {
     tripId: widget.trip.id,
   );
 
+  // Students this driver has reported "not at their stop" during this
+  // viewing of the trip. `_passesCompletionGuard` needs this: a driver
+  // cannot read `attendanceRecords` back after writing it (see
+  // StopOrderView.onAbsenceReported), so this in-memory set — filled by
+  // StopOrderView's own callback as reports succeed — is the only place
+  // that fact exists for the guard to check. Held here rather than on
+  // StopOrderView's own state because that widget is rebuilt/replaced by
+  // trip status changes this page's StreamBuilder reacts to, while this
+  // State outlives all of them for as long as the driver has this trip
+  // open.
+  final _driverReportedAbsentIds = <String>{};
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<SchoolTrip?>(
@@ -74,6 +90,12 @@ class _TripDetailPageState extends State<TripDetailPage> {
         final trip = snapshot.data ?? widget.trip;
         final schoolId = widget.schoolId;
         final isEmergency = trip.status == TripStatus.emergency;
+        final actions = _TripActions(
+          schoolId: schoolId,
+          trip: trip,
+          driverReportedAbsentIds: _driverReportedAbsentIds,
+        );
+        final bottomActions = actions.bottomActions(context);
 
         return Scaffold(
           appBar: AppBar(
@@ -101,11 +123,14 @@ class _TripDetailPageState extends State<TripDetailPage> {
           // in front of the driver.
           body: BlocListener<TripsBloc, TripsState>(
             listenWhen: (previous, current) {
-              final prevTracking =
-                  previous is TripsLoaded ? previous.trackingStatus : DriverTrackingStatus.stopped;
-              final currTracking =
-                  current is TripsLoaded ? current.trackingStatus : DriverTrackingStatus.stopped;
-              final hasNewError = current is TripsLoaded && current.actionError != null;
+              final prevTracking = previous is TripsLoaded
+                  ? previous.trackingStatus
+                  : DriverTrackingStatus.stopped;
+              final currTracking = current is TripsLoaded
+                  ? current.trackingStatus
+                  : DriverTrackingStatus.stopped;
+              final hasNewError =
+                  current is TripsLoaded && current.actionError != null;
               return hasNewError || prevTracking != currTracking;
             },
             listener: (context, state) {
@@ -124,13 +149,48 @@ class _TripDetailPageState extends State<TripDetailPage> {
                 );
                 return;
               }
-              final presentation = driverTrackingStatusPresentation(state.trackingStatus, context);
+              final presentation = driverTrackingStatusPresentation(
+                state.trackingStatus,
+                context,
+              );
               if (presentation == null) return;
+              // Same "give a real next step, not just a message" treatment
+              // as the trip list's own identical listener.
+              final needsSettings = driverTrackingNeedsSettingsAction(
+                state.trackingStatus,
+              );
+              final settingsLabel = needsSettings
+                  ? const S(
+                      'Open settings',
+                      'فتح الإعدادات',
+                      fr: 'Ouvrir les réglages',
+                      es: 'Abrir configuración',
+                    ).of(context)
+                  : null;
+              void openSettings() {
+                if (state.trackingStatus ==
+                    DriverTrackingStatus.locationServiceDisabled) {
+                  Geolocator.openLocationSettings();
+                } else {
+                  Geolocator.openAppSettings();
+                }
+              }
+
               switch (presentation.tone) {
                 case DriverTrackingTone.error:
-                  AppSnackbar.error(context, presentation.message);
+                  AppSnackbar.error(
+                    context,
+                    presentation.message,
+                    actionLabel: settingsLabel,
+                    onAction: needsSettings ? openSettings : null,
+                  );
                 case DriverTrackingTone.warning:
-                  AppSnackbar.warning(context, presentation.message);
+                  AppSnackbar.warning(
+                    context,
+                    presentation.message,
+                    actionLabel: settingsLabel,
+                    onAction: needsSettings ? openSettings : null,
+                  );
                 case DriverTrackingTone.success:
                   AppSnackbar.success(context, presentation.message);
               }
@@ -142,13 +202,19 @@ class _TripDetailPageState extends State<TripDetailPage> {
             // rather than four full-width buttons pushing the map down and
             // small (Feature: driver app reorganization).
             child: ListView(
+              // Plain `lg` on every side: SOS moved from floating over
+              // this list to docked inside DriverActionBar below, and
+              // Scaffold already keeps the body clear of its own
+              // bottomNavigationBar (which in turn clears the system
+              // gesture inset itself — see DriverActionBar) — nothing
+              // here needs to reserve extra space for either anymore.
               padding: const EdgeInsets.all(AppSpacing.lg),
               children: [
-                _TripSummaryHeader(trip: trip),
                 if (isEmergency) ...[
-                  const SizedBox(height: AppSpacing.md),
                   _ActiveEmergencyBanner(schoolId: schoolId, tripId: trip.id),
+                  const SizedBox(height: AppSpacing.md),
                 ],
+                _TripSummaryHeader(trip: trip),
                 if (trip.status == TripStatus.active ||
                     trip.status == TripStatus.starting ||
                     trip.status == TripStatus.paused ||
@@ -162,14 +228,36 @@ class _TripDetailPageState extends State<TripDetailPage> {
                     tripStatus: trip.status,
                     direction: trip.direction,
                     routePolyline: trip.routePolyline,
+                    onAbsenceReported: _driverReportedAbsentIds.add,
                   ),
-                  const Divider(height: AppSpacing.xl2),
-                ] else
-                  const SizedBox(height: AppSpacing.lg),
-                ..._TripActions(schoolId: schoolId, trip: trip).build(context),
+                ],
+                ...actions.safetyActions(context),
               ],
             ),
           ),
+          // The forward step is docked rather than left at the end of a
+          // scroll that contains a map and every student on the trip: mid
+          // route the driver reaches for "Complete"/"Resume" without
+          // hunting for it, at any scroll position.
+          bottomNavigationBar: bottomActions.isEmpty
+              ? null
+              : DriverActionBar(
+                  // Docked beside the forward step rather than floating
+                  // over the page: a floating SOS is pinned to the
+                  // viewport while the content scrolls under it, and it
+                  // spent most scroll positions sitting on top of "Drop
+                  // off all".
+                  leading:
+                      trip.status == TripStatus.active ||
+                          trip.status == TripStatus.paused
+                      ? SosButton(
+                          schoolId: schoolId,
+                          tripId: trip.id,
+                          compact: true,
+                        )
+                      : null,
+                  children: bottomActions,
+                ),
         );
       },
     );
@@ -192,54 +280,59 @@ StatusTone tripStatusTone(TripStatus status) => switch (status) {
   TripStatus.emergency => StatusTone.emergency,
 };
 
-String tripStatusLabel(TripStatus status, BuildContext context) => switch (status) {
-  TripStatus.scheduled => const S(
-    'Scheduled',
-    'مجدولة',
-    fr: 'Prévu',
-    es: 'Programado',
-  ).of(context),
-  TripStatus.starting => const S(
-    'Starting',
-    'جاري البدء',
-    fr: 'Démarrage',
-    es: 'Iniciando',
-  ).of(context),
-  TripStatus.active => const S(
-    'En route',
-    'في الطريق',
-    fr: 'En route',
-    es: 'En camino',
-  ).of(context),
-  TripStatus.paused => const S(
-    'Paused',
-    'متوقفة مؤقتاً',
-    fr: 'En pause',
-    es: 'Pausado',
-  ).of(context),
-  TripStatus.completed => const S(
-    'Completed',
-    'مكتملة',
-    fr: 'Terminé',
-    es: 'Completado',
-  ).of(context),
-  TripStatus.cancelled => const S(
-    'Cancelled',
-    'ملغاة',
-    fr: 'Annulé',
-    es: 'Cancelado',
-  ).of(context),
-  TripStatus.emergency => const S(
-    'Emergency',
-    'حالة طوارئ',
-    fr: 'Urgence',
-    es: 'Emergencia',
-  ).of(context),
-};
+String tripStatusLabel(TripStatus status, BuildContext context) =>
+    switch (status) {
+      TripStatus.scheduled => const S(
+        'Scheduled',
+        'مجدولة',
+        fr: 'Prévu',
+        es: 'Programado',
+      ).of(context),
+      TripStatus.starting => const S(
+        'Starting',
+        'جاري البدء',
+        fr: 'Démarrage',
+        es: 'Iniciando',
+      ).of(context),
+      TripStatus.active => const S(
+        'En route',
+        'في الطريق',
+        fr: 'En route',
+        es: 'En camino',
+      ).of(context),
+      TripStatus.paused => const S(
+        'Paused',
+        'متوقفة مؤقتاً',
+        fr: 'En pause',
+        es: 'Pausado',
+      ).of(context),
+      TripStatus.completed => const S(
+        'Completed',
+        'مكتملة',
+        fr: 'Terminé',
+        es: 'Completado',
+      ).of(context),
+      TripStatus.cancelled => const S(
+        'Cancelled',
+        'ملغاة',
+        fr: 'Annulé',
+        es: 'Cancelado',
+      ).of(context),
+      TripStatus.emergency => const S(
+        'Emergency',
+        'حالة طوارئ',
+        fr: 'Urgence',
+        es: 'Emergencia',
+      ).of(context),
+    };
 
-/// Route name, direction, bus and scheduled time — everything the compact
-/// list card already showed, repeated here so opening the full-screen page
-/// doesn't lose that context, just adds the map and actions to it.
+/// What this trip *is*, in the order a driver asks it: which state am I in,
+/// where am I going, which bus, and when was it due.
+///
+/// Drawn as one accented card rather than the previous loose stack of
+/// icon-and-text rows: the accent colour is the trip's own urgency, so the
+/// screen announces "you are mid-route" or "this is finished" before a
+/// single word is read.
 class _TripSummaryHeader extends StatelessWidget {
   const _TripSummaryHeader({required this.trip});
 
@@ -249,229 +342,359 @@ class _TripSummaryHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.appColors;
+    final urgency = DriverUrgencyX.ofTrip(trip.status);
+    final accent = urgency.color(colors);
+
+    return DriverSurface(
+      accent: urgency.isProminent ? accent : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  trip.direction == TripDirection.returnTrip
+                      ? const S(
+                          'Return home',
+                          'رجوع للمنزل',
+                          fr: 'Retour à la maison',
+                          es: 'Regreso a casa',
+                        ).of(context)
+                      : const S(
+                          'To school',
+                          'للمدرسة',
+                          fr: "Vers l'école",
+                          es: 'A la escuela',
+                        ).of(context),
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              DriverStatusPill(
+                label: tripStatusLabel(trip.status, context),
+                tone: tripStatusTone(trip.status),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          DriverPanel(
+            child: Row(
+              children: [
+                Expanded(
+                  child: _HeaderFact(
+                    icon: Icons.directions_bus_rounded,
+                    label: const S(
+                      'Bus',
+                      'الأتوبيس',
+                      fr: 'Bus',
+                      es: 'Autobús',
+                    ).of(context),
+                    value: '${trip.busName} (${trip.busPlateNumber})',
+                  ),
+                ),
+                Container(
+                  width: 1,
+                  height: 34,
+                  color: colors.border,
+                  margin: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                ),
+                Expanded(
+                  child: _HeaderFact(
+                    icon: Icons.schedule_rounded,
+                    label: const S(
+                      'Scheduled',
+                      'الموعد',
+                      fr: 'Prévu',
+                      es: 'Programado',
+                    ).of(context),
+                    // A time reads the same way in every language, so it
+                    // stays LTR inside an Arabic layout (MASTER.md §13).
+                    valueDirection: TextDirection.ltr,
+                    value: DateFormat.jm().format(trip.scheduledAt),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One labelled fact in the trip header — the label small and quiet, the
+/// value large enough to read without stopping.
+class _HeaderFact extends StatelessWidget {
+  const _HeaderFact({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.valueDirection,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final TextDirection? valueDirection;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = context.appColors;
+    final valueText = Text(
+      value,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Row(
           children: [
-            StatusBadge(
-              label: tripStatusLabel(trip.status, context),
-              tone: tripStatusTone(trip.status),
-            ),
-            const SizedBox(width: AppSpacing.sm),
+            Icon(icon, size: 15, color: colors.textMuted),
+            const SizedBox(width: AppSpacing.xs),
             Text(
-              trip.direction == TripDirection.returnTrip
-                  ? const S(
-                      '← Return home',
-                      '← رجوع للمنزل',
-                      fr: '← Retour à la maison',
-                      es: '← Regreso a casa',
-                    ).of(context)
-                  : const S(
-                      '→ To school',
-                      '→ للمدرسة',
-                      fr: "→ Vers l'école",
-                      es: '→ A la escuela',
-                    ).of(context),
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: colors.textSecondary,
-                fontWeight: FontWeight.w700,
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.textMuted,
               ),
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.sm),
-        Row(
-          children: [
-            Icon(Icons.directions_bus_outlined, size: 18, color: colors.textSecondary),
-            const SizedBox(width: AppSpacing.xs),
-            Expanded(
-              child: Text(
-                '${trip.busName} (${trip.busPlateNumber})',
-                style: theme.textTheme.bodyLarge?.copyWith(color: colors.textSecondary),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Row(
-          children: [
-            Icon(Icons.schedule, size: 18, color: colors.textSecondary),
-            const SizedBox(width: AppSpacing.xs),
-            Directionality(
-              textDirection: TextDirection.ltr,
-              child: Text(
-                DateFormat.yMMMd().add_jm().format(trip.scheduledAt),
-                style: theme.textTheme.bodyLarge?.copyWith(color: colors.textSecondary),
-              ),
-            ),
-          ],
-        ),
+        const SizedBox(height: 2),
+        valueDirection == null
+            ? valueText
+            : Directionality(textDirection: valueDirection!, child: valueText),
       ],
     );
   }
 }
 
-/// One large, plain button per action — the state-appropriate forward step
-/// (start/continue/resume/complete) is always the prominent
-/// `AppButton.primary` and comes first; a secondary action (pause/cancel)
-/// follows; emergency reporting stays visually separate from both — see
-/// `_emergencyButton` — so it never competes with, or gets mistaken for,
-/// the routine trip actions above it. Moved here verbatim from the old
-/// inline trip card; only its container changed.
+/// The trip's controls, split by how often a driver touches them and how
+/// much it matters if they touch one by accident.
+///
+/// * [bottomActions] — the forward step (start/resume/complete) plus the
+///   one reversible companion (pause/cancel). Docked at the bottom of the
+///   screen, because this is what the driver opened the trip to do.
+/// * [safetyActions] — reporting an incident, or raising an emergency with
+///   a type and a note. Kept in the body under their own heading, so
+///   neither can be hit while reaching for "Complete" — the fast path for a
+///   real emergency is the held SOS button, not these.
+///
+/// The state machine behind them is untouched: each still dispatches
+/// exactly the event it did before, and `_startTrip`/`_completeTrip` still
+/// run the same inspection, start-window and completion-guard checks.
 class _TripActions {
-  const _TripActions({required this.schoolId, required this.trip});
+  const _TripActions({
+    required this.schoolId,
+    required this.trip,
+    required this.driverReportedAbsentIds,
+  });
 
   final String schoolId;
   final SchoolTrip trip;
 
-  List<Widget> build(BuildContext context) {
-    final bloc = context.read<TripsBloc>();
+  // See _TripDetailPageState._driverReportedAbsentIds — passed in because
+  // this class is rebuilt fresh on every `build()` and so cannot hold it
+  // itself.
+  final Set<String> driverReportedAbsentIds;
 
-    Widget primary(String label, IconData icon, VoidCallback onPressed) =>
-        AppButton.primary(label: label, icon: icon, onPressed: onPressed);
-    Widget secondary(String label, IconData icon, VoidCallback onPressed) =>
-        AppButton.secondary(label: label, icon: icon, onPressed: onPressed);
-    Widget full(Widget button) => SizedBox(width: double.infinity, child: button);
-    // Two buttons side by side rather than stacked — still full-height,
-    // icon-and-label buttons (nothing shrinks below a comfortable tap
-    // target), just half as tall a block, so the map above doesn't have to
-    // give up its space to a wall of buttons the driver taps rarely.
-    Widget row(Widget left, Widget right) => Row(
-      children: [
-        Expanded(child: left),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(child: right),
-      ],
+  List<Widget> bottomActions(BuildContext context) {
+    final bloc = context.read<TripsBloc>();
+    final colors = context.appColors;
+
+    DriverPrimaryAction primary(
+      String label,
+      IconData icon,
+      VoidCallback onPressed, {
+      Color? tone,
+    }) => DriverPrimaryAction(
+      label: label,
+      icon: icon,
+      tone: tone,
+      onPressed: onPressed,
+    );
+
+    DriverSecondaryAction cancel() => DriverSecondaryAction(
+      label: const S(
+        'Cancel trip',
+        'إلغاء الرحلة',
+        fr: 'Annuler le trajet',
+        es: 'Cancelar viaje',
+      ).of(context),
+      icon: Icons.close_rounded,
+      tone: colors.error,
+      onPressed: () =>
+          bloc.add(TripCancelRequested(schoolId: schoolId, tripId: trip.id)),
     );
 
     switch (trip.status) {
       case TripStatus.scheduled:
         return [
-          full(
-            primary(
-              const S(
-                'Start trip',
-                'ابدأ الرحلة',
-                fr: 'Démarrer le trajet',
-                es: 'Iniciar viaje',
-              ).of(context),
-              Icons.play_arrow,
-              () => _startTrip(context, alreadyStarting: false),
-            ),
+          primary(
+            const S(
+              'Start trip',
+              'ابدأ الرحلة',
+              fr: 'Démarrer le trajet',
+              es: 'Iniciar viaje',
+            ).of(context),
+            Icons.play_arrow_rounded,
+            () => _startTrip(context, alreadyStarting: false),
           ),
         ];
       case TripStatus.starting:
         return [
-          full(
-            primary(
-              const S(
-                'Continue starting',
-                'كمّل البدء',
-                fr: 'Continuer le démarrage',
-                es: 'Continuar el inicio',
-              ).of(context),
-              Icons.play_arrow,
-              () => _startTrip(context, alreadyStarting: true),
-            ),
+          primary(
+            const S(
+              'Continue starting',
+              'كمّل البدء',
+              fr: 'Continuer le démarrage',
+              es: 'Continuar el inicio',
+            ).of(context),
+            Icons.play_arrow_rounded,
+            () => _startTrip(context, alreadyStarting: true),
           ),
         ];
       case TripStatus.active:
         return [
-          row(
-            primary(
-              const S(
-                'Complete',
-                'إنهاء',
-                fr: 'Terminer',
-                es: 'Completar',
-              ).of(context),
-              Icons.check,
-              () => _completeTrip(context),
-            ),
-            secondary(
-              const S(
-                'Pause',
-                'وقف مؤقت',
-                fr: 'Pause',
-                es: 'Pausar',
-              ).of(context),
-              Icons.pause,
-              () => bloc.add(TripPauseRequested(schoolId: schoolId, tripId: trip.id)),
-            ),
+          primary(
+            const S(
+              'Complete trip',
+              'إنهاء الرحلة',
+              fr: 'Terminer le trajet',
+              es: 'Completar viaje',
+            ).of(context),
+            Icons.check_rounded,
+            () => _completeTrip(context),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          row(
-            _incidentButton(context),
-            _emergencyButton(
-              context,
-              () => _reportEmergency(context, bloc: bloc, schoolId: schoolId, tripId: trip.id),
+          DriverSecondaryAction(
+            label: const S(
+              'Pause',
+              'وقف مؤقت',
+              fr: 'Pause',
+              es: 'Pausar',
+            ).of(context),
+            icon: Icons.pause_rounded,
+            onPressed: () => bloc.add(
+              TripPauseRequested(schoolId: schoolId, tripId: trip.id),
             ),
           ),
         ];
       case TripStatus.paused:
         return [
-          row(
-            primary(
-              const S(
-                'Resume',
-                'استكمال',
-                fr: 'Reprendre',
-                es: 'Reanudar',
-              ).of(context),
-              Icons.play_arrow,
-              () => bloc.add(TripResumeRequested(schoolId: schoolId, tripId: trip.id)),
-            ),
-            secondary(
-              const S(
-                'Cancel',
-                'إلغاء',
-                fr: 'Annuler',
-                es: 'Cancelar',
-              ).of(context),
-              Icons.close,
-              () => bloc.add(TripCancelRequested(schoolId: schoolId, tripId: trip.id)),
+          primary(
+            const S(
+              'Resume trip',
+              'استكمال الرحلة',
+              fr: 'Reprendre le trajet',
+              es: 'Reanudar viaje',
+            ).of(context),
+            Icons.play_arrow_rounded,
+            () => bloc.add(
+              TripResumeRequested(schoolId: schoolId, tripId: trip.id),
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          row(
-            _incidentButton(context),
-            _emergencyButton(
-              context,
-              () => _reportEmergency(context, bloc: bloc, schoolId: schoolId, tripId: trip.id),
-            ),
-          ),
+          cancel(),
         ];
       case TripStatus.emergency:
         return [
-          row(
-            primary(
-              const S(
-                'Complete',
-                'إنهاء',
-                fr: 'Terminer',
-                es: 'Completar',
-              ).of(context),
-              Icons.check,
-              () => _completeTrip(context),
-            ),
-            secondary(
-              const S(
-                'Cancel',
-                'إلغاء',
-                fr: 'Annuler',
-                es: 'Cancelar',
-              ).of(context),
-              Icons.close,
-              () => bloc.add(TripCancelRequested(schoolId: schoolId, tripId: trip.id)),
-            ),
+          primary(
+            const S(
+              'Complete trip',
+              'إنهاء الرحلة',
+              fr: 'Terminer le trajet',
+              es: 'Completar viaje',
+            ).of(context),
+            Icons.check_rounded,
+            () => _completeTrip(context),
+            tone: colors.emergency,
           ),
+          cancel(),
         ];
       case TripStatus.completed:
       case TripStatus.cancelled:
         return const [];
     }
+  }
+
+  List<Widget> safetyActions(BuildContext context) {
+    final bloc = context.read<TripsBloc>();
+    final colors = context.appColors;
+    final live =
+        trip.status == TripStatus.active ||
+        trip.status == TripStatus.paused ||
+        trip.status == TripStatus.emergency;
+    if (!live) return const [];
+
+    return [
+      const SizedBox(height: AppSpacing.xl),
+      DriverSection(
+        title: const S(
+          'Report a problem',
+          'الإبلاغ عن مشكلة',
+          fr: 'Signaler un problème',
+          es: 'Reportar un problema',
+        ).of(context),
+        subtitle: const S(
+          'For anything that needs a record. In a real emergency, hold the '
+              'SOS button instead.',
+          'لأي حاجة محتاجة تتسجّل. في حالة طوارئ حقيقية، اضغط مطولاً على زر '
+              'الطوارئ بدل كده.',
+          fr:
+              "Pour tout ce qui doit être consigné. En cas d'urgence réelle, "
+              'maintenez plutôt le bouton SOS.',
+          es:
+              'Para todo lo que deba quedar registrado. En una emergencia '
+              'real, mantén pulsado el botón SOS.',
+        ).of(context),
+      ),
+      const SizedBox(height: AppSpacing.sm),
+      SizedBox(
+        width: double.infinity,
+        child: DriverSecondaryAction(
+          label: const S(
+            'Report incident',
+            'الإبلاغ عن حادثة',
+            fr: 'Signaler un incident',
+            es: 'Reportar incidente',
+          ).of(context),
+          icon: Icons.assignment_late_outlined,
+          tone: colors.info,
+          onPressed: () => showReportIncidentDialog(
+            context,
+            schoolId: schoolId,
+            tripId: trip.id,
+            busId: trip.busId,
+            routeId: trip.routeId,
+          ),
+        ),
+      ),
+      const SizedBox(height: AppSpacing.sm),
+      SizedBox(
+        width: double.infinity,
+        child: DriverSecondaryAction(
+          label: const S(
+            'Emergency with details',
+            'طوارئ مع التفاصيل',
+            fr: 'Urgence avec détails',
+            es: 'Emergencia con detalles',
+          ).of(context),
+          icon: Icons.warning_amber_rounded,
+          tone: colors.emergency,
+          onPressed: () => _reportEmergency(
+            context,
+            bloc: bloc,
+            schoolId: schoolId,
+            tripId: trip.id,
+          ),
+        ),
+      ),
+    ];
   }
 
   /// "Start" no longer starts anything on its own: a trip cannot begin
@@ -480,11 +703,15 @@ class _TripActions {
   /// the old one-tap start; if not, the checklist opens first and the trip
   /// only starts when it comes back passed.
   Future<bool> _blockedByStartWindow(BuildContext context) async {
-    final school = await SchoolsRepository().watchSchool(schoolId: schoolId).first;
+    final school = await SchoolsRepository()
+        .watchSchool(schoolId: schoolId)
+        .first;
     final windowMinutes = school?.tripStartWindowMinutes;
     if (windowMinutes == null) return false;
 
-    final earliest = trip.scheduledAt.subtract(Duration(minutes: windowMinutes));
+    final earliest = trip.scheduledAt.subtract(
+      Duration(minutes: windowMinutes),
+    );
     if (!DateTime.now().isBefore(earliest)) return false;
 
     if (!context.mounted) return true;
@@ -509,10 +736,12 @@ class _TripActions {
                   'onward.',
               'مجدولة الساعة ${timeFormat.format(trip.scheduledAt)}. '
                   'مدرستك بتسمح بالبدء من الساعة ${timeFormat.format(earliest)}.',
-              fr: 'Prévu pour ${timeFormat.format(trip.scheduledAt)}. '
+              fr:
+                  'Prévu pour ${timeFormat.format(trip.scheduledAt)}. '
                   'Votre école autorise le démarrage à partir de '
                   '${timeFormat.format(earliest)}.',
-              es: 'Programado para las '
+              es:
+                  'Programado para las '
                   '${timeFormat.format(trip.scheduledAt)}. Tu escuela '
                   'permite iniciar a partir de las '
                   '${timeFormat.format(earliest)}.',
@@ -523,12 +752,7 @@ class _TripActions {
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: Text(
-              const S(
-                'OK',
-                'تمام',
-                fr: 'OK',
-                es: 'Aceptar',
-              ).of(dialogContext),
+              const S('OK', 'تمام', fr: 'OK', es: 'Aceptar').of(dialogContext),
             ),
           ),
         ],
@@ -537,7 +761,10 @@ class _TripActions {
     return true;
   }
 
-  Future<void> _startTrip(BuildContext context, {required bool alreadyStarting}) async {
+  Future<void> _startTrip(
+    BuildContext context, {
+    required bool alreadyStarting,
+  }) async {
     if (!alreadyStarting && await _blockedByStartWindow(context)) return;
     if (!context.mounted) return;
 
@@ -606,20 +833,23 @@ class _TripActions {
         .watchTripPosition(schoolId: schoolId, tripId: trip.id)
         .first;
 
-    // A student a parent or the school has already marked absent is
-    // accounted for — the record will say why they never boarded.
+    // A student is accounted for either officially — a parent or the
+    // school already marked them absent — or because this driver reported
+    // them not at their stop this trip. Both leave a record of why the
+    // child never boarded; only the second is known here rather than
+    // fetched, for the reason `driverReportedAbsentIds` documents.
     final students = await StudentsRepository()
         .watchStudentsForRoute(schoolId: schoolId, routeId: trip.routeId)
         .first;
-    final excused = students
-        .where((student) => student.isAbsentToday)
-        .map((student) => student.id)
-        .toSet();
+    final excused = {
+      ...students
+          .where((student) => student.isAbsentToday)
+          .map((student) => student.id),
+      ...driverReportedAbsentIds,
+    };
 
     double? metresFromSchool;
-    if (school != null &&
-        school.hasLocation &&
-        position != null) {
+    if (school != null && school.hasLocation && position != null) {
       metresFromSchool = haversineMeters(
         position.latitude,
         position.longitude,
@@ -659,8 +889,12 @@ class _TripActions {
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: Text(
-              const S('OK', 'تمام', fr: "D'accord", es: 'Entendido')
-                  .of(dialogContext),
+              const S(
+                'OK',
+                'تمام',
+                fr: "D'accord",
+                es: 'Entendido',
+              ).of(dialogContext),
             ),
           ),
         ],
@@ -763,9 +997,11 @@ class _TripActions {
       message: const S(
         'Record the vehicle check for the end of this trip now?',
         'تسجّل فحص المركبة لنهاية الرحلة دي دلوقتي؟',
-        fr: 'Enregistrer maintenant le contrôle du véhicule pour la fin '
+        fr:
+            'Enregistrer maintenant le contrôle du véhicule pour la fin '
             'de ce trajet ?',
-        es: '¿Registrar ahora la revisión del vehículo para el final de '
+        es:
+            '¿Registrar ahora la revisión del vehículo para el final de '
             'este viaje?',
       ).of(context),
       confirmLabel: const S(
@@ -793,73 +1029,6 @@ class _TripActions {
           type: InspectionType.post,
         ),
       ),
-    );
-  }
-
-  // A plain OutlinedButton with a hand-built Row rather than
-  // `.icon(...)`'s own — that one lays the label out unconstrained, which
-  // overflows once this button sits in a half-width Expanded slot next to
-  // its sibling (see `row()` above); `Flexible` + ellipsis here matches
-  // the same guard `AppButton` already carries.
-  Widget _outlinedIconButton(
-    BuildContext context, {
-    required BorderSide side,
-    required Color foregroundColor,
-    required IconData icon,
-    required String label,
-    required VoidCallback? onPressed,
-  }) {
-    return OutlinedButton(
-      style: OutlinedButton.styleFrom(foregroundColor: foregroundColor, side: side),
-      onPressed: onPressed,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 18),
-          const SizedBox(width: 8),
-          Flexible(child: Text(label, overflow: TextOverflow.ellipsis, maxLines: 1)),
-        ],
-      ),
-    );
-  }
-
-  Widget _incidentButton(BuildContext context) {
-    final colors = context.appColors;
-    return _outlinedIconButton(
-      context,
-      side: BorderSide(color: colors.info.withValues(alpha: 0.6)),
-      foregroundColor: colors.info,
-      icon: Icons.assignment_late_outlined,
-      label: const S(
-        'Report incident',
-        'الإبلاغ عن حادثة',
-        fr: 'Signaler un incident',
-        es: 'Reportar incidente',
-      ).of(context),
-      onPressed: () => showReportIncidentDialog(
-        context,
-        schoolId: schoolId,
-        tripId: trip.id,
-        busId: trip.busId,
-        routeId: trip.routeId,
-      ),
-    );
-  }
-
-  Widget _emergencyButton(BuildContext context, VoidCallback onPressed) {
-    final colors = context.appColors;
-    return _outlinedIconButton(
-      context,
-      side: BorderSide(color: colors.emergency, width: 1.6),
-      foregroundColor: colors.emergency,
-      icon: Icons.warning_amber_rounded,
-      label: const S(
-        'Emergency',
-        'طوارئ',
-        fr: 'Urgence',
-        es: 'Emergencia',
-      ).of(context),
-      onPressed: onPressed,
     );
   }
 
@@ -961,46 +1130,45 @@ class _EmergencyDialogState extends State<_EmergencyDialog> {
           ),
         ],
       ),
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.xl,
+      ),
       content: SizedBox(
-        width: 360,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            DropdownButtonFormField<EmergencyType>(
-              initialValue: _type,
-              decoration: InputDecoration(
-                labelText: const S(
-                  'Type',
-                  'النوع',
-                  fr: 'Type',
-                  es: 'Tipo',
-                ).of(context),
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Every type on screen at once. This dialog opens while
+              // something is already going wrong, which is the worst moment
+              // to ask a driver to open a menu and read seven entries at text
+              // height. The value sent to EmergenciesRepository is unchanged.
+              for (final type in EmergencyType.values) ...[
+                DriverChoiceRow(
+                  label: _emergencyTypeLabel(type, context),
+                  selected: _type == type,
+                  tone: colors.emergency,
+                  onTap: () => setState(() => _type = type),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+              ],
+              const SizedBox(height: AppSpacing.sm),
+              TextField(
+                controller: _note,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: const S(
+                    'Notes (optional)',
+                    'ملاحظات (اختياري)',
+                    fr: 'Notes (facultatif)',
+                    es: 'Notas (opcional)',
+                  ).of(context),
+                ),
               ),
-              items: EmergencyType.values
-                  .map(
-                    (type) => DropdownMenuItem(
-                      value: type,
-                      child: Text(_emergencyTypeLabel(type, context)),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (value) => setState(() => _type = value ?? _type),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            TextField(
-              controller: _note,
-              maxLines: 3,
-              decoration: InputDecoration(
-                labelText: const S(
-                  'Notes (optional)',
-                  'ملاحظات (اختياري)',
-                  fr: 'Notes (facultatif)',
-                  es: 'Notas (opcional)',
-                ).of(context),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
       actions: [
@@ -1039,84 +1207,69 @@ class _EmergencyDialogState extends State<_EmergencyDialog> {
 /// still-active emergency record — lets the driver mark it resolved
 /// without changing the trip's own status (which stays 'emergency' until
 /// the driver explicitly completes or cancels the trip).
-class _ActiveEmergencyBanner extends StatelessWidget {
+class _ActiveEmergencyBanner extends StatefulWidget {
   const _ActiveEmergencyBanner({required this.schoolId, required this.tripId});
 
   final String schoolId;
   final String tripId;
 
   @override
+  State<_ActiveEmergencyBanner> createState() => _ActiveEmergencyBannerState();
+}
+
+class _ActiveEmergencyBannerState extends State<_ActiveEmergencyBanner> {
+  // This banner previously built its stream straight from `build()`, which
+  // opened (and abandoned) a fresh `watchActiveEmergency` Firestore
+  // listener on every rebuild of the page above it — every stop-order or
+  // trip-status change while an emergency was active, not just when the
+  // emergency itself changed. `late final` here, matching the pattern the
+  // rest of this app's pages already use for their own top-level streams
+  // (e.g. TripDetailPage._tripStream), subscribes exactly once for the
+  // lifetime of this widget instead.
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _emergencyStream =
+      EmergenciesRepository().watchActiveEmergency(
+        schoolId: widget.schoolId,
+        tripId: widget.tripId,
+      );
+
+  @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
+    final schoolId = widget.schoolId;
+    final tripId = widget.tripId;
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: EmergenciesRepository().watchActiveEmergency(
-        schoolId: schoolId,
-        tripId: tripId,
-      ),
+      stream: _emergencyStream,
       builder: (context, snapshot) {
         final docs = snapshot.data?.docs ?? const [];
         if (docs.isEmpty) return const SizedBox.shrink();
 
-        final emergency = SchoolEmergency.fromMap(docs.first.id, docs.first.data());
+        final emergency = SchoolEmergency.fromMap(
+          docs.first.id,
+          docs.first.data(),
+        );
 
-        return Container(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(
-            color: colors.emergency.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: colors.emergency.withValues(alpha: 0.4)),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.warning_amber_rounded, color: colors.emergency),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _emergencyTypeLabel(emergency.type, context),
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                    if (emergency.driverNote != null) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        emergency.driverNote!,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: colors.success,
-                  side: BorderSide(color: colors.success),
-                ),
-                onPressed: () => context.read<TripsBloc>().add(
-                  TripEmergencyResolveRequested(
-                    schoolId: schoolId,
-                    tripId: tripId,
-                    emergencyId: emergency.id,
-                  ),
-                ),
-                child: Text(
-                  const S(
-                    'Mark resolved',
-                    'تم الحل',
-                    fr: 'Marquer comme résolu',
-                    es: 'Marcar como resuelto',
-                  ).of(context),
-                ),
-              ),
-            ],
+        return DriverAlertBanner(
+          level: DriverAlertLevel.critical,
+          title: _emergencyTypeLabel(emergency.type, context),
+          message:
+              emergency.driverNote ??
+              const S(
+                'Your school has been alerted and can see this trip.',
+                'مدرستك اتنبهت وشايفة الرحلة دي.',
+                fr: "Votre école a été alertée et peut voir ce trajet.",
+                es: 'Tu escuela ha sido alertada y puede ver este viaje.',
+              ).of(context),
+          actionLabel: const S(
+            'Mark resolved',
+            'تم الحل',
+            fr: 'Marquer comme résolu',
+            es: 'Marcar como resuelto',
+          ).of(context),
+          onAction: () => context.read<TripsBloc>().add(
+            TripEmergencyResolveRequested(
+              schoolId: schoolId,
+              tripId: tripId,
+              emergencyId: emergency.id,
+            ),
           ),
         );
       },

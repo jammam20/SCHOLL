@@ -68,7 +68,10 @@ IconData stageIcon(JourneyStage stage) => switch (stage) {
 /// shared); every other stage reads identically either way. Defaults to
 /// outbound so existing call sites that haven't been threaded a real
 /// direction yet keep their exact previous wording.
-S stageBadgeLabel(JourneyStage stage, {TripDirection direction = TripDirection.outbound}) {
+S stageBadgeLabel(
+  JourneyStage stage, {
+  TripDirection direction = TripDirection.outbound,
+}) {
   final isReturn = direction == TripDirection.returnTrip;
   return switch (stage) {
     JourneyStage.noActiveTrip => const S(
@@ -89,53 +92,52 @@ S stageBadgeLabel(JourneyStage stage, {TripDirection direction = TripDirection.o
       fr: 'En retard',
       es: 'Con retraso',
     ),
-    JourneyStage.started => isReturn
-        ? const S(
-            'Leaving school',
-            'طالع من المدرسة',
-            fr: "Départ de l'école",
-            es: 'Saliendo de la escuela',
-          )
-        : const S('Starting', 'بدأت', fr: 'Départ', es: 'Saliendo'),
-    JourneyStage.onTheWay => isReturn
-        ? const S(
-            'On the way home',
-            'في الطريق للبيت',
-            fr: 'En route vers la maison',
-            es: 'En camino a casa',
-          )
-        : const S(
-            'En route',
-            'في الطريق',
-            fr: 'En route',
-            es: 'En camino',
-          ),
-    JourneyStage.approachingPickup => isReturn
-        ? const S(
-            'Approaching home',
-            'قريب من البيت',
-            fr: 'En approche de la maison',
-            es: 'Llegando a casa',
-          )
-        : const S(
-            'Approaching',
-            'قريب من محطتك',
-            fr: 'En approche',
-            es: 'Llegando',
-          ),
-    JourneyStage.arrivedAtPickup => isReturn
-        ? const S(
-            'Near home',
-            'وصل قريب من البيت',
-            fr: 'Près de la maison',
-            es: 'Cerca de casa',
-          )
-        : const S(
-            'Arrived at stop',
-            'وصل المحطة',
-            fr: "Arrivé à l'arrêt",
-            es: 'Llegó a la parada',
-          ),
+    JourneyStage.started =>
+      isReturn
+          ? const S(
+              'Leaving school',
+              'طالع من المدرسة',
+              fr: "Départ de l'école",
+              es: 'Saliendo de la escuela',
+            )
+          : const S('Starting', 'بدأت', fr: 'Départ', es: 'Saliendo'),
+    JourneyStage.onTheWay =>
+      isReturn
+          ? const S(
+              'On the way home',
+              'في الطريق للبيت',
+              fr: 'En route vers la maison',
+              es: 'En camino a casa',
+            )
+          : const S('En route', 'في الطريق', fr: 'En route', es: 'En camino'),
+    JourneyStage.approachingPickup =>
+      isReturn
+          ? const S(
+              'Approaching home',
+              'قريب من البيت',
+              fr: 'En approche de la maison',
+              es: 'Llegando a casa',
+            )
+          : const S(
+              'Approaching',
+              'قريب من محطتك',
+              fr: 'En approche',
+              es: 'Llegando',
+            ),
+    JourneyStage.arrivedAtPickup =>
+      isReturn
+          ? const S(
+              'Near home',
+              'وصل قريب من البيت',
+              fr: 'Près de la maison',
+              es: 'Cerca de casa',
+            )
+          : const S(
+              'Arrived at stop',
+              'وصل المحطة',
+              fr: "Arrivé à l'arrêt",
+              es: 'Llegó a la parada',
+            ),
     JourneyStage.boarded => const S(
       'Boarded',
       'ركب الأتوبيس',
@@ -203,77 +205,82 @@ S stageHeadline(
       fr: 'Aucun trajet en cours',
       es: 'No hay ningún viaje en curso',
     ),
-    JourneyStage.scheduled => isReturn
-        ? const S(
-            'Return trip scheduled',
-            'رحلة العودة متجدولة',
-            fr: 'Trajet retour prévu',
-            es: 'Viaje de regreso programado',
-          )
-        : const S(
-            'Trip scheduled',
-            'الرحلة متجدولة',
-            fr: 'Trajet prévu',
-            es: 'Viaje programado',
-          ),
+    JourneyStage.scheduled =>
+      isReturn
+          ? const S(
+              'Return trip scheduled',
+              'رحلة العودة متجدولة',
+              fr: 'Trajet retour prévu',
+              es: 'Viaje de regreso programado',
+            )
+          : const S(
+              'Trip scheduled',
+              'الرحلة متجدولة',
+              fr: 'Trajet prévu',
+              es: 'Viaje programado',
+            ),
     JourneyStage.delayed => const S(
       'Running late to start',
       'متأخرة عن معادها',
       fr: 'Retard au démarrage',
       es: 'Retraso en la salida',
     ),
-    JourneyStage.started => isReturn
-        ? S(
-            '$studentName is boarding for the ride home',
-            '$studentName بيركب عشان يرجع البيت',
-            fr: '$studentName monte pour rentrer à la maison',
-            es: '$studentName está subiendo para volver a casa',
-          )
-        : const S(
-            'Trip starting…',
-            'الرحلة بتبدأ…',
-            fr: 'Le trajet démarre…',
-            es: 'El viaje está comenzando…',
-          ),
-    JourneyStage.onTheWay => isReturn
-        ? S(
-            '$studentName is on the bus home',
-            '$studentName في الأتوبيس رايح البيت',
-            fr: '$studentName est dans le bus pour rentrer à la maison',
-            es: '$studentName va en el autobús de regreso a casa',
-          )
-        : const S(
-            'Bus is on the way',
-            'الأتوبيس في الطريق',
-            fr: 'Le bus est en route',
-            es: 'El autobús está en camino',
-          ),
-    JourneyStage.approachingPickup => isReturn
-        ? const S(
-            'Bus is approaching home',
-            'الأتوبيس قرّب من البيت',
-            fr: 'Le bus est en approche de la maison',
-            es: 'El autobús está llegando a casa',
-          )
-        : const S(
-            'Bus is approaching your stop',
-            'الأتوبيس قرّب من محطتك',
-            fr: 'Le bus est en approche de votre arrêt',
-            es: 'El autobús está llegando a tu parada',
-          ),
-    JourneyStage.arrivedAtPickup => isReturn
-        ? const S(
-            'Bus has arrived near home',
-            'الأتوبيس وصل قريب من البيت',
-            fr: 'Le bus est arrivé près de la maison',
-            es: 'El autobús llegó cerca de casa',
-          )
-        : const S(
-            'Bus has arrived at your stop',
-            'الأتوبيس وصل محطتك',
-            fr: 'Le bus est arrivé à votre arrêt',
-            es: 'El autobús llegó a tu parada',
-          ),
+    JourneyStage.started =>
+      isReturn
+          ? S(
+              '$studentName is boarding for the ride home',
+              '$studentName بيركب عشان يرجع البيت',
+              fr: '$studentName monte pour rentrer à la maison',
+              es: '$studentName está subiendo para volver a casa',
+            )
+          : const S(
+              'Trip starting…',
+              'الرحلة بتبدأ…',
+              fr: 'Le trajet démarre…',
+              es: 'El viaje está comenzando…',
+            ),
+    JourneyStage.onTheWay =>
+      isReturn
+          ? S(
+              '$studentName is on the bus home',
+              '$studentName في الأتوبيس رايح البيت',
+              fr: '$studentName est dans le bus pour rentrer à la maison',
+              es: '$studentName va en el autobús de regreso a casa',
+            )
+          : const S(
+              'Bus is on the way',
+              'الأتوبيس في الطريق',
+              fr: 'Le bus est en route',
+              es: 'El autobús está en camino',
+            ),
+    JourneyStage.approachingPickup =>
+      isReturn
+          ? const S(
+              'Bus is approaching home',
+              'الأتوبيس قرّب من البيت',
+              fr: 'Le bus est en approche de la maison',
+              es: 'El autobús está llegando a casa',
+            )
+          : const S(
+              'Bus is approaching your stop',
+              'الأتوبيس قرّب من محطتك',
+              fr: 'Le bus est en approche de votre arrêt',
+              es: 'El autobús está llegando a tu parada',
+            ),
+    JourneyStage.arrivedAtPickup =>
+      isReturn
+          ? const S(
+              'Bus has arrived near home',
+              'الأتوبيس وصل قريب من البيت',
+              fr: 'Le bus est arrivé près de la maison',
+              es: 'El autobús llegó cerca de casa',
+            )
+          : const S(
+              'Bus has arrived at your stop',
+              'الأتوبيس وصل محطتك',
+              fr: 'Le bus est arrivé à votre arrêt',
+              es: 'El autobús llegó a tu parada',
+            ),
     JourneyStage.boarded => S(
       '$studentName boarded the bus',
       '$studentName ركب الأتوبيس',
@@ -298,19 +305,20 @@ S stageHeadline(
       fr: '$studentName a été déposé(e) à la maison',
       es: '$studentName fue dejado/a en casa',
     ),
-    JourneyStage.completed => isReturn
-        ? const S(
-            'Return trip completed',
-            'رحلة العودة خلصت',
-            fr: 'Trajet retour terminé',
-            es: 'Viaje de regreso completado',
-          )
-        : const S(
-            'Trip completed',
-            'الرحلة خلصت',
-            fr: 'Trajet terminé',
-            es: 'Viaje completado',
-          ),
+    JourneyStage.completed =>
+      isReturn
+          ? const S(
+              'Return trip completed',
+              'رحلة العودة خلصت',
+              fr: 'Trajet retour terminé',
+              es: 'Viaje de regreso completado',
+            )
+          : const S(
+              'Trip completed',
+              'الرحلة خلصت',
+              fr: 'Trajet terminé',
+              es: 'Viaje completado',
+            ),
     JourneyStage.paused => const S(
       'Trip paused',
       'الرحلة متوقفة مؤقتًا',

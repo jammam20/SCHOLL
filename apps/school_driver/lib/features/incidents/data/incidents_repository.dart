@@ -28,7 +28,8 @@ class IncidentsRepository {
   }) : _firestore = firestore ?? FirebaseFirestore.instance,
        _auth = auth ?? FirebaseAuth.instance,
        _tracking = tracking ?? DriverTrackingRepository(),
-       _auditLog = auditLog ?? AuditLogRepository(firestore: firestore, auth: auth);
+       _auditLog =
+           auditLog ?? AuditLogRepository(firestore: firestore, auth: auth);
 
   final FirebaseFirestore _firestore;
   final FirebaseAuth _auth;
@@ -87,7 +88,8 @@ class IncidentsRepository {
       'createdAt': FieldValue.serverTimestamp(),
       if (location != null) 'latitude': location.latitude,
       if (location != null) 'longitude': location.longitude,
-      if (trimmedNotes != null && trimmedNotes.isNotEmpty) 'notes': trimmedNotes,
+      if (trimmedNotes != null && trimmedNotes.isNotEmpty)
+        'notes': trimmedNotes,
     });
 
     batch.set(
@@ -99,10 +101,7 @@ class IncidentsRepository {
         entityId: incidentRef.id,
         tripId: tripId,
         busId: busId,
-        metadata: {
-          'type': type.value,
-          'hasLocation': location != null,
-        },
+        metadata: {'type': type.value, 'hasLocation': location != null},
       ),
     );
 

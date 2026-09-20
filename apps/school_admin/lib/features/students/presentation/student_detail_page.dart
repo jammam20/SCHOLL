@@ -15,7 +15,11 @@ import '../data/students_repository.dart';
 /// direct bus/driver assignment — those genuinely don't exist on a
 /// student record in this system, only a route).
 class StudentDetailPage extends StatelessWidget {
-  const StudentDetailPage({super.key, required this.schoolId, required this.studentId});
+  const StudentDetailPage({
+    super.key,
+    required this.schoolId,
+    required this.studentId,
+  });
 
   final String schoolId;
   final String studentId;
@@ -33,39 +37,42 @@ class StudentDetailPage extends StatelessWidget {
           ).of(context),
         ),
       ),
-      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance
-            .collection('schools')
-            .doc(schoolId)
-            .collection('students')
-            .doc(studentId)
-            .snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return const ErrorStateView();
-          }
-          if (!snapshot.hasData) {
-            return ListView.builder(
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              itemCount: 5,
-              itemBuilder: (_, _) => const AppSkeletonListTile(),
-            );
-          }
-          final data = snapshot.data!.data();
-          if (data == null) {
-            return EmptyStateView(
-              icon: Icons.person_off_outlined,
-              title: const S(
-                'This student no longer exists.',
-                'الطالب ده مبقاش موجود.',
-                fr: "Cet élève n'existe plus.",
-                es: 'Este estudiante ya no existe.',
-              ).of(context),
-            );
-          }
-          final student = Student.fromMap(studentId, data);
-          return _StudentDetailBody(schoolId: schoolId, student: student);
-        },
+      body: SafeArea(
+        top: false,
+        child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: FirebaseFirestore.instance
+              .collection('schools')
+              .doc(schoolId)
+              .collection('students')
+              .doc(studentId)
+              .snapshots(),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return const ErrorStateView();
+            }
+            if (!snapshot.hasData) {
+              return ListView.builder(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                itemCount: 5,
+                itemBuilder: (_, _) => const AppSkeletonListTile(),
+              );
+            }
+            final data = snapshot.data!.data();
+            if (data == null) {
+              return EmptyStateView(
+                icon: Icons.person_off_outlined,
+                title: const S(
+                  'This student no longer exists.',
+                  'الطالب ده مبقاش موجود.',
+                  fr: "Cet élève n'existe plus.",
+                  es: 'Este estudiante ya no existe.',
+                ).of(context),
+              );
+            }
+            final student = Student.fromMap(studentId, data);
+            return _StudentDetailBody(schoolId: schoolId, student: student);
+          },
+        ),
       ),
     );
   }
@@ -167,15 +174,15 @@ class _StudentDetailBody extends StatelessWidget {
             StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: RoutesRepository().watchRoutes(schoolId),
               builder: (context, snapshot) {
-                final routeName = student.routeId == null ||
-                        student.routeId!.isEmpty
+                final routeName =
+                    student.routeId == null || student.routeId!.isEmpty
                     ? null
                     : (snapshot.data?.docs
-                                .where((doc) => doc.id == student.routeId)
-                                .firstOrNull
-                                ?.data()['name']
-                            as String?) ??
-                        student.routeId;
+                                  .where((doc) => doc.id == student.routeId)
+                                  .firstOrNull
+                                  ?.data()['name']
+                              as String?) ??
+                          student.routeId;
                 return AppListCard(
                   children: [
                     SettingsTile(
@@ -187,7 +194,8 @@ class _StudentDetailBody extends StatelessWidget {
                         fr: 'Itinéraire assigné',
                         es: 'Ruta asignada',
                       ).of(context),
-                      subtitle: routeName ??
+                      subtitle:
+                          routeName ??
                           const S(
                             'Not assigned',
                             'مش متحدد',
@@ -197,7 +205,9 @@ class _StudentDetailBody extends StatelessWidget {
                     ),
                     SettingsTile(
                       icon: Icons.location_on_rounded,
-                      tone: student.hasLocation ? colors.success : colors.warning,
+                      tone: student.hasLocation
+                          ? colors.success
+                          : colors.warning,
                       title: const S(
                         'Pickup / drop-off location',
                         'نقطة الاستلام/التسليم',
@@ -206,7 +216,7 @@ class _StudentDetailBody extends StatelessWidget {
                       ).of(context),
                       subtitle: student.hasLocation
                           ? '${student.latitude!.toStringAsFixed(5)}, '
-                              '${student.longitude!.toStringAsFixed(5)}'
+                                '${student.longitude!.toStringAsFixed(5)}'
                           : const S(
                               'Not set',
                               'مش متحددة',
@@ -224,7 +234,8 @@ class _StudentDetailBody extends StatelessWidget {
                           fr: 'Demande de localisation en attente',
                           es: 'Solicitud de ubicación pendiente',
                         ).of(context),
-                        subtitle: '${student.pendingLatitude!.toStringAsFixed(5)}, '
+                        subtitle:
+                            '${student.pendingLatitude!.toStringAsFixed(5)}, '
                             '${student.pendingLongitude!.toStringAsFixed(5)}',
                         trailing: StatusBadge(
                           label: const S(

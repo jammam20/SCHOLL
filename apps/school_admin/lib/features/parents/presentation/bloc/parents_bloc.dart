@@ -112,7 +112,10 @@ class ParentsBloc extends Bloc<ParentsEvent, ParentsState> {
 
   void _onSnapshot(_ParentsSnapshotReceived event, Emitter<ParentsState> emit) {
     emit(
-      ParentsLoaded(event.snapshot, hasMore: event.snapshot.docs.length >= _limit),
+      ParentsLoaded(
+        event.snapshot,
+        hasMore: event.snapshot.docs.length >= _limit,
+      ),
     );
   }
 

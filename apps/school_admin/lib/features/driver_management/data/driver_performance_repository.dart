@@ -133,7 +133,10 @@ class DriverPerformanceRepository {
         .where((trip) => trip.startedAt != null)
         .toList();
     final onTime = withStart
-        .where((trip) => trip.startedAt!.difference(trip.scheduledAt) <= _onTimeGrace)
+        .where(
+          (trip) =>
+              trip.startedAt!.difference(trip.scheduledAt) <= _onTimeGrace,
+        )
         .length;
 
     final durations = completed

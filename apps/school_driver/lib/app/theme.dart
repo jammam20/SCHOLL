@@ -4,4 +4,5 @@ library;
 /// four apps — see `design-system/MASTER.md` "Theme architecture". Kept as
 /// a re-export so existing `import 'theme.dart';` call sites in this app
 /// don't need to change.
-export 'package:school_shared/school_shared.dart' show buildAppTheme, AppBrand;
+export 'package:school_shared/school_shared.dart'
+    show buildAppTheme, AppBrand, wrapWithSystemUiStyle;

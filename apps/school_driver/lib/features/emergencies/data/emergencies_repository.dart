@@ -22,8 +22,15 @@ class EmergenciesRepository {
   final FirebaseAuth _auth;
   final DriverTrackingRepository _tracking;
 
-  DocumentReference<Map<String, dynamic>> _trip(String schoolId, String tripId) {
-    return _firestore.collection('schools').doc(schoolId).collection('trips').doc(tripId);
+  DocumentReference<Map<String, dynamic>> _trip(
+    String schoolId,
+    String tripId,
+  ) {
+    return _firestore
+        .collection('schools')
+        .doc(schoolId)
+        .collection('trips')
+        .doc(tripId);
   }
 
   DocumentReference<Map<String, dynamic>> _emergency(
@@ -71,7 +78,10 @@ class EmergenciesRepository {
       );
     }
 
-    final location = await _tracking.getLastKnownLocation(schoolId: schoolId, tripId: tripId);
+    final location = await _tracking.getLastKnownLocation(
+      schoolId: schoolId,
+      tripId: tripId,
+    );
 
     final tripRef = _trip(schoolId, tripId);
     final emergencyRef = tripRef.collection('emergencies').doc();
@@ -181,7 +191,8 @@ class EmergenciesRepository {
         );
       }
 
-      final status = EmergencyStatusX.tryParse(data['status']) ?? EmergencyStatus.active;
+      final status =
+          EmergencyStatusX.tryParse(data['status']) ?? EmergencyStatus.active;
       final eligibility = checkEmergencyResolutionEligibility(
         status: status,
         isAuthorized: (data['driverId'] as String?) == driverId,

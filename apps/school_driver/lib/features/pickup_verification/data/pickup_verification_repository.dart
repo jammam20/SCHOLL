@@ -38,7 +38,8 @@ class PickupVerificationRepository {
   }) : _firestore = firestore ?? FirebaseFirestore.instance,
        _auth = auth ?? FirebaseAuth.instance,
        _tracking = tracking ?? DriverTrackingRepository(),
-       _auditLog = auditLog ?? AuditLogRepository(firestore: firestore, auth: auth);
+       _auditLog =
+           auditLog ?? AuditLogRepository(firestore: firestore, auth: auth);
 
   final FirebaseFirestore _firestore;
   final FirebaseAuth _auth;
@@ -123,7 +124,8 @@ class PickupVerificationRepository {
       'method': method.value,
       'status': status.value,
       'recordedAt': FieldValue.serverTimestamp(),
-      if (authorizedPersonName != null && authorizedPersonName.trim().isNotEmpty)
+      if (authorizedPersonName != null &&
+          authorizedPersonName.trim().isNotEmpty)
         'authorizedPersonName': authorizedPersonName.trim(),
       if (location != null) 'latitude': location.latitude,
       if (location != null) 'longitude': location.longitude,

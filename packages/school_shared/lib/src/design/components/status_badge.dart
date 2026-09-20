@@ -49,13 +49,23 @@ class StatusBadge extends StatelessWidget {
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
           const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.2,
+          // Flexible, so a long status in a squeezed row ellipsizes instead
+          // of overflowing the card: with `mainAxisSize.min` and a bare
+          // Text this badge insisted on its intrinsic width, which is what
+          // produced a visible "RIGHT OVERFLOWED" stripe on the admin trip
+          // list at phone width. It still takes its natural size whenever
+          // there is room.
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: color,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.2,
+              ),
             ),
           ),
         ],

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:school_shared/school_shared.dart';
 
+import '../../../design/driver_design.dart';
+
 const _seenKey = 'onboarding_seen';
 
 /// True once this device has swiped through (or skipped) the walkthrough.
@@ -65,10 +67,12 @@ const _slides = [
           'you otherwise.',
       'ترتيب الاستلام بيتحسب لك تلقائيًا محطة محطة — وتقدر تغيّره بإيدك '
           'لو الطريق قال حاجة تانية.',
-      fr: 'Votre ordre de ramassage est calculé automatiquement, arrêt '
+      fr:
+          'Votre ordre de ramassage est calculé automatiquement, arrêt '
           'par arrêt — et vous pouvez toujours le réorganiser à la main '
           'si la route en décide autrement.',
-      es: 'Tu orden de recogida se calcula automáticamente, parada por '
+      es:
+          'Tu orden de recogida se calcula automáticamente, parada por '
           'parada — y aún puedes reordenarlo a mano si la carretera '
           'dice lo contrario.',
     ),
@@ -86,9 +90,11 @@ const _slides = [
           'instantly — no calls, no guessing.',
       'ضغطة واحدة تحدد إن الطالب ركب وتوصل لولي أمره فورًا — من غير '
           'مكالمات ولا تخمين.',
-      fr: "Un seul geste marque l'élève comme récupéré et informe "
+      fr:
+          "Un seul geste marque l'élève comme récupéré et informe "
           'aussitôt son parent — sans appel, sans supposition.',
-      es: 'Un solo toque marca al alumno como recogido y avisa a su '
+      es:
+          'Un solo toque marca al alumno como recogido y avisa a su '
           'padre al instante — sin llamadas, sin adivinar.',
     ),
   ),
@@ -105,10 +111,12 @@ const _slides = [
           "out of your route automatically — no wasted detour.",
       'لو ولي الأمر حدد إن ابنه غايب النهاردة، المحطة دي بتتشال من خط '
           'سيرك تلقائي — من غير لف فاضي.',
-      fr: "Si un parent signale l'absence de son enfant pour la "
+      fr:
+          "Si un parent signale l'absence de son enfant pour la "
           'journée, cet arrêt disparaît automatiquement de votre '
           'itinéraire — aucun détour inutile.',
-      es: 'Si un padre marca a su hijo como ausente por el día, esa '
+      es:
+          'Si un padre marca a su hijo como ausente por el día, esa '
           'parada desaparece automáticamente de tu ruta — sin '
           'desvíos innecesarios.',
     ),
@@ -145,7 +153,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
     final theme = Theme.of(context);
     final colors = context.appColors;
     final isLast = _index == _slides.length - 1;
-    final reduceMotion = MediaQuery.of(context).disableAnimations;
+    // One source of truth for "does this device want animation", shared
+    // with every other animated surface in the app.
+    final motion = DriverMotion.of(context);
 
     return Scaffold(
       body: SafeArea(
@@ -159,7 +169,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton.filledTonal(
-                      tooltip: const S('Language', 'اللغة', fr: 'Langue', es: 'Idioma').of(context),
+                      tooltip: const S(
+                        'Language',
+                        'اللغة',
+                        fr: 'Langue',
+                        es: 'Idioma',
+                      ).of(context),
                       onPressed: () => showLanguagePickerSheet(context),
                       icon: const Icon(Icons.translate),
                     ),
@@ -187,7 +202,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 itemBuilder: (context, index) {
                   final slide = _slides[index];
                   return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xl3,
+                    ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -198,7 +215,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
                             color: theme.colorScheme.primary,
                             borderRadius: BorderRadius.circular(AppRadius.xl),
                           ),
-                          child: Icon(slide.icon, color: Colors.white, size: 44),
+                          child: Icon(
+                            slide.icon,
+                            color: Colors.white,
+                            size: 44,
+                          ),
                         ),
                         const SizedBox(height: AppSpacing.xl3),
                         Text(
@@ -227,14 +248,17 @@ class _OnboardingPageState extends State<OnboardingPage> {
               children: [
                 for (var i = 0; i < _slides.length; i++)
                   AnimatedContainer(
-                    duration: reduceMotion
-                        ? Duration.zero
-                        : const Duration(milliseconds: 200),
-                    margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                    duration: motion(DriverDurations.statusChange),
+                    curve: motion.curve,
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xs,
+                    ),
                     width: i == _index ? 22 : 8,
                     height: 8,
                     decoration: BoxDecoration(
-                      color: i == _index ? theme.colorScheme.primary : colors.border,
+                      color: i == _index
+                          ? theme.colorScheme.primary
+                          : colors.border,
                       borderRadius: BorderRadius.circular(AppRadius.sm / 2),
                     ),
                   ),
@@ -242,31 +266,29 @@ class _OnboardingPageState extends State<OnboardingPage> {
             ),
             Padding(
               padding: const EdgeInsets.all(AppSpacing.xl2),
-              child: SizedBox(
-                width: double.infinity,
-                child: AppButton.primary(
-                  label: isLast
-                      ? const S(
-                          'Get started',
-                          'يلا نبدأ',
-                          fr: 'Commencer',
-                          es: 'Comenzar',
-                        ).of(context)
-                      : const S(
-                          'Next',
-                          'التالي',
-                          fr: 'Suivant',
-                          es: 'Siguiente',
-                        ).of(context),
-                  onPressed: isLast
-                      ? _finish
-                      : () => _controller.nextPage(
-                          duration: reduceMotion
-                              ? Duration.zero
-                              : const Duration(milliseconds: 300),
-                          curve: Curves.easeInOut,
-                        ),
-                ),
+              child: DriverPrimaryAction(
+                label: isLast
+                    ? const S(
+                        'Get started',
+                        'يلا نبدأ',
+                        fr: 'Commencer',
+                        es: 'Comenzar',
+                      ).of(context)
+                    : const S(
+                        'Next',
+                        'التالي',
+                        fr: 'Suivant',
+                        es: 'Siguiente',
+                      ).of(context),
+                icon: isLast
+                    ? Icons.check_rounded
+                    : Icons.arrow_forward_rounded,
+                onPressed: isLast
+                    ? _finish
+                    : () => _controller.nextPage(
+                        duration: motion(DriverDurations.pageChange),
+                        curve: motion.curve,
+                      ),
               ),
             ),
           ],

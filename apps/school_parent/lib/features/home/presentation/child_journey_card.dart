@@ -123,9 +123,7 @@ class ChildJourneyCard extends StatelessWidget {
                       'إعدادات الطفل',
                       fr: "Paramètres de l'enfant",
                       es: 'Ajustes del niño',
-                    ).of(
-                      context,
-                    ),
+                    ).of(context),
                     icon: const Icon(Icons.tune_rounded),
                     onPressed: () => Navigator.push(
                       context,
@@ -218,9 +216,7 @@ class ChildJourneyCard extends StatelessWidget {
           'لسه من غير خط سير',
           fr: 'Pas encore de trajet attribué',
           es: 'Aún sin ruta asignada',
-        ).of(
-          context,
-        ),
+        ).of(context),
         subtitle: const S(
           'Ask your school to assign a route — that is what connects this '
               "child to a bus and to today's trip.",
@@ -282,9 +278,8 @@ class _InfoBanner extends StatelessWidget {
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   subtitle,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.appColors.textSecondary,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: context.appColors.textSecondary),
                 ),
               ],
             ),
@@ -349,11 +344,8 @@ class _TripSectionState extends State<_TripSection> {
   // stream above. This is how a driver's "wasn't at the stop" report
   // reaches the parent at all — the driver cannot write the student
   // document, so that fact only ever lands here.
-  late final Stream<AttendanceRecord?> _attendanceStream =
-      StudentsRepository().watchTodayAttendance(
-        schoolId: user.schoolId,
-        studentId: student.id,
-      );
+  late final Stream<AttendanceRecord?> _attendanceStream = StudentsRepository()
+      .watchTodayAttendance(schoolId: user.schoolId, studentId: student.id);
 
   StreamSubscription<AttendanceRecord?>? _attendanceSub;
   AttendanceRecord? _attendance;
@@ -749,16 +741,10 @@ class _ActiveJourneyState extends State<_ActiveJourney> {
   // `trip.status == TripStatus.active`) so a paused-then-resumed trip
   // doesn't need this State recreated to pick location back up; the extra
   // idle listener while the trip isn't active is negligible.
-  late final Stream<TripStopProgress> _progressStream =
-      StopOrderRepository().watchStopProgress(
-        schoolId: user.schoolId,
-        tripId: trip.id,
-      );
-  late final Stream<DatabaseEvent> _locationStream =
-      ParentTrackingRepository().watchTripLocation(
-        schoolId: user.schoolId,
-        tripId: trip.id,
-      );
+  late final Stream<TripStopProgress> _progressStream = StopOrderRepository()
+      .watchStopProgress(schoolId: user.schoolId, tripId: trip.id);
+  late final Stream<DatabaseEvent> _locationStream = ParentTrackingRepository()
+      .watchTripLocation(schoolId: user.schoolId, tripId: trip.id);
   late final Stream<School?> _schoolStream = SchoolsRepository().watchSchool(
     user.schoolId,
   );
@@ -1163,8 +1149,10 @@ class _Body extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   StatusBadge(
-                    label: stageBadgeLabel(stage, direction: trip.direction)
-                        .of(context),
+                    label: stageBadgeLabel(
+                      stage,
+                      direction: trip.direction,
+                    ).of(context),
                     tone: tone,
                   ),
                   if (etaDuration != null) _EtaChip(eta: etaDuration),
@@ -1244,9 +1232,7 @@ class _Body extends StatelessWidget {
                 'Programado ${DateFormat.jm().format(trip.scheduledAt)}'
                 '${trip.startedAt != null ? ' · iniciado ${DateFormat.jm().format(trip.startedAt!)}' : ''}',
           ).of(context),
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: colors.textMuted,
-          ),
+          style: theme.textTheme.bodySmall?.copyWith(color: colors.textMuted),
         ),
       ],
     );

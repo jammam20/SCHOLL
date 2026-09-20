@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:school_driver/features/trips/domain/trip_completion_guard.dart';
 import 'package:school_driver/features/trips/domain/trip_operation_exception.dart';
 import 'package:school_shared/school_shared.dart';
 
@@ -16,7 +17,11 @@ void main() {
         () => assertCanTransition(TripStatus.scheduled, TripStatus.completed),
         throwsA(
           isA<TripOperationException>()
-              .having((e) => e.error, 'error', TripOperationError.invalidTransition)
+              .having(
+                (e) => e.error,
+                'error',
+                TripOperationError.invalidTransition,
+              )
               .having((e) => e.message, 'message', contains('scheduled'))
               .having((e) => e.message, 'message', contains('completed')),
         ),
@@ -27,17 +32,26 @@ void main() {
   group('assertOwnership', () {
     test('allows the assigned driver', () {
       expect(
-        () => assertOwnership(tripDriverId: 'driver-1', currentUserId: 'driver-1'),
+        () => assertOwnership(
+          tripDriverId: 'driver-1',
+          currentUserId: 'driver-1',
+        ),
         returnsNormally,
       );
     });
 
     test('rejects a different driver', () {
       expect(
-        () => assertOwnership(tripDriverId: 'driver-1', currentUserId: 'driver-2'),
+        () => assertOwnership(
+          tripDriverId: 'driver-1',
+          currentUserId: 'driver-2',
+        ),
         throwsA(
-          isA<TripOperationException>()
-              .having((e) => e.error, 'error', TripOperationError.unauthorized),
+          isA<TripOperationException>().having(
+            (e) => e.error,
+            'error',
+            TripOperationError.unauthorized,
+          ),
         ),
       );
     });
@@ -58,17 +72,20 @@ void main() {
       expect(result, BoardingEligibility.eligible);
     });
 
-    test('already boarded is reported distinctly (not an error) for idempotency', () {
-      final result = checkBoardingEligibility(
-        tripStatus: TripStatus.active,
-        stopOrder: stopOrder,
-        boardedStudents: {'student-1'},
-        droppedOffStudents: {},
-        studentId: 'student-1',
-        studentIsAbsentToday: false,
-      );
-      expect(result, BoardingEligibility.alreadyBoarded);
-    });
+    test(
+      'already boarded is reported distinctly (not an error) for idempotency',
+      () {
+        final result = checkBoardingEligibility(
+          tripStatus: TripStatus.active,
+          stopOrder: stopOrder,
+          boardedStudents: {'student-1'},
+          droppedOffStudents: {},
+          studentId: 'student-1',
+          studentIsAbsentToday: false,
+        );
+        expect(result, BoardingEligibility.alreadyBoarded);
+      },
+    );
 
     test('an absent student cannot be boarded', () {
       final result = checkBoardingEligibility(
@@ -99,7 +116,11 @@ void main() {
           studentId: 'student-1',
           studentIsAbsentToday: false,
         );
-        expect(result, BoardingEligibility.tripNotActive, reason: 'status: $status');
+        expect(
+          result,
+          BoardingEligibility.tripNotActive,
+          reason: 'status: $status',
+        );
       }
     });
 
@@ -246,16 +267,19 @@ void main() {
   group('checkDropOffEligibility', () {
     const stopOrder = ['student-1', 'student-2', '__school__'];
 
-    test('eligible when active, on the trip, boarded, and not yet dropped off', () {
-      final result = checkDropOffEligibility(
-        tripStatus: TripStatus.active,
-        stopOrder: stopOrder,
-        boardedStudents: {'student-1'},
-        droppedOffStudents: {},
-        studentId: 'student-1',
-      );
-      expect(result, DropOffEligibility.eligible);
-    });
+    test(
+      'eligible when active, on the trip, boarded, and not yet dropped off',
+      () {
+        final result = checkDropOffEligibility(
+          tripStatus: TripStatus.active,
+          stopOrder: stopOrder,
+          boardedStudents: {'student-1'},
+          droppedOffStudents: {},
+          studentId: 'student-1',
+        );
+        expect(result, DropOffEligibility.eligible);
+      },
+    );
 
     test('already dropped off is reported distinctly (not an error) for idempotency', () {
       final result = checkDropOffEligibility(
@@ -279,16 +303,19 @@ void main() {
       expect(result, DropOffEligibility.notBoarded);
     });
 
-    test('an already-dropped-off student stays idempotent even if unboarded', () {
-      final result = checkDropOffEligibility(
-        tripStatus: TripStatus.active,
-        stopOrder: stopOrder,
-        boardedStudents: {},
-        droppedOffStudents: {'student-1'},
-        studentId: 'student-1',
-      );
-      expect(result, DropOffEligibility.alreadyDroppedOff);
-    });
+    test(
+      'an already-dropped-off student stays idempotent even if unboarded',
+      () {
+        final result = checkDropOffEligibility(
+          tripStatus: TripStatus.active,
+          stopOrder: stopOrder,
+          boardedStudents: {},
+          droppedOffStudents: {'student-1'},
+          studentId: 'student-1',
+        );
+        expect(result, DropOffEligibility.alreadyDroppedOff);
+      },
+    );
 
     test('drop-off is refused when the trip is not active', () {
       for (final status in [
@@ -306,7 +333,11 @@ void main() {
           droppedOffStudents: {},
           studentId: 'student-1',
         );
-        expect(result, DropOffEligibility.tripNotActive, reason: 'status: $status');
+        expect(
+          result,
+          DropOffEligibility.tripNotActive,
+          reason: 'status: $status',
+        );
       }
     });
 
@@ -357,6 +388,125 @@ void main() {
         studentId: '__school__',
       );
       expect(result, DropOffEligibility.notBoarded);
+    });
+
+    group('school-proximity business rule', () {
+      test(
+        'not enforced by default — every pre-existing caller keeps working',
+        () {
+          final result = checkDropOffEligibility(
+            tripStatus: TripStatus.active,
+            stopOrder: stopOrder,
+            boardedStudents: {'student-1'},
+            droppedOffStudents: {},
+            studentId: 'student-1',
+            // No metresFromSchool/schoolHasLocation given at all — still
+            // eligible, because enforceSchoolProximity defaults to false.
+          );
+          expect(result, DropOffEligibility.eligible);
+        },
+      );
+
+      test('eligible once enforced when well within the shared radius', () {
+        final result = checkDropOffEligibility(
+          tripStatus: TripStatus.active,
+          stopOrder: stopOrder,
+          boardedStudents: {'student-1'},
+          droppedOffStudents: {},
+          studentId: 'student-1',
+          enforceProximityTo: ProximityTarget.school,
+          targetHasLocation: true,
+          metresFromTarget: 50,
+        );
+        expect(result, DropOffEligibility.eligible);
+      });
+
+      test('eligible exactly at the shared radius boundary', () {
+        final result = checkDropOffEligibility(
+          tripStatus: TripStatus.active,
+          stopOrder: stopOrder,
+          boardedStudents: {'student-1'},
+          droppedOffStudents: {},
+          studentId: 'student-1',
+          enforceProximityTo: ProximityTarget.school,
+          targetHasLocation: true,
+          metresFromTarget: schoolArrivalRadiusMetres,
+        );
+        expect(result, DropOffEligibility.eligible);
+      });
+
+      test('refused once enforced when far from the school', () {
+        final result = checkDropOffEligibility(
+          tripStatus: TripStatus.active,
+          stopOrder: stopOrder,
+          boardedStudents: {'student-1'},
+          droppedOffStudents: {},
+          studentId: 'student-1',
+          enforceProximityTo: ProximityTarget.school,
+          targetHasLocation: true,
+          metresFromTarget: schoolArrivalRadiusMetres + 1,
+        );
+        expect(result, DropOffEligibility.notNearSchool);
+      });
+
+      test('refused when the school has no location set — an unverifiable '
+          'claim is not treated as a safe default', () {
+        final result = checkDropOffEligibility(
+          tripStatus: TripStatus.active,
+          stopOrder: stopOrder,
+          boardedStudents: {'student-1'},
+          droppedOffStudents: {},
+          studentId: 'student-1',
+          enforceProximityTo: ProximityTarget.school,
+          targetHasLocation: false,
+          metresFromTarget: 10,
+        );
+        expect(result, DropOffEligibility.notNearSchool);
+      });
+
+      test('refused when there is no live GPS fix yet', () {
+        final result = checkDropOffEligibility(
+          tripStatus: TripStatus.active,
+          stopOrder: stopOrder,
+          boardedStudents: {'student-1'},
+          droppedOffStudents: {},
+          studentId: 'student-1',
+          enforceProximityTo: ProximityTarget.school,
+          targetHasLocation: true,
+          metresFromTarget: null,
+        );
+        expect(result, DropOffEligibility.notNearSchool);
+      });
+
+      test('an already-dropped-off repeat tap stays idempotent even when '
+          'far from school — the fact already happened', () {
+        final result = checkDropOffEligibility(
+          tripStatus: TripStatus.active,
+          stopOrder: stopOrder,
+          boardedStudents: {'student-1'},
+          droppedOffStudents: {'student-1'},
+          studentId: 'student-1',
+          enforceProximityTo: ProximityTarget.school,
+          targetHasLocation: true,
+          metresFromTarget: 5000,
+        );
+        expect(result, DropOffEligibility.alreadyDroppedOff);
+      });
+
+      test('a not-yet-boarded student is still "not boarded", not '
+          '"not near school", regardless of proximity', () {
+        final result = checkDropOffEligibility(
+          tripStatus: TripStatus.active,
+          stopOrder: stopOrder,
+          boardedStudents: {},
+          droppedOffStudents: {},
+          studentId: 'student-1',
+          enforceProximityTo: ProximityTarget.school,
+          targetHasLocation: true,
+          metresFromTarget: 5000,
+        );
+        expect(result, DropOffEligibility.notBoarded);
+      });
     });
   });
 
@@ -444,6 +594,144 @@ void main() {
     test('a paused trip is not returned, matching stopTracking on pause', () {
       final trips = [trip('t1', TripStatus.paused)];
       expect(tripNeedingTracking(trips), isNull);
+    });
+  });
+
+  group('pickup-point safety radius (Feature: boarding/hand-over at the door)', () {
+    const stopOrder = ['student-1', 'student-2'];
+
+    BoardingEligibility board({
+      required ProximityTarget target,
+      bool hasLocation = true,
+      double? metres,
+      double radius = defaultPickupRadiusMetres,
+    }) => checkBoardingEligibility(
+      tripStatus: TripStatus.active,
+      stopOrder: stopOrder,
+      boardedStudents: const {},
+      droppedOffStudents: const {},
+      studentId: 'student-1',
+      studentIsAbsentToday: false,
+      enforceProximityTo: target,
+      targetHasLocation: hasLocation,
+      metresFromTarget: metres,
+      radiusMetres: radius,
+    );
+
+    DropOffEligibility drop({
+      required ProximityTarget target,
+      bool hasLocation = true,
+      double? metres,
+      double radius = defaultPickupRadiusMetres,
+    }) => checkDropOffEligibility(
+      tripStatus: TripStatus.active,
+      stopOrder: stopOrder,
+      boardedStudents: const {'student-1'},
+      droppedOffStudents: const {},
+      studentId: 'student-1',
+      enforceProximityTo: target,
+      targetHasLocation: hasLocation,
+      metresFromTarget: metres,
+      radiusMetres: radius,
+    );
+
+    test('the default safety radius is 100 m', () {
+      expect(defaultPickupRadiusMetres, 100.0);
+    });
+
+    test('an outbound pickup is refused away from the door', () {
+      expect(
+        board(target: ProximityTarget.pickupPoint, metres: 250),
+        BoardingEligibility.notNearPickupPoint,
+      );
+    });
+
+    test('an outbound pickup is allowed inside the radius', () {
+      expect(
+        board(target: ProximityTarget.pickupPoint, metres: 40),
+        BoardingEligibility.eligible,
+      );
+    });
+
+    test('exactly on the radius still counts as being there', () {
+      expect(
+        board(
+          target: ProximityTarget.pickupPoint,
+          metres: defaultPickupRadiusMetres,
+        ),
+        BoardingEligibility.eligible,
+      );
+    });
+
+    test("a parent's wider radius is what actually applies", () {
+      expect(
+        board(target: ProximityTarget.pickupPoint, metres: 250, radius: 300),
+        BoardingEligibility.eligible,
+      );
+    });
+
+    test("a parent's tighter radius is what actually applies", () {
+      expect(
+        board(target: ProximityTarget.pickupPoint, metres: 80, radius: 50),
+        BoardingEligibility.notNearPickupPoint,
+      );
+    });
+
+    test('no live GPS fix refuses a pickup rather than waving it through', () {
+      expect(
+        board(target: ProximityTarget.pickupPoint, metres: null),
+        BoardingEligibility.notNearPickupPoint,
+      );
+    });
+
+    test('a student with no pickup point at all is still boardable', () {
+      // Refusing here would make that student impossible to pick up, which
+      // is not safer — there is simply no door to be near.
+      expect(
+        board(
+          target: ProximityTarget.pickupPoint,
+          hasLocation: false,
+          metres: null,
+        ),
+        BoardingEligibility.eligible,
+      );
+    });
+
+    test('a return trip boards at the school, not at the door', () {
+      expect(
+        board(
+          target: ProximityTarget.school,
+          metres: 900,
+          radius: schoolArrivalRadiusMetres,
+        ),
+        BoardingEligibility.notNearSchool,
+      );
+      expect(
+        board(
+          target: ProximityTarget.school,
+          metres: 120,
+          radius: schoolArrivalRadiusMetres,
+        ),
+        BoardingEligibility.eligible,
+      );
+    });
+
+    test("a return trip hands each child over at their own door", () {
+      expect(
+        drop(target: ProximityTarget.pickupPoint, metres: 400),
+        DropOffEligibility.notNearPickupPoint,
+      );
+      expect(
+        drop(target: ProximityTarget.pickupPoint, metres: 60),
+        DropOffEligibility.eligible,
+      );
+    });
+
+    test('a return hand-over with no live fix is refused', () {
+      expect(
+        drop(target: ProximityTarget.pickupPoint, metres: null),
+        DropOffEligibility.notNearPickupPoint,
+      );
     });
   });
 }

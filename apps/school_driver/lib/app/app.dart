@@ -86,6 +86,11 @@ class DriverApp extends StatelessWidget {
         builder: (context, locale, _) => MaterialApp(
           scaffoldMessengerKey: _scaffoldMessengerKey,
           debugShowCheckedModeBanner: false,
+          // Keeps the status/navigation bar icons legible against every
+          // screen this app shows, including dialogs — see
+          // wrapWithSystemUiStyle's own doc comment for the white-on-white
+          // gap this closes.
+          builder: wrapWithSystemUiStyle,
           title: 'Jammam Driver',
           supportedLocales: supportedLocales,
           locale: locale,

@@ -1,4 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Required so Geolocator can request runtime location permission at
+         all — the same fix confirmed on-device for the parent app's
+         identical "use my location" flow (see its manifest's own comment):
+         without these declarations Android has no record this app may ever
+         hold ACCESS_FINE_LOCATION/ACCESS_COARSE_LOCATION, so
+         Geolocator.requestPermission() fails outright instead of showing
+         its OS dialog. Used only for the one-off "use my current location"
+         action in LocationPickerPage (school/pickup-point picker) — this
+         app does no continuous/background tracking. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <application
         android:label="Jammam School Operations"
         android:name="${applicationName}"

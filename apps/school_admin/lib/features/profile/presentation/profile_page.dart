@@ -393,7 +393,8 @@ class _SchoolCard extends StatelessWidget {
                 Directionality(
                   textDirection: TextDirection.ltr,
                   child: Text(
-                    'Code: ${data['code'] ?? '-'}',
+                    '${const S('Code', 'الكود', fr: 'Code', es: 'Código').of(context)}: '
+                    '${data['code'] ?? '-'}',
                     style: TextStyle(color: colors.onSurfaceVariant),
                   ),
                 ),
@@ -421,13 +422,14 @@ class _SchoolCard extends StatelessWidget {
                               ).of(context),
                               style: Theme.of(context).textTheme.bodySmall,
                             )
-                          : Directionality(
-                              textDirection: TextDirection.ltr,
-                              child: Text(
-                                'Lat ${latitude.toStringAsFixed(5)}, '
-                                'Lng ${longitude.toStringAsFixed(5)}',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
+                          : PlaceLabel(
+                              latitude: latitude,
+                              longitude: longitude,
+                              style: Theme.of(context).textTheme.bodySmall,
+                              coordinateStyle: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(color: colors.onSurfaceVariant),
                             ),
                     ),
                     const SizedBox(width: AppSpacing.sm),

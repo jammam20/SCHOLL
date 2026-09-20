@@ -32,8 +32,10 @@ void main() {
     test('an approved, active driver account is rejected', () {
       final state = resolveAuthState(_user(role: UserRole.driver));
       expect(state, isA<AuthSignedOut>());
+      // The message is an [S] so the UI can localize it — assert on its
+      // English form, which is what this gate used to return directly.
       expect(
-        (state as AuthSignedOut).message,
+        (state as AuthSignedOut).message?.en,
         'This account is not a parent account.',
       );
     });

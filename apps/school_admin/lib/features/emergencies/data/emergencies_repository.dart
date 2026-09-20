@@ -54,11 +54,16 @@ class EmergenciesRepository {
     if (status != null) {
       query = query.where('status', isEqualTo: status.value);
     }
-    return query.orderBy('createdAt', descending: true).limit(limit).snapshots();
+    return query
+        .orderBy('createdAt', descending: true)
+        .limit(limit)
+        .snapshots();
   }
 
   /// Convenience over [watchEmergencies] for the live-monitoring case.
-  Stream<QuerySnapshot<Map<String, dynamic>>> watchActiveEmergencies(String schoolId) {
+  Stream<QuerySnapshot<Map<String, dynamic>>> watchActiveEmergencies(
+    String schoolId,
+  ) {
     return watchEmergencies(schoolId: schoolId, status: EmergencyStatus.active);
   }
 
@@ -94,7 +99,8 @@ class EmergenciesRepository {
         );
       }
 
-      final status = EmergencyStatusX.tryParse(data['status']) ?? EmergencyStatus.active;
+      final status =
+          EmergencyStatusX.tryParse(data['status']) ?? EmergencyStatus.active;
       final eligibility = checkEmergencyResolutionEligibility(
         status: status,
         isAuthorized: true,

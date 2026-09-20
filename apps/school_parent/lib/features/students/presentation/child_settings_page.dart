@@ -47,6 +47,13 @@ class _ChildSettingsPageState extends State<ChildSettingsPage> {
   )..sort();
   bool _savingScheduledDates = false;
 
+  /// Feature: boarding safety radius. How close the bus has to be to this
+  /// child's pickup point before the driver is allowed to record them as
+  /// picked up or handed over. Same optimistic/rollback handling as the
+  /// fields above.
+  late double _pickupRadius = widget.student.pickupRadiusMetres;
+  bool _savingPickupRadius = false;
+
   /// Feature: Parent can add child location. Same optimistic/snapshot
   /// reasoning as above — this page was opened with a point-in-time
   /// Student, so a just-submitted proposal is tracked locally rather than
@@ -334,9 +341,11 @@ class _ChildSettingsPageState extends State<ChildSettingsPage> {
             '${widget.student.name}.',
         '${person.name} مش هيفضل مكتوب إنه مصرّح له يستلم '
             '${widget.student.name}.',
-        fr: '${person.name} ne sera plus autorisé(e) à récupérer '
+        fr:
+            '${person.name} ne sera plus autorisé(e) à récupérer '
             '${widget.student.name}.',
-        es: '${person.name} ya no figurará como autorizado/a para recoger a '
+        es:
+            '${person.name} ya no figurará como autorizado/a para recoger a '
             '${widget.student.name}.',
       ).of(context),
       confirmLabel: const S(
@@ -351,6 +360,39 @@ class _ChildSettingsPageState extends State<ChildSettingsPage> {
     await _savePickupPersons(
       _pickupPersons.where((p) => p.id != person.id).toList(),
     );
+  }
+
+  Future<void> _savePickupRadius(double metres) async {
+    final previous = _pickupRadius;
+    setState(() {
+      _pickupRadius = metres;
+      _savingPickupRadius = true;
+    });
+    try {
+      await StudentsRepository().setPickupRadius(
+        schoolId: widget.user.schoolId,
+        studentId: widget.student.id,
+        metres: metres,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _pickupRadius = previous);
+      AppSnackbar.error(
+        context,
+        const S(
+          "Couldn't save that — check your connection and try again.",
+          'معرفناش نحفظ ده — اتأكد من الاتصال وجرب تاني.',
+          fr:
+              "Impossible d'enregistrer — vérifiez votre connexion et "
+              'réessayez.',
+          es:
+              'No se pudo guardar. Comprueba tu conexión e inténtalo de '
+              'nuevo.',
+        ).of(context),
+      );
+    } finally {
+      if (mounted) setState(() => _savingPickupRadius = false);
+    }
   }
 
   @override
@@ -376,326 +418,321 @@ class _ChildSettingsPageState extends State<ChildSettingsPage> {
           ).of(context),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xl,
-          AppSpacing.lg,
-          AppSpacing.xl,
-          AppSpacing.xl3,
-        ),
-        children: [
-          _ChildHeader(
-            name: student.name,
-            absentToday: _absentToday,
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.lg,
+            AppSpacing.xl,
+            AppSpacing.xl3,
           ),
-          const SizedBox(height: AppSpacing.xl2),
+          children: [
+            _ChildHeader(name: student.name, absentToday: _absentToday),
+            const SizedBox(height: AppSpacing.xl2),
 
-          // ---- Attendance -------------------------------------------------
-          SectionHeader(
-            title: const S(
-              'Attendance',
-              'الحضور',
-              fr: 'Présence',
-              es: 'Asistencia',
-            ).of(context),
-            subtitle: const S(
-              "Tell the driver when your child isn't riding, so the bus "
-                  "doesn't detour for a stop nobody is waiting at.",
-              'قول للسواق لما ابنك مش هيركب، عشان الأتوبيس ما يلفش على محطة '
-                  'محدش مستنيه فيها.',
-              fr: "Prévenez le chauffeur quand votre enfant ne prend pas le "
-                  "bus, pour qu'il ne s'arrête pas à un arrêt où personne "
-                  "n'attend.",
-              es: 'Avisa al conductor cuando tu hijo/a no vaya a subir, para '
-                  'que el autobús no se desvíe a una parada donde nadie lo '
-                  'espera.',
-            ).of(context),
-          ),
-          AnimatedContainer(
-            duration: AppDurations.stateSwitch,
-            decoration: BoxDecoration(
-              color: _absentToday
-                  ? colors.warning.withValues(alpha: 0.08)
-                  : colors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: Border.all(
+            // ---- Attendance -------------------------------------------------
+            SectionHeader(
+              title: const S(
+                'Attendance',
+                'الحضور',
+                fr: 'Présence',
+                es: 'Asistencia',
+              ).of(context),
+              subtitle: const S(
+                "Tell the driver when your child isn't riding, so the bus "
+                    "doesn't detour for a stop nobody is waiting at.",
+                'قول للسواق لما ابنك مش هيركب، عشان الأتوبيس ما يلفش على محطة '
+                    'محدش مستنيه فيها.',
+                fr:
+                    "Prévenez le chauffeur quand votre enfant ne prend pas le "
+                    "bus, pour qu'il ne s'arrête pas à un arrêt où personne "
+                    "n'attend.",
+                es:
+                    'Avisa al conductor cuando tu hijo/a no vaya a subir, para '
+                    'que el autobús no se desvíe a una parada donde nadie lo '
+                    'espera.',
+              ).of(context),
+            ),
+            AnimatedContainer(
+              duration: AppDurations.stateSwitch,
+              decoration: BoxDecoration(
                 color: _absentToday
-                    ? colors.warning.withValues(alpha: 0.35)
-                    : colors.border,
+                    ? colors.warning.withValues(alpha: 0.08)
+                    : colors.surface,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                border: Border.all(
+                  color: _absentToday
+                      ? colors.warning.withValues(alpha: 0.35)
+                      : colors.border,
+                ),
+              ),
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                      vertical: AppSpacing.xs,
+                    ),
+                    title: Text(
+                      const S(
+                        'Absent today',
+                        'غايب النهاردة',
+                        fr: "Absent(e) aujourd'hui",
+                        es: 'Ausente hoy',
+                      ).of(context),
+                      style: Theme.of(context).textTheme.bodyLarge
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(
+                      _absentToday
+                          ? S(
+                              "The bus won't stop at ${student.name}'s pickup "
+                                  'point today.',
+                              'الأتوبيس مش هيقف عند نقطة استلام ${student.name} '
+                                  'النهاردة.',
+                              fr:
+                                  "Le bus ne s'arrêtera pas au point de "
+                                  'ramassage de ${student.name} aujourd\'hui.',
+                              es:
+                                  'El autobús no se detendrá hoy en el punto '
+                                  'de recogida de ${student.name}.',
+                            ).of(context)
+                          : S(
+                              "Turn this on if ${student.name} isn't riding the "
+                                  'bus today.',
+                              'شغّل ده لو ${student.name} مش هيركب الأتوبيس '
+                                  'النهاردة.',
+                              fr:
+                                  'Activez ceci si ${student.name} ne prend '
+                                  'pas le bus aujourd\'hui.',
+                              es:
+                                  'Activa esto si ${student.name} no va a '
+                                  'subir al autobús hoy.',
+                            ).of(context),
+                      style: TextStyle(color: colors.textSecondary),
+                    ),
+                    value: _absentToday,
+                    onChanged: _saving ? null : _toggleAbsent,
+                  ),
+                  // The resulting state, spelled out with the actual date, so
+                  // "did that save?" never needs a second guess.
+                  if (_absentToday)
+                    _ResultBanner(
+                      tone: StatusTone.warning,
+                      icon: Icons.event_busy_rounded,
+                      text: S(
+                        'Marked absent for today, '
+                            '${DateFormat('EEE, d MMM').format(DateTime.now())}. '
+                            'Your school and the driver can see this.',
+                        'متحدد غايب النهاردة '
+                            '${DateFormat('EEE, d MMM').format(DateTime.now())}. '
+                            'المدرسة والسواق شايفين ده.',
+                        fr:
+                            "Absent(e) aujourd'hui, "
+                            "${DateFormat('EEE, d MMM').format(DateTime.now())}. "
+                            "Votre école et le chauffeur peuvent le voir.",
+                        es:
+                            'Marcado/a como ausente hoy, '
+                            "${DateFormat('EEE, d MMM').format(DateTime.now())}. "
+                            'La escuela y el conductor pueden verlo.',
+                      ).of(context),
+                    ),
+                  if (todayIsScheduled)
+                    _ResultBanner(
+                      tone: StatusTone.info,
+                      icon: Icons.event_repeat_rounded,
+                      text: const S(
+                        "Today is also on the scheduled list below — remove it "
+                            'there to have your child ride today.',
+                        'النهاردة كمان موجود في المواعيد المحددة تحت — شيله من '
+                            'هناك لو عايز ابنك يركب النهاردة.',
+                        fr:
+                            "Aujourd'hui figure aussi dans la liste programmée "
+                            "ci-dessous — retirez-la de là pour que votre "
+                            "enfant prenne le bus aujourd'hui.",
+                        es:
+                            'Hoy también está en la lista programada de abajo '
+                            '— quítalo ahí para que tu hijo/a viaje hoy en el '
+                            'autobús.',
+                      ).of(context),
+                    ),
+                ],
               ),
             ),
-            child: Column(
-              children: [
-                SwitchListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                    vertical: AppSpacing.xs,
-                  ),
-                  title: Text(
-                    const S(
-                      'Absent today',
-                      'غايب النهاردة',
-                      fr: "Absent(e) aujourd'hui",
-                      es: 'Ausente hoy',
-                    ).of(context),
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  subtitle: Text(
-                    _absentToday
-                        ? S(
-                            "The bus won't stop at ${student.name}'s pickup "
-                                'point today.',
-                            'الأتوبيس مش هيقف عند نقطة استلام ${student.name} '
-                                'النهاردة.',
-                            fr: "Le bus ne s'arrêtera pas au point de "
-                                'ramassage de ${student.name} aujourd\'hui.',
-                            es: 'El autobús no se detendrá hoy en el punto '
-                                'de recogida de ${student.name}.',
-                          ).of(context)
-                        : S(
-                            "Turn this on if ${student.name} isn't riding the "
-                                'bus today.',
-                            'شغّل ده لو ${student.name} مش هيركب الأتوبيس '
-                                'النهاردة.',
-                            fr: 'Activez ceci si ${student.name} ne prend '
-                                'pas le bus aujourd\'hui.',
-                            es: 'Activa esto si ${student.name} no va a '
-                                'subir al autobús hoy.',
-                          ).of(context),
-                    style: TextStyle(color: colors.textSecondary),
-                  ),
-                  value: _absentToday,
-                  onChanged: _saving ? null : _toggleAbsent,
-                ),
-                // The resulting state, spelled out with the actual date, so
-                // "did that save?" never needs a second guess.
-                if (_absentToday)
-                  _ResultBanner(
-                    tone: StatusTone.warning,
-                    icon: Icons.event_busy_rounded,
-                    text: S(
-                      'Marked absent for today, '
-                          '${DateFormat('EEE, d MMM').format(DateTime.now())}. '
-                          'Your school and the driver can see this.',
-                      'متحدد غايب النهاردة '
-                          '${DateFormat('EEE, d MMM').format(DateTime.now())}. '
-                          'المدرسة والسواق شايفين ده.',
-                      fr:
-                          "Absent(e) aujourd'hui, "
-                          "${DateFormat('EEE, d MMM').format(DateTime.now())}. "
-                          "Votre école et le chauffeur peuvent le voir.",
-                      es:
-                          'Marcado/a como ausente hoy, '
-                          "${DateFormat('EEE, d MMM').format(DateTime.now())}. "
-                          'La escuela y el conductor pueden verlo.',
-                    ).of(context),
-                  ),
-                if (todayIsScheduled)
-                  _ResultBanner(
-                    tone: StatusTone.info,
-                    icon: Icons.event_repeat_rounded,
-                    text: const S(
-                      "Today is also on the scheduled list below — remove it "
-                          'there to have your child ride today.',
-                      'النهاردة كمان موجود في المواعيد المحددة تحت — شيله من '
-                          'هناك لو عايز ابنك يركب النهاردة.',
-                      fr:
-                          "Aujourd'hui figure aussi dans la liste programmée "
-                          "ci-dessous — retirez-la de là pour que votre "
-                          "enfant prenne le bus aujourd'hui.",
-                      es:
-                          'Hoy también está en la lista programada de abajo '
-                          '— quítalo ahí para que tu hijo/a viaje hoy en el '
-                          'autobús.',
-                    ).of(context),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xl2),
+            const SizedBox(height: AppSpacing.xl2),
 
-          // ---- Scheduled absences ----------------------------------------
-          SectionHeader(
-            title: const S(
-              'Scheduled absences',
-              'غياب محدد مقدمًا',
-              fr: 'Absences programmées',
-              es: 'Ausencias programadas',
-            ).of(context),
-            subtitle: const S(
-              'Plan ahead instead of remembering to switch the toggle on '
-                  'the day.',
-              'خطط قدام بدل ما تفتكر تشغّل المفتاح في يومه.',
-              fr: "Planifiez à l'avance plutôt que de devoir penser à "
-                  'activer le bouton le jour même.',
-              es: 'Planifica con antelación en lugar de acordarte de '
-                  'activar el interruptor ese día.',
-            ).of(context),
-          ),
-          if (_scheduledDates.isEmpty)
-            _EmptyPanel(
-              icon: Icons.event_available_outlined,
-              text: const S(
-                'No dates scheduled.',
-                'مفيش أيام محددة.',
-                fr: 'Aucune date programmée.',
-                es: 'No hay fechas programadas.',
+            // ---- Scheduled absences ----------------------------------------
+            SectionHeader(
+              title: const S(
+                'Scheduled absences',
+                'غياب محدد مقدمًا',
+                fr: 'Absences programmées',
+                es: 'Ausencias programadas',
               ).of(context),
-            )
-          else
-            AppListCard(
-              children: [
-                for (final date in _scheduledDates)
-                  _ScheduledDateRow(
-                    iso: date,
-                    enabled: !_savingScheduledDates,
-                    onRemove: () => _removeScheduledDate(date),
-                  ),
-              ],
-            ),
-          const SizedBox(height: AppSpacing.md),
-          AppButton.secondary(
-            label: const S(
-              'Schedule an absence date',
-              'حدد يوم غياب',
-              fr: "Programmer une date d'absence",
-              es: 'Programar una fecha de ausencia',
-            ).of(context),
-            icon: Icons.event_available_outlined,
-            loading: _savingScheduledDates,
-            onPressed: _addScheduledDate,
-          ),
-          const SizedBox(height: AppSpacing.xl3),
-
-          // ---- Authorized pickup ------------------------------------------
-          SectionHeader(
-            title: const S(
-              'Who can collect',
-              'مين يقدر يستلمه',
-              fr: 'Qui peut venir le chercher',
-              es: 'Quién puede recogerlo/a',
-            ).of(context),
-            subtitle: S(
-              'The people you authorize to collect ${student.name}.',
-              'الناس اللي بتصرّح لهم يستلموا ${student.name}.',
-              fr: 'Les personnes que vous autorisez à récupérer '
-                  '${student.name}.',
-              es: 'Las personas que autorizas para recoger a '
-                  '${student.name}.',
-            ).of(context),
-          ),
-          // Says exactly what this list is and isn't. It records the
-          // parent's own authorization and gives the driver a name to
-          // expect — there is no ID document check, no photo, and no
-          // identity verification of any kind behind it, and claiming
-          // otherwise would be worse than saying nothing.
-          InfoNotice(
-            message: const S(
-              'This list tells the school and the driver who you have '
-                  'authorized. The driver checks the name against it — the '
-                  "app doesn't verify anyone's identity, and no one on this "
-                  'list gets an account or access to your data.',
-              'القايمة دي بتقول للمدرسة والسواق مين اللي انت مصرّح له. السواق '
-                  'بيراجع الاسم عليها — التطبيق مش بيتحقق من هوية حد، ومحدش '
-                  'في القايمة دي بياخد حساب أو وصول لبياناتك.',
-              fr:
-                  'Cette liste indique à l\'école et au chauffeur qui vous '
-                  'avez autorisé. Le chauffeur y vérifie le nom — '
-                  "l'application ne vérifie l'identité de personne, et "
-                  "personne sur cette liste n'obtient de compte ni d'accès "
-                  'à vos données.',
-              es:
-                  'Esta lista indica a la escuela y al conductor a quién '
-                  'has autorizado. El conductor comprueba el nombre en '
-                  'ella. La aplicación no verifica la identidad de nadie, '
-                  'y nadie de esta lista obtiene una cuenta ni acceso a '
-                  'tus datos.',
-            ).of(context),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          if (_pickupPersons.isEmpty)
-            _EmptyPanel(
-              icon: Icons.person_outline_rounded,
-              text: S(
-                'No one added yet — only the parents linked to '
-                    '${student.name} are on record.',
-                'محدش متضاف لسه — أولياء أمور ${student.name} بس هما '
-                    'المسجلين.',
-                fr: "Personne n'a encore été ajouté — seuls les parents "
-                    'liés à ${student.name} sont enregistrés.',
-                es: 'Aún no se ha añadido a nadie. Solo los padres/madres '
-                    'vinculados a ${student.name} están registrados.',
+              subtitle: const S(
+                'Plan ahead instead of remembering to switch the toggle on '
+                    'the day.',
+                'خطط قدام بدل ما تفتكر تشغّل المفتاح في يومه.',
+                fr:
+                    "Planifiez à l'avance plutôt que de devoir penser à "
+                    'activer le bouton le jour même.',
+                es:
+                    'Planifica con antelación en lugar de acordarte de '
+                    'activar el interruptor ese día.',
               ).of(context),
-            )
-          else
-            AppListCard(
-              children: [
-                for (final person in _pickupPersons)
-                  _PickupPersonRow(
-                    person: person,
-                    enabled: !_savingPickupPersons,
-                    onRemove: () => _removePickupPerson(person),
-                  ),
-              ],
             ),
-          const SizedBox(height: AppSpacing.md),
-          AppButton.secondary(
-            label: const S(
-              'Add an authorized person',
-              'ضيف شخص مصرّح له',
-              fr: 'Ajouter une personne autorisée',
-              es: 'Añadir una persona autorizada',
-            ).of(context),
-            icon: Icons.person_add_alt,
-            loading: _savingPickupPersons,
-            onPressed: _addPickupPerson,
-          ),
-          const SizedBox(height: AppSpacing.xl3),
-
-          // ---- Route & pickup ---------------------------------------------
-          SectionHeader(
-            title: const S(
-              'Route & pickup',
-              'الخط ونقطة الاستلام',
-              fr: 'Trajet et point de ramassage',
-              es: 'Ruta y punto de recogida',
-            ).of(context),
-            subtitle: const S(
-              'Set by your school — read-only here.',
-              'بيحددها المدرسة — للعرض بس هنا.',
-              fr: 'Défini par votre école — lecture seule ici.',
-              es: 'Lo define tu escuela; aquí solo puedes consultarlo.',
-            ).of(context),
-          ),
-          AppListCard(
-            children: [
-              SettingsTile(
-                icon: Icons.route_rounded,
-                tone: hasRoute ? colors.success : colors.warning,
-                title: const S(
-                  'Route',
-                  'الخط',
-                  fr: 'Trajet',
-                  es: 'Ruta',
+            if (_scheduledDates.isEmpty)
+              _EmptyPanel(
+                icon: Icons.event_available_outlined,
+                text: const S(
+                  'No dates scheduled.',
+                  'مفيش أيام محددة.',
+                  fr: 'Aucune date programmée.',
+                  es: 'No hay fechas programadas.',
                 ).of(context),
-                subtitle: hasRoute
-                    ? const S(
-                        'Assigned',
-                        'متحدد',
-                        fr: 'Assigné',
-                        es: 'Asignado',
-                      ).of(context)
-                    : const S(
-                        'Not assigned yet — contact your school.',
-                        'لسه مش متحدد — كلم مدرستك.',
-                        fr: 'Pas encore assigné — contactez votre école.',
-                        es: 'Aún no asignado. Ponte en contacto con tu '
-                            'escuela.',
-                      ).of(context),
-                trailing: StatusBadge(
-                  label: hasRoute
+              )
+            else
+              AppListCard(
+                children: [
+                  for (final date in _scheduledDates)
+                    _ScheduledDateRow(
+                      iso: date,
+                      enabled: !_savingScheduledDates,
+                      onRemove: () => _removeScheduledDate(date),
+                    ),
+                ],
+              ),
+            const SizedBox(height: AppSpacing.md),
+            AppButton.secondary(
+              label: const S(
+                'Schedule an absence date',
+                'حدد يوم غياب',
+                fr: "Programmer une date d'absence",
+                es: 'Programar una fecha de ausencia',
+              ).of(context),
+              icon: Icons.event_available_outlined,
+              loading: _savingScheduledDates,
+              onPressed: _addScheduledDate,
+            ),
+            const SizedBox(height: AppSpacing.xl3),
+
+            // ---- Authorized pickup ------------------------------------------
+            SectionHeader(
+              title: const S(
+                'Who can collect',
+                'مين يقدر يستلمه',
+                fr: 'Qui peut venir le chercher',
+                es: 'Quién puede recogerlo/a',
+              ).of(context),
+              subtitle: S(
+                'The people you authorize to collect ${student.name}.',
+                'الناس اللي بتصرّح لهم يستلموا ${student.name}.',
+                fr:
+                    'Les personnes que vous autorisez à récupérer '
+                    '${student.name}.',
+                es:
+                    'Las personas que autorizas para recoger a '
+                    '${student.name}.',
+              ).of(context),
+            ),
+            // Says exactly what this list is and isn't. It records the
+            // parent's own authorization and gives the driver a name to
+            // expect — there is no ID document check, no photo, and no
+            // identity verification of any kind behind it, and claiming
+            // otherwise would be worse than saying nothing.
+            InfoNotice(
+              message: const S(
+                'This list tells the school and the driver who you have '
+                    'authorized. The driver checks the name against it — the '
+                    "app doesn't verify anyone's identity, and no one on this "
+                    'list gets an account or access to your data.',
+                'القايمة دي بتقول للمدرسة والسواق مين اللي انت مصرّح له. السواق '
+                    'بيراجع الاسم عليها — التطبيق مش بيتحقق من هوية حد، ومحدش '
+                    'في القايمة دي بياخد حساب أو وصول لبياناتك.',
+                fr:
+                    'Cette liste indique à l\'école et au chauffeur qui vous '
+                    'avez autorisé. Le chauffeur y vérifie le nom — '
+                    "l'application ne vérifie l'identité de personne, et "
+                    "personne sur cette liste n'obtient de compte ni d'accès "
+                    'à vos données.',
+                es:
+                    'Esta lista indica a la escuela y al conductor a quién '
+                    'has autorizado. El conductor comprueba el nombre en '
+                    'ella. La aplicación no verifica la identidad de nadie, '
+                    'y nadie de esta lista obtiene una cuenta ni acceso a '
+                    'tus datos.',
+              ).of(context),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            if (_pickupPersons.isEmpty)
+              _EmptyPanel(
+                icon: Icons.person_outline_rounded,
+                text: S(
+                  'No one added yet — only the parents linked to '
+                      '${student.name} are on record.',
+                  'محدش متضاف لسه — أولياء أمور ${student.name} بس هما '
+                      'المسجلين.',
+                  fr:
+                      "Personne n'a encore été ajouté — seuls les parents "
+                      'liés à ${student.name} sont enregistrés.',
+                  es:
+                      'Aún no se ha añadido a nadie. Solo los padres/madres '
+                      'vinculados a ${student.name} están registrados.',
+                ).of(context),
+              )
+            else
+              AppListCard(
+                children: [
+                  for (final person in _pickupPersons)
+                    _PickupPersonRow(
+                      person: person,
+                      enabled: !_savingPickupPersons,
+                      onRemove: () => _removePickupPerson(person),
+                    ),
+                ],
+              ),
+            const SizedBox(height: AppSpacing.md),
+            AppButton.secondary(
+              label: const S(
+                'Add an authorized person',
+                'ضيف شخص مصرّح له',
+                fr: 'Ajouter une personne autorisée',
+                es: 'Añadir una persona autorizada',
+              ).of(context),
+              icon: Icons.person_add_alt,
+              loading: _savingPickupPersons,
+              onPressed: _addPickupPerson,
+            ),
+            const SizedBox(height: AppSpacing.xl3),
+
+            // ---- Route & pickup ---------------------------------------------
+            SectionHeader(
+              title: const S(
+                'Route & pickup',
+                'الخط ونقطة الاستلام',
+                fr: 'Trajet et point de ramassage',
+                es: 'Ruta y punto de recogida',
+              ).of(context),
+              subtitle: const S(
+                'Set by your school — read-only here.',
+                'بيحددها المدرسة — للعرض بس هنا.',
+                fr: 'Défini par votre école — lecture seule ici.',
+                es: 'Lo define tu escuela; aquí solo puedes consultarlo.',
+              ).of(context),
+            ),
+            AppListCard(
+              children: [
+                SettingsTile(
+                  icon: Icons.route_rounded,
+                  tone: hasRoute ? colors.success : colors.warning,
+                  title: const S(
+                    'Route',
+                    'الخط',
+                    fr: 'Trajet',
+                    es: 'Ruta',
+                  ).of(context),
+                  subtitle: hasRoute
                       ? const S(
                           'Assigned',
                           'متحدد',
@@ -703,147 +740,246 @@ class _ChildSettingsPageState extends State<ChildSettingsPage> {
                           es: 'Asignado',
                         ).of(context)
                       : const S(
-                          'Missing',
-                          'ناقص',
-                          fr: 'Manquant',
-                          es: 'Falta',
+                          'Not assigned yet — contact your school.',
+                          'لسه مش متحدد — كلم مدرستك.',
+                          fr: 'Pas encore assigné — contactez votre école.',
+                          es:
+                              'Aún no asignado. Ponte en contacto con tu '
+                              'escuela.',
                         ).of(context),
-                  tone: hasRoute ? StatusTone.success : StatusTone.warning,
+                  trailing: StatusBadge(
+                    label: hasRoute
+                        ? const S(
+                            'Assigned',
+                            'متحدد',
+                            fr: 'Assigné',
+                            es: 'Asignado',
+                          ).of(context)
+                        : const S(
+                            'Missing',
+                            'ناقص',
+                            fr: 'Manquant',
+                            es: 'Falta',
+                          ).of(context),
+                    tone: hasRoute ? StatusTone.success : StatusTone.warning,
+                  ),
                 ),
-              ),
-              SettingsTile(
-                icon: Icons.location_on_rounded,
-                tone: _locationRequestPending
-                    ? colors.info
-                    : student.hasLocation
-                    ? colors.success
-                    : colors.warning,
-                title: const S(
-                  'Pickup point',
-                  'نقطة الاستلام',
-                  fr: 'Point de ramassage',
-                  es: 'Punto de recogida',
-                ).of(context),
-                subtitle: _locationRequestPending
-                    ? const S(
-                        'Your suggested location is waiting for the school '
-                            'to review it.',
-                        'الموقع اللي اقترحته في انتظار مراجعة المدرسة.',
-                        fr: "L'emplacement que vous avez suggéré est en "
-                            "attente d'examen par l'école.",
-                        es: 'La ubicación que sugeriste está a la espera de '
-                            'que la escuela la revise.',
-                      ).of(context)
-                    : student.hasLocation
-                    ? const S(
-                        'Set by the school',
-                        'محددة من المدرسة',
-                        fr: "Défini par l'école",
-                        es: 'Definido por la escuela',
-                      ).of(context)
-                    : const S(
-                        'Not set yet — contact your school.',
-                        'لسه مش متحددة — كلم مدرستك.',
-                        fr: 'Pas encore défini — contactez votre école.',
-                        es: 'Aún no está definido. Ponte en contacto con tu '
-                            'escuela.',
-                      ).of(context),
-                trailing: StatusBadge(
-                  label: _locationRequestPending
+                SettingsTile(
+                  icon: Icons.location_on_rounded,
+                  tone: _locationRequestPending
+                      ? colors.info
+                      : student.hasLocation
+                      ? colors.success
+                      : colors.warning,
+                  title: const S(
+                    'Pickup point',
+                    'نقطة الاستلام',
+                    fr: 'Point de ramassage',
+                    es: 'Punto de recogida',
+                  ).of(context),
+                  subtitle: _locationRequestPending
                       ? const S(
-                          'Pending',
-                          'قيد المراجعة',
-                          fr: 'En attente',
-                          es: 'Pendiente',
+                          'Your suggested location is waiting for the school '
+                              'to review it.',
+                          'الموقع اللي اقترحته في انتظار مراجعة المدرسة.',
+                          fr:
+                              "L'emplacement que vous avez suggéré est en "
+                              "attente d'examen par l'école.",
+                          es:
+                              'La ubicación que sugeriste está a la espera de '
+                              'que la escuela la revise.',
                         ).of(context)
                       : student.hasLocation
                       ? const S(
-                          'Set',
-                          'محددة',
-                          fr: 'Défini',
-                          es: 'Definido',
+                          'Set by the school',
+                          'محددة من المدرسة',
+                          fr: "Défini par l'école",
+                          es: 'Definido por la escuela',
                         ).of(context)
                       : const S(
-                          'Missing',
-                          'ناقص',
-                          fr: 'Manquant',
-                          es: 'Falta',
+                          'Not set yet — contact your school.',
+                          'لسه مش متحددة — كلم مدرستك.',
+                          fr: 'Pas encore défini — contactez votre école.',
+                          es:
+                              'Aún no está definido. Ponte en contacto con tu '
+                              'escuela.',
                         ).of(context),
-                  tone: _locationRequestPending
-                      ? StatusTone.info
-                      : student.hasLocation
-                      ? StatusTone.success
-                      : StatusTone.warning,
+                  trailing: StatusBadge(
+                    label: _locationRequestPending
+                        ? const S(
+                            'Pending',
+                            'قيد المراجعة',
+                            fr: 'En attente',
+                            es: 'Pendiente',
+                          ).of(context)
+                        : student.hasLocation
+                        ? const S(
+                            'Set',
+                            'محددة',
+                            fr: 'Défini',
+                            es: 'Definido',
+                          ).of(context)
+                        : const S(
+                            'Missing',
+                            'ناقص',
+                            fr: 'Manquant',
+                            es: 'Falta',
+                          ).of(context),
+                    tone: _locationRequestPending
+                        ? StatusTone.info
+                        : student.hasLocation
+                        ? StatusTone.success
+                        : StatusTone.warning,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          // Feature: Parent can add child location. The school still has
-          // the final say — see StudentsRepository.proposeLocationChange —
-          // so this is framed as a suggestion, not a change, and is
-          // disabled while one is already pending review.
-          AppButton.secondary(
-            label: _locationRequestPending
-                ? const S(
-                    'Suggestion pending review',
-                    'الاقتراح قيد المراجعة',
-                    fr: "Suggestion en attente d'examen",
-                    es: 'Sugerencia pendiente de revisión',
-                  ).of(context)
-                : const S(
-                    'Suggest a pickup location',
-                    'اقترح نقطة استلام',
-                    fr: 'Suggérer un point de ramassage',
-                    es: 'Sugerir un punto de recogida',
-                  ).of(context),
-            icon: Icons.edit_location_alt_outlined,
-            loading: _submittingLocation,
-            onPressed: _locationRequestPending ? null : _proposeLocation,
-          ),
-          const SizedBox(height: AppSpacing.xl3),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            // Feature: Parent can add child location. The school still has
+            // the final say — see StudentsRepository.proposeLocationChange —
+            // so this is framed as a suggestion, not a change, and is
+            // disabled while one is already pending review.
+            AppButton.secondary(
+              label: _locationRequestPending
+                  ? const S(
+                      'Suggestion pending review',
+                      'الاقتراح قيد المراجعة',
+                      fr: "Suggestion en attente d'examen",
+                      es: 'Sugerencia pendiente de revisión',
+                    ).of(context)
+                  : const S(
+                      'Suggest a pickup location',
+                      'اقترح نقطة استلام',
+                      fr: 'Suggérer un point de ramassage',
+                      es: 'Sugerir un punto de recogida',
+                    ).of(context),
+              icon: Icons.edit_location_alt_outlined,
+              loading: _submittingLocation,
+              onPressed: _locationRequestPending ? null : _proposeLocation,
+            ),
+            const SizedBox(height: AppSpacing.xl3),
 
-          // ---- Contact the school -----------------------------------------
-          SectionHeader(
-            title: const S(
-              'Need something changed?',
-              'محتاج تغيّر حاجة؟',
-              fr: "Besoin d'un changement ?",
-              es: '¿Necesitas cambiar algo?',
-            ).of(context),
-            subtitle: const S(
-              'Route, pickup point and bus assignments are set by the '
-                  'school — send them a message and they will pass anything '
-                  'the driver needs on to them.',
-              'الخط ونقطة الاستلام والأتوبيس بتحددهم المدرسة — ابعتلهم رسالة '
-                  'وهما هيبلغوا السواق باللي يهمه.',
-              fr: 'Le trajet, le point de ramassage et l\'affectation du '
-                  'bus sont définis par l\'école — envoyez-lui un message '
-                  'et elle transmettra tout ce dont le chauffeur a besoin.',
-              es: 'La ruta, el punto de recogida y la asignación del '
-                  'autobús los define la escuela. Envíale un mensaje y '
-                  'ella le pasará al conductor lo que necesite saber.',
-            ).of(context),
-          ),
-          AppButton.secondary(
-            label: S(
-              'Contact the school about ${student.name}',
-              'كلّم المدرسة بخصوص ${student.name}',
-              fr: "Contacter l'école au sujet de ${student.name}",
-              es: 'Contactar con la escuela sobre ${student.name}',
-            ).of(context),
-            icon: Icons.mail_outline,
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => ContactSchoolPage(
-                  user: widget.user,
-                  initialStudent: student,
+            // ---- Pickup safety radius ---------------------------------------
+            SectionHeader(
+              title: const S(
+                'Pickup safety radius',
+                'نطاق أمان الاستلام',
+                fr: 'Rayon de sécurité du ramassage',
+                es: 'Radio de seguridad de recogida',
+              ).of(context),
+              subtitle: const S(
+                'How close the bus must be to your pickup point before the '
+                    'driver can record a pickup or hand-over.',
+                'الأتوبيس لازم يكون قد إيه قريب من نقطة الاستلام قبل ما '
+                    'السواق يقدر يسجّل ركوب أو تسليم.',
+                fr:
+                    'À quelle distance de votre point de ramassage le bus doit '
+                    'être avant que le chauffeur puisse enregistrer une prise '
+                    'en charge ou une remise.',
+                es:
+                    'Qué tan cerca debe estar el autobús de tu punto de '
+                    'recogida antes de que el conductor pueda registrar una '
+                    'recogida o una entrega.',
+              ).of(context),
+            ),
+            AppListCard(
+              children: [
+                SettingsTile(
+                  icon: Icons.adjust_rounded,
+                  tone: colors.info,
+                  title: const S(
+                    'Safety radius',
+                    'نطاق الأمان',
+                    fr: 'Rayon de sécurité',
+                    es: 'Radio de seguridad',
+                  ).of(context),
+                  subtitle: S(
+                    '${_pickupRadius.round()} m',
+                    '${_pickupRadius.round()} متر',
+                    fr: '${_pickupRadius.round()} m',
+                    es: '${_pickupRadius.round()} m',
+                  ).of(context),
+                  trailing: _savingPickupRadius
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : null,
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                    vertical: AppSpacing.sm,
+                  ),
+                  child: Slider(
+                    value: _pickupRadius.clamp(
+                      minPickupRadiusMetres,
+                      maxPickupRadiusMetres,
+                    ),
+                    min: minPickupRadiusMetres,
+                    max: maxPickupRadiusMetres,
+                    // 50 m steps: finer than that is well inside ordinary GPS
+                    // error, so it would be a difference the parent cannot
+                    // actually feel.
+                    divisions:
+                        ((maxPickupRadiusMetres - minPickupRadiusMetres) / 50)
+                            .round(),
+                    label: '${_pickupRadius.round()} m',
+                    onChanged: _savingPickupRadius
+                        ? null
+                        : (value) => setState(() => _pickupRadius = value),
+                    onChangeEnd: _savingPickupRadius ? null : _savePickupRadius,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xl3),
+
+            // ---- Contact the school -----------------------------------------
+            SectionHeader(
+              title: const S(
+                'Need something changed?',
+                'محتاج تغيّر حاجة؟',
+                fr: "Besoin d'un changement ?",
+                es: '¿Necesitas cambiar algo?',
+              ).of(context),
+              subtitle: const S(
+                'Route, pickup point and bus assignments are set by the '
+                    'school — send them a message and they will pass anything '
+                    'the driver needs on to them.',
+                'الخط ونقطة الاستلام والأتوبيس بتحددهم المدرسة — ابعتلهم رسالة '
+                    'وهما هيبلغوا السواق باللي يهمه.',
+                fr:
+                    'Le trajet, le point de ramassage et l\'affectation du '
+                    'bus sont définis par l\'école — envoyez-lui un message '
+                    'et elle transmettra tout ce dont le chauffeur a besoin.',
+                es:
+                    'La ruta, el punto de recogida y la asignación del '
+                    'autobús los define la escuela. Envíale un mensaje y '
+                    'ella le pasará al conductor lo que necesite saber.',
+              ).of(context),
+            ),
+            AppButton.secondary(
+              label: S(
+                'Contact the school about ${student.name}',
+                'كلّم المدرسة بخصوص ${student.name}',
+                fr: "Contacter l'école au sujet de ${student.name}",
+                es: 'Contactar con la escuela sobre ${student.name}',
+              ).of(context),
+              icon: Icons.mail_outline,
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ContactSchoolPage(
+                    user: widget.user,
+                    initialStudent: student,
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -943,10 +1079,8 @@ class _ResultBanner extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: colors.textSecondary,
-                height: 1.45,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: colors.textSecondary, height: 1.45),
             ),
           ),
         ],
@@ -982,9 +1116,8 @@ class _EmptyPanel extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: colors.textSecondary,
-              ),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: colors.textSecondary),
             ),
           ),
         ],
@@ -1245,16 +1378,17 @@ class _AddPickupPersonDialogState extends State<_AddPickupPersonDialog> {
                     'here gets an account or access to your data.',
                 'السواق هيراجع الاسم ده عند الباب. محدش بيتضاف هنا بياخد حساب '
                     'أو وصول لبياناتك.',
-                fr: 'Le chauffeur vérifiera ce nom à la porte. Personne '
+                fr:
+                    'Le chauffeur vérifiera ce nom à la porte. Personne '
                     "ajouté ici n'obtient de compte ni d'accès à vos "
                     'données.',
-                es: 'El conductor comprobará este nombre en la puerta. '
+                es:
+                    'El conductor comprobará este nombre en la puerta. '
                     'Nadie de los añadidos aquí obtiene una cuenta ni '
                     'acceso a tus datos.',
               ).of(context),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: context.appColors.textSecondary,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: context.appColors.textSecondary),
             ),
             const SizedBox(height: AppSpacing.lg),
             TextField(
@@ -1328,12 +1462,7 @@ class _AddPickupPersonDialogState extends State<_AddPickupPersonDialog> {
         FilledButton(
           onPressed: _submit,
           child: Text(
-            const S(
-              'Add',
-              'إضافة',
-              fr: 'Ajouter',
-              es: 'Añadir',
-            ).of(context),
+            const S('Add', 'إضافة', fr: 'Ajouter', es: 'Añadir').of(context),
           ),
         ),
       ],

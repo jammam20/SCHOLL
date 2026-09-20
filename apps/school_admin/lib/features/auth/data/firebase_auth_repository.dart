@@ -93,7 +93,10 @@ class FirebaseAuthRepository {
     final user = _auth.currentUser;
     if (user == null) return null;
 
-    final userSnapshot = await _firestore.collection('users').doc(user.uid).get();
+    final userSnapshot = await _firestore
+        .collection('users')
+        .doc(user.uid)
+        .get();
     if (!userSnapshot.exists) return null;
     final userData = userSnapshot.data();
     if (userData == null) return null;

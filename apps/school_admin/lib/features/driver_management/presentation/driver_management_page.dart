@@ -460,7 +460,11 @@ class _LicenseLine extends StatelessWidget {
     if (expiry == null) {
       return Row(
         children: [
-          Icon(Icons.credit_card_off_outlined, size: 14, color: colors.textMuted),
+          Icon(
+            Icons.credit_card_off_outlined,
+            size: 14,
+            color: colors.textMuted,
+          ),
           const SizedBox(width: 4),
           Expanded(
             child: Text(
@@ -479,9 +483,11 @@ class _LicenseLine extends StatelessWidget {
       );
     }
 
-    final days = DateTime(expiry.year, expiry.month, expiry.day)
-        .difference(DateTime(now.year, now.month, now.day))
-        .inDays;
+    final days = DateTime(
+      expiry.year,
+      expiry.month,
+      expiry.day,
+    ).difference(DateTime(now.year, now.month, now.day)).inDays;
 
     final tone = driver.licenseExpired
         ? StatusTone.error

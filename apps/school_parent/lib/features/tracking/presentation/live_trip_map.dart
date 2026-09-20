@@ -266,7 +266,8 @@ class _LiveTripMapState extends State<LiveTripMap> {
             fr:
                 "Votre école le définit depuis l'onglet Élèves — la carte "
                 "en direct s'active dès que c'est fait.",
-            es: 'Tu escuela lo define desde la pestaña Alumnos. El mapa '
+            es:
+                'Tu escuela lo define desde la pestaña Alumnos. El mapa '
                 'en vivo se activará en cuanto lo haga.',
           ).of(context),
         ),
@@ -292,8 +293,7 @@ class _LiveTripMapState extends State<LiveTripMap> {
             tripId: widget.tripId,
           ),
           builder: (context, progressSnapshot) {
-            final progress =
-                progressSnapshot.data ?? const TripStopProgress();
+            final progress = progressSnapshot.data ?? const TripStopProgress();
 
             return StreamBuilder<DatabaseEvent>(
               stream: ParentTrackingRepository().watchTripLocation(
@@ -552,7 +552,9 @@ class _MapSurface extends StatelessWidget {
               status: status,
               updatedAt: busPosition?.updatedAt,
               speedMetersPerSecond: busPosition?.speedMetersPerSecond,
-              distanceToStudentMeters: ownStopDone ? null : roadDistanceToStudent,
+              distanceToStudentMeters: ownStopDone
+                  ? null
+                  : roadDistanceToStudent,
             ),
           ),
         ],
@@ -630,6 +632,7 @@ class _MapSurface extends StatelessWidget {
     final initialTarget = animatedBus ?? orderedStops.first;
 
     return GoogleMap(
+      gestureRecognizers: mapGestureRecognizers,
       initialCameraPosition: CameraPosition(target: initialTarget, zoom: 14),
       onMapCreated: (controller) {
         state._controller = controller;
@@ -680,9 +683,11 @@ class _MapSurface extends StatelessWidget {
                 ? S(
                     'Stop ${tripEta.stopNumber} of ${tripEta.totalStops}',
                     'المحطة ${tripEta.stopNumber} من ${tripEta.totalStops}',
-                    fr: 'Arrêt ${tripEta.stopNumber} sur '
+                    fr:
+                        'Arrêt ${tripEta.stopNumber} sur '
                         '${tripEta.totalStops}',
-                    es: 'Parada ${tripEta.stopNumber} de '
+                    es:
+                        'Parada ${tripEta.stopNumber} de '
                         '${tripEta.totalStops}',
                   ).of(context)
                 : const S(
@@ -734,22 +739,29 @@ class _MapSurface extends StatelessWidget {
           Polyline(
             polylineId: const PolylineId('current-leg'),
             points: [
-              for (final point in routePolylinePoints.length > 1
-                  ? currentLegRoute(
-                      progress.routePolyline,
-                      (lat: animatedBus.latitude, lng: animatedBus.longitude),
-                      (
-                        lat: currentTargetPoint.latitude,
-                        lng: currentTargetPoint.longitude,
-                      ),
-                    )
-                  : [
-                      (lat: animatedBus.latitude, lng: animatedBus.longitude),
-                      (
-                        lat: currentTargetPoint.latitude,
-                        lng: currentTargetPoint.longitude,
-                      ),
-                    ])
+              for (final point
+                  in routePolylinePoints.length > 1
+                      ? currentLegRoute(
+                          progress.routePolyline,
+                          (
+                            lat: animatedBus.latitude,
+                            lng: animatedBus.longitude,
+                          ),
+                          (
+                            lat: currentTargetPoint.latitude,
+                            lng: currentTargetPoint.longitude,
+                          ),
+                        )
+                      : [
+                          (
+                            lat: animatedBus.latitude,
+                            lng: animatedBus.longitude,
+                          ),
+                          (
+                            lat: currentTargetPoint.latitude,
+                            lng: currentTargetPoint.longitude,
+                          ),
+                        ])
                 LatLng(point.lat, point.lng),
             ],
             color: theme.colorScheme.primary.withValues(alpha: 0.75),
@@ -777,8 +789,9 @@ class _MapSurface extends StatelessWidget {
           circleId: const CircleId('pickup-zone'),
           center: LatLng(student.latitude!, student.longitude!),
           radius: arrivedProximityMeters,
-          fillColor: (_ownStopReached ? colors.success : theme.colorScheme.primary)
-              .withValues(alpha: 0.08),
+          fillColor:
+              (_ownStopReached ? colors.success : theme.colorScheme.primary)
+                  .withValues(alpha: 0.08),
           strokeColor:
               (_ownStopReached ? colors.success : theme.colorScheme.primary)
                   .withValues(alpha: 0.30),
@@ -950,9 +963,7 @@ class _MapSurface extends StatelessWidget {
           fr: 'Le signal en direct a été perdu',
           es: 'Se perdió la señal en vivo',
         ).of(context),
-        detail: etaUnavailableText(
-          EtaUnavailableReason.staleGps,
-        ).of(context),
+        detail: etaUnavailableText(EtaUnavailableReason.staleGps).of(context),
       );
     }
 
@@ -1166,16 +1177,16 @@ class _MapControls extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         _MapControlButton(
-          icon: followBus ? Icons.gps_fixed_rounded : Icons.gps_not_fixed_rounded,
+          icon: followBus
+              ? Icons.gps_fixed_rounded
+              : Icons.gps_not_fixed_rounded,
           tooltip: followBus
               ? const S(
                   'Stop following the bus',
                   'وقف متابعة الأتوبيس',
                   fr: 'Arrêter de suivre le bus',
                   es: 'Dejar de seguir el autobús',
-                ).of(
-                  context,
-                )
+                ).of(context)
               : const S(
                   'Follow the bus',
                   'تابع الأتوبيس',
@@ -1193,9 +1204,7 @@ class _MapControls extends StatelessWidget {
             'اعرض الرحلة كلها',
             fr: 'Afficher tout le trajet',
             es: 'Mostrar todo el viaje',
-          ).of(
-            context,
-          ),
+          ).of(context),
           onPressed: onFitRoute,
         ),
         if (onOpenFullScreen != null) ...[
@@ -1319,8 +1328,11 @@ class _DeviationBanner extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.alt_route_rounded,
-                          color: colors.warning, size: 18),
+                      Icon(
+                        Icons.alt_route_rounded,
+                        color: colors.warning,
+                        size: 18,
+                      ),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: Text(

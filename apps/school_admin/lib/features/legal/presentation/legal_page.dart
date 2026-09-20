@@ -25,14 +25,17 @@ class LegalPage extends StatelessWidget {
           ).of(context),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        children: switch (languageCode) {
-          'ar' => _arabicSections(context),
-          'fr' => _frenchSections(context),
-          'es' => _spanishSections(context),
-          _ => _englishSections(context),
-        },
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          children: switch (languageCode) {
+            'ar' => _arabicSections(context),
+            'fr' => _frenchSections(context),
+            'es' => _spanishSections(context),
+            _ => _englishSections(context),
+          },
+        ),
       ),
     );
   }
@@ -167,12 +170,16 @@ class _Section extends StatelessWidget {
         children: [
           Text(
             title,
-            style: theme.textTheme.titleLarge?.copyWith(color: colors.textPrimary),
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: colors.textPrimary,
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             body,
-            style: theme.textTheme.bodyLarge?.copyWith(color: colors.textSecondary),
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: colors.textSecondary,
+            ),
           ),
         ],
       ),

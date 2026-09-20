@@ -8,10 +8,10 @@ import 'package:school_driver/tracking/domain/driver_tracking_status.dart';
 /// A GPS fix with just the fields [DriverTrackingRepository] actually reads
 /// — building a real `Position` requires its full, deeply-parameterized
 /// plugin constructor, and every field beyond lat/lng is irrelevant here.
-Position _fix({double lat = 30.0, double lng = 31.0}) => Position(
+Position _fix({double lat = 30.0, double lng = 31.0, DateTime? at}) => Position(
   latitude: lat,
   longitude: lng,
-  timestamp: DateTime(2026),
+  timestamp: at ?? DateTime.now(),
   accuracy: 5,
   altitude: 0,
   altitudeAccuracy: 0,
@@ -38,7 +38,13 @@ class _Harness {
     Duration staleAfter = const Duration(milliseconds: 60),
     Duration deadStreamAfter = const Duration(milliseconds: 150),
     int maxRestartAttempts = 2,
+    Duration heartbeatTimeout = const Duration(milliseconds: 60),
+    Position? heartbeatFix,
   }) {
+    if (heartbeatFix != null) {
+      this.heartbeatFix = heartbeatFix;
+      heartbeatError = null;
+    }
     repository = DriverTrackingRepository(
       isLocationServiceEnabled: () async => serviceEnabled,
       checkPermission: () async => permission,
@@ -48,6 +54,19 @@ class _Harness {
         final controller = StreamController<Position>();
         controllers.add(controller);
         return controller.stream;
+      },
+      currentPosition: () async {
+        heartbeatCount++;
+        if (heartbeatHangs) return Completer<Position>().future;
+        final error = heartbeatError;
+        if (error != null) throw error;
+        // `this.` on purpose: the constructor parameter of the same name
+        // shadows the field here, and tests set the field after building.
+        final fix = this.heartbeatFix;
+        if (fix == null) return null;
+        return heartbeatFixIsFresh
+            ? _fix(lat: fix.latitude, lng: fix.longitude)
+            : fix;
       },
       currentDriverId: () => driverId,
       writeLocation: (schoolId, tripId, data) async {
@@ -61,6 +80,7 @@ class _Harness {
       watchdogInterval: watchdogInterval,
       staleAfter: staleAfter,
       deadStreamAfter: deadStreamAfter,
+      heartbeatTimeout: heartbeatTimeout,
       maxRestartAttempts: maxRestartAttempts,
     );
     statuses = <DriverTrackingStatus>[];
@@ -72,6 +92,16 @@ class _Harness {
   String? driverId = 'driver-1';
   int streamBuildCount = 0;
   int writeCount = 0;
+  int heartbeatCount = 0;
+  // Defaults to "a fresh fix cannot be taken", which is what the watchdog's
+  // original staleness behavior assumed; tests that exercise the heartbeat
+  // clear this and supply a fix.
+  Object? heartbeatError = StateError('no fix available');
+  bool heartbeatHangs = false;
+  Position? heartbeatFix;
+  // Rebuilt on every read so its timestamp stays inside the heartbeat's
+  // freshness bound no matter how long a test runs.
+  bool heartbeatFixIsFresh = true;
   Object? nextWriteError;
   final controllers = <StreamController<Position>>[];
   late final DriverTrackingRepository repository;
@@ -253,7 +283,7 @@ void main() {
   });
 
   group('DriverTrackingRepository — watchdog (stale / dead stream / bounded restart)', () {
-    test('no position for longer than staleAfter reports staleLocation', () async {
+    test('stream silent past staleAfter and no fresh fix available reports staleLocation', () async {
       final h = _Harness(
         watchdogInterval: const Duration(milliseconds: 10),
         staleAfter: const Duration(milliseconds: 40),
@@ -295,6 +325,118 @@ void main() {
         reason: 'must not retry forever',
       );
       expect(h.latestController.hasListener, isFalse);
+    });
+
+    test('a silent stream still publishes a fresh heartbeat fix rather than going stale', () async {
+      // Regression: a bus standing still emits nothing (10 m distance
+      // filter), so RTDB stopped being written and the shared ETA engine's
+      // 3-minute staleGpsThreshold eventually stripped the ETA from every
+      // parent — while the bus was parked at a stop, which is exactly when
+      // that ETA matters.
+      final h = _Harness(
+        watchdogInterval: const Duration(milliseconds: 10),
+        staleAfter: const Duration(milliseconds: 30),
+        deadStreamAfter: const Duration(seconds: 10),
+        heartbeatFix: _fix(lat: 29.98896, lng: 31.32668),
+      );
+      addTearDown(h.dispose);
+
+      await h.repository.startTracking(schoolId: 's1', tripId: 't1');
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+
+      expect(h.heartbeatCount, greaterThan(0));
+      expect(h.writeCount, greaterThan(0), reason: 'the fix must reach RTDB');
+      expect(h.repository.status, DriverTrackingStatus.tracking);
+      expect(h.repository.status, isNot(DriverTrackingStatus.staleLocation));
+    });
+
+    test('a successful heartbeat keeps the watchdog from burning restarts on a parked bus', () async {
+      final h = _Harness(
+        watchdogInterval: const Duration(milliseconds: 10),
+        staleAfter: const Duration(milliseconds: 20),
+        deadStreamAfter: const Duration(milliseconds: 60),
+        heartbeatFix: _fix(),
+      );
+      addTearDown(h.dispose);
+
+      await h.repository.startTracking(schoolId: 's1', tripId: 't1');
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+
+      expect(
+        h.streamBuildCount,
+        1,
+        reason: 'GPS is healthy — there is nothing to restart',
+      );
+      expect(h.repository.status, isNot(DriverTrackingStatus.gpsError));
+    });
+
+    test('a heartbeat fix that never arrives does not wedge later heartbeats', () async {
+      // Regression: `getCurrentPosition` has no timeout of its own. The
+      // first hung call held the in-flight guard forever, so no heartbeat
+      // ever ran again and RTDB stopped being written — observed on the
+      // emulator as an ETA stuck on "location is stale".
+      final h = _Harness(
+        watchdogInterval: const Duration(milliseconds: 10),
+        staleAfter: const Duration(milliseconds: 20),
+        deadStreamAfter: const Duration(seconds: 10),
+      );
+      addTearDown(h.dispose);
+      h.heartbeatError = null;
+      h.heartbeatHangs = true;
+
+      await h.repository.startTracking(schoolId: 's1', tripId: 't1');
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      final duringHang = h.heartbeatCount;
+
+      // Once fixes start arriving again the heartbeat must resume on its
+      // own rather than staying wedged behind the abandoned call.
+      h.heartbeatHangs = false;
+      h.heartbeatFix = _fix();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+
+      expect(duringHang, greaterThan(0));
+      expect(h.heartbeatCount, greaterThan(duringHang));
+      expect(h.writeCount, greaterThan(0));
+    });
+
+    test('a last known fix that is too old is never republished as live', () async {
+      final h = _Harness(
+        watchdogInterval: const Duration(milliseconds: 10),
+        staleAfter: const Duration(milliseconds: 20),
+        deadStreamAfter: const Duration(seconds: 10),
+      );
+      addTearDown(h.dispose);
+      h.heartbeatError = null;
+      h.heartbeatFixIsFresh = false;
+      h.heartbeatFix = _fix(at: DateTime.now().subtract(const Duration(hours: 1)));
+
+      await h.repository.startTracking(schoolId: 's1', tripId: 't1');
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+
+      expect(h.heartbeatCount, greaterThan(0));
+      expect(
+        h.writeCount,
+        0,
+        reason: 'an hour-old fix must not be presented as the bus being here now',
+      );
+      expect(h.repository.status, DriverTrackingStatus.staleLocation);
+    });
+
+    test('a failing heartbeat never masks a genuinely dead GPS', () async {
+      final h = _Harness(
+        watchdogInterval: const Duration(milliseconds: 10),
+        staleAfter: const Duration(milliseconds: 20),
+        deadStreamAfter: const Duration(milliseconds: 60),
+        maxRestartAttempts: 2,
+      );
+      addTearDown(h.dispose);
+
+      await h.repository.startTracking(schoolId: 's1', tripId: 't1');
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+
+      expect(h.heartbeatCount, greaterThan(0));
+      expect(h.writeCount, 0, reason: 'nothing may be published without a fix');
+      expect(h.repository.status, DriverTrackingStatus.gpsError);
     });
   });
 

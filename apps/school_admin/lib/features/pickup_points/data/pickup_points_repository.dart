@@ -47,7 +47,12 @@ class PickupPointsRepository {
     String? routeId,
     double radiusMeters = 100,
   }) async {
-    _validate(name: name, latitude: latitude, longitude: longitude, radiusMeters: radiusMeters);
+    _validate(
+      name: name,
+      latitude: latitude,
+      longitude: longitude,
+      radiusMeters: radiusMeters,
+    );
 
     final ref = _points(schoolId).doc();
     await ref.set({
@@ -78,7 +83,12 @@ class PickupPointsRepository {
     double radiusMeters = 100,
     required bool isActive,
   }) {
-    _validate(name: name, latitude: latitude, longitude: longitude, radiusMeters: radiusMeters);
+    _validate(
+      name: name,
+      latitude: latitude,
+      longitude: longitude,
+      radiusMeters: radiusMeters,
+    );
 
     return _points(schoolId).doc(pickupPointId).update({
       'name': name.trim(),

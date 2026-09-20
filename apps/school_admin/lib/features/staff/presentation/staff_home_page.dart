@@ -28,11 +28,7 @@ import '../../../widgets/async_error_view.dart';
 /// Read-only is enforced structurally rather than by disabling buttons —
 /// the write-capable pages simply aren't reachable from this nav.
 class StaffHomePage extends StatefulWidget {
-  const StaffHomePage({
-    super.key,
-    required this.user,
-    required this.onSignOut,
-  });
+  const StaffHomePage({super.key, required this.user, required this.onSignOut});
 
   final AppUser user;
   final VoidCallback onSignOut;
@@ -76,8 +72,7 @@ class _StaffHomePageState extends State<StaffHomePage> {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) =>
-                RouteDeviationsPage(schoolId: widget.user.schoolId),
+            builder: (_) => RouteDeviationsPage(schoolId: widget.user.schoolId),
           ),
         );
       case DashboardJumpTarget.people:
@@ -194,12 +189,7 @@ class _StaffFleetTab extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: Text(
-            const S(
-              'Fleet',
-              'الأسطول',
-              fr: 'Flotte',
-              es: 'Flota',
-            ).of(context),
+            const S('Fleet', 'الأسطول', fr: 'Flotte', es: 'Flota').of(context),
           ),
           bottom: TabBar(
             isScrollable: true,
@@ -515,10 +505,7 @@ class _StaffTripsList extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.directions_bus,
-                    color: toneColor(colors, tone),
-                  ),
+                  Icon(Icons.directions_bus, color: toneColor(colors, tone)),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Column(

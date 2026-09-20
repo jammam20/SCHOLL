@@ -65,12 +65,16 @@ class GlobalSearchRepository {
     final results = await Future.wait([
       _prefixQuery(_school(schoolId).collection('students'), 'name', trimmed),
       _prefixQuery(
-        _school(schoolId).collection('members').where('role', isEqualTo: 'parent'),
+        _school(schoolId)
+            .collection('members')
+            .where('role', isEqualTo: 'parent'),
         'displayName',
         trimmed,
       ),
       _prefixQuery(
-        _school(schoolId).collection('members').where('role', isEqualTo: 'driver'),
+        _school(schoolId)
+            .collection('members')
+            .where('role', isEqualTo: 'driver'),
         'displayName',
         trimmed,
       ),

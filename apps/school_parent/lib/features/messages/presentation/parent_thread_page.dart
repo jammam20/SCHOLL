@@ -10,7 +10,11 @@ import '../data/parent_requests_repository.dart';
 /// the school about the same thing instead of every reply starting a new,
 /// disconnected entry.
 class ParentThreadPage extends StatefulWidget {
-  const ParentThreadPage({super.key, required this.user, required this.request});
+  const ParentThreadPage({
+    super.key,
+    required this.user,
+    required this.request,
+  });
 
   final AppUser user;
   final ParentRequest request;
@@ -44,14 +48,20 @@ class _ParentThreadPageState extends State<ParentThreadPage> {
   // Caching the stream once means that rebuild can no longer touch this
   // subtree's subscription at all.
   late final Stream<List<ParentThreadMessage>> _messagesStream = _repository
-      .watchMessages(schoolId: widget.user.schoolId, requestId: widget.request.id);
+      .watchMessages(
+        schoolId: widget.user.schoolId,
+        requestId: widget.request.id,
+      );
 
   // Same reasoning as _messagesStream above — this drives only the AppBar
   // title/closed-banner/delivery-tick (see build()), but caching it here
   // means those don't ever force a resubscribe on the sibling stream above
   // either, since both now live below one build() that only runs once.
   late final Stream<List<ParentRequest>> _threadStream = _repository
-      .watchMyRequests(schoolId: widget.user.schoolId, parentUid: widget.user.uid);
+      .watchMyRequests(
+        schoolId: widget.user.schoolId,
+        parentUid: widget.user.uid,
+      );
 
   @override
   void initState() {
@@ -131,7 +141,8 @@ class _ParentThreadPageState extends State<ParentThreadPage> {
       stream: _threadStream,
       builder: (context, threadSnapshot) {
         var thread = widget.request;
-        for (final candidate in threadSnapshot.data ?? const <ParentRequest>[]) {
+        for (final candidate
+            in threadSnapshot.data ?? const <ParentRequest>[]) {
           if (candidate.id == widget.request.id) thread = candidate;
         }
         return _buildScaffold(context, thread);
@@ -188,128 +199,140 @@ class _ParentThreadPageState extends State<ParentThreadPage> {
           ],
         ),
       ),
-      body: Column(
-        children: [
-          InfoNotice(
-            dense: true,
-            icon: Icons.school_outlined,
-            message: const S(
-              "You're talking to the school office — they pass anything the "
-                  "driver needs to know on to them.",
-              'انت بتكلم إدارة المدرسة — وهم اللي بيبلغوا السواق باللي يهمه.',
-              fr: "Vous parlez au secrétariat de l'école — il transmet au "
-                  "chauffeur ce qu'il doit savoir.",
-              es: 'Está hablando con la oficina de la escuela — le transmiten '
-                  'al conductor lo que necesite saber.',
-            ).of(context),
-          ),
-          if (isClosed)
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
             InfoNotice(
               dense: true,
-              tone: StatusTone.neutral,
-              icon: Icons.check_circle_outline_rounded,
+              icon: Icons.school_outlined,
               message: const S(
-                'The school marked this conversation closed.',
-                'المدرسة قفلت المحادثة دي.',
-                fr: "L'école a marqué cette conversation comme fermée.",
-                es: 'La escuela marcó esta conversación como cerrada.',
+                "You're talking to the school office — they pass anything the "
+                    "driver needs to know on to them.",
+                'انت بتكلم إدارة المدرسة — وهم اللي بيبلغوا السواق باللي يهمه.',
+                fr:
+                    "Vous parlez au secrétariat de l'école — il transmet au "
+                    "chauffeur ce qu'il doit savoir.",
+                es:
+                    'Está hablando con la oficina de la escuela — le transmiten '
+                    'al conductor lo que necesite saber.',
               ).of(context),
             ),
-          Expanded(
-            child: StreamBuilder<List<ParentThreadMessage>>(
-              stream: _messagesStream,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return ErrorStateView(
-                    message: const S(
-                      "Couldn't load this conversation — check your "
-                          'connection and try again.',
-                      'معرفناش نحمّل المحادثة دي — اتأكد من الاتصال وجرب '
-                          'تاني.',
-                      fr: "Impossible de charger cette conversation — vérifiez "
-                          "votre connexion et réessayez.",
-                      es: 'No se pudo cargar esta conversación — revise su '
-                          'conexión e inténtelo de nuevo.',
-                    ).of(context),
-                  );
-                }
-                if (!snapshot.hasData) {
-                  return const _ThreadLoadingView();
-                }
-
-                final messages = snapshot.data!;
-                if (messages.isEmpty) {
-                  return EmptyStateView(
-                    compact: true,
-                    icon: Icons.chat_bubble_outline_rounded,
-                    title: const S(
-                      'No messages here yet',
-                      'مفيش رسايل هنا لسه',
-                      fr: 'Aucun message pour le moment',
-                      es: 'Aún no hay mensajes aquí',
-                    ).of(context),
-                    message: const S(
-                      'Write below and the school office will see it.',
-                      'اكتب تحت وإدارة المدرسة هتشوفها.',
-                      fr: "Écrivez ci-dessous et le secrétariat de l'école le verra.",
-                      es: 'Escriba abajo y la oficina de la escuela lo verá.',
-                    ).of(context),
-                  );
-                }
-
-                _scrollToLatest(messages.length);
-
-                return ListView.builder(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.lg,
-                    AppSpacing.lg,
-                    AppSpacing.sm,
-                  ),
-                  itemCount: messages.length,
-                  itemBuilder: (context, index) {
-                    final message = messages[index];
-                    final previous = index == 0 ? null : messages[index - 1];
-                    final isLast = index == messages.length - 1;
-                    final startsNewDay =
-                        previous == null ||
-                        !isSameDay(previous.createdAt, message.createdAt);
-
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (startsNewDay)
-                          _DaySeparator(date: message.createdAt),
-                        _MessageBubble(
-                          message: message,
-                          // Only the first bubble of a run carries the
-                          // sender's name, so a back-and-forth doesn't repeat
-                          // "School" down the whole screen.
-                          showSender:
-                              previous == null ||
-                              !isSameDay(previous.createdAt, message.createdAt) ||
-                              previous.isFromParent != message.isFromParent,
-                        ),
-                        // The delivery state belongs to the conversation, not
-                        // to each bubble: it's the thread's own unreadByAdmin
-                        // flag, so it can only ever be shown once, under the
-                        // parent's most recent message.
-                        if (isLast && message.isFromParent)
-                          _DeliveryStatus(seenBySchool: !thread.unreadByAdmin),
-                      ],
+            if (isClosed)
+              InfoNotice(
+                dense: true,
+                tone: StatusTone.neutral,
+                icon: Icons.check_circle_outline_rounded,
+                message: const S(
+                  'The school marked this conversation closed.',
+                  'المدرسة قفلت المحادثة دي.',
+                  fr: "L'école a marqué cette conversation comme fermée.",
+                  es: 'La escuela marcó esta conversación como cerrada.',
+                ).of(context),
+              ),
+            Expanded(
+              child: StreamBuilder<List<ParentThreadMessage>>(
+                stream: _messagesStream,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return ErrorStateView(
+                      message: const S(
+                        "Couldn't load this conversation — check your "
+                            'connection and try again.',
+                        'معرفناش نحمّل المحادثة دي — اتأكد من الاتصال وجرب '
+                            'تاني.',
+                        fr:
+                            "Impossible de charger cette conversation — vérifiez "
+                            "votre connexion et réessayez.",
+                        es:
+                            'No se pudo cargar esta conversación — revise su '
+                            'conexión e inténtelo de nuevo.',
+                      ).of(context),
                     );
-                  },
-                );
-              },
+                  }
+                  if (!snapshot.hasData) {
+                    return const _ThreadLoadingView();
+                  }
+
+                  final messages = snapshot.data!;
+                  if (messages.isEmpty) {
+                    return EmptyStateView(
+                      compact: true,
+                      icon: Icons.chat_bubble_outline_rounded,
+                      title: const S(
+                        'No messages here yet',
+                        'مفيش رسايل هنا لسه',
+                        fr: 'Aucun message pour le moment',
+                        es: 'Aún no hay mensajes aquí',
+                      ).of(context),
+                      message: const S(
+                        'Write below and the school office will see it.',
+                        'اكتب تحت وإدارة المدرسة هتشوفها.',
+                        fr: "Écrivez ci-dessous et le secrétariat de l'école le verra.",
+                        es: 'Escriba abajo y la oficina de la escuela lo verá.',
+                      ).of(context),
+                    );
+                  }
+
+                  _scrollToLatest(messages.length);
+
+                  return ListView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.lg,
+                      AppSpacing.lg,
+                      AppSpacing.sm,
+                    ),
+                    itemCount: messages.length,
+                    itemBuilder: (context, index) {
+                      final message = messages[index];
+                      final previous = index == 0 ? null : messages[index - 1];
+                      final isLast = index == messages.length - 1;
+                      final startsNewDay =
+                          previous == null ||
+                          !isSameDay(previous.createdAt, message.createdAt);
+
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (startsNewDay)
+                            _DaySeparator(date: message.createdAt),
+                          _MessageBubble(
+                            message: message,
+                            // Only the first bubble of a run carries the
+                            // sender's name, so a back-and-forth doesn't repeat
+                            // "School" down the whole screen.
+                            showSender:
+                                previous == null ||
+                                !isSameDay(
+                                  previous.createdAt,
+                                  message.createdAt,
+                                ) ||
+                                previous.isFromParent != message.isFromParent,
+                          ),
+                          // The delivery state belongs to the conversation, not
+                          // to each bubble: it's the thread's own unreadByAdmin
+                          // flag, so it can only ever be shown once, under the
+                          // parent's most recent message.
+                          if (isLast && message.isFromParent)
+                            _DeliveryStatus(
+                              seenBySchool: !thread.unreadByAdmin,
+                            ),
+                        ],
+                      );
+                    },
+                  );
+                },
+              ),
             ),
-          ),
-          _Composer(
-            controller: _controller,
-            sending: _sending,
-            onSend: _send,
-          ),
-        ],
+            _Composer(
+              controller: _controller,
+              sending: _sending,
+              onSend: _send,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -358,10 +381,7 @@ class _DaySeparator extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     return Padding(
-      padding: const EdgeInsets.only(
-        top: AppSpacing.sm,
-        bottom: AppSpacing.lg,
-      ),
+      padding: const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.lg),
       child: Row(
         children: [
           Expanded(child: Divider(color: colors.border)),
@@ -414,11 +434,14 @@ class _DeliveryStatus extends StatelessWidget {
                     fr: "Vu par l'école",
                     es: 'Visto por la escuela',
                   ).of(context)
-                : const S('Sent', 'اتبعتت', fr: 'Envoyé', es: 'Enviado').of(context),
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w700,
-            ),
+                : const S(
+                    'Sent',
+                    'اتبعتت',
+                    fr: 'Envoyé',
+                    es: 'Enviado',
+                  ).of(context),
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: color, fontWeight: FontWeight.w700),
           ),
         ],
       ),
@@ -626,7 +649,12 @@ class _ComposerState extends State<_Composer> {
                   shape: BoxShape.circle,
                 ),
                 child: IconButton(
-                  tooltip: const S('Send', 'ابعت', fr: 'Envoyer', es: 'Enviar').of(context),
+                  tooltip: const S(
+                    'Send',
+                    'ابعت',
+                    fr: 'Envoyer',
+                    es: 'Enviar',
+                  ).of(context),
                   onPressed: canSend ? widget.onSend : null,
                   icon: widget.sending
                       ? SizedBox(

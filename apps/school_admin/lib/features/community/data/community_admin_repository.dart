@@ -11,9 +11,11 @@ import '../../audit/data/audit_log_repository.dart';
 /// completely unreadable to any parent (see the rules file's own comment
 /// on that collection).
 class CommunityAdminRepository {
-  CommunityAdminRepository({FirebaseFirestore? firestore, AuditLogRepository? auditLog})
-    : _firestore = firestore ?? FirebaseFirestore.instance,
-      _auditLog = auditLog ?? AuditLogRepository();
+  CommunityAdminRepository({
+    FirebaseFirestore? firestore,
+    AuditLogRepository? auditLog,
+  }) : _firestore = firestore ?? FirebaseFirestore.instance,
+       _auditLog = auditLog ?? AuditLogRepository();
 
   final FirebaseFirestore _firestore;
   final AuditLogRepository _auditLog;
@@ -175,11 +177,15 @@ class CommunityAdminRepository {
     required String reportId,
     required String adminUid,
   }) async {
-    await _posts(schoolId).doc(postId).collection('reports').doc(reportId).update({
-      'status': CommunityReportStatus.resolved.value,
-      'resolvedAt': FieldValue.serverTimestamp(),
-      'resolvedBy': adminUid,
-    });
+    await _posts(schoolId)
+        .doc(postId)
+        .collection('reports')
+        .doc(reportId)
+        .update({
+          'status': CommunityReportStatus.resolved.value,
+          'resolvedAt': FieldValue.serverTimestamp(),
+          'resolvedBy': adminUid,
+        });
     await _auditLog.recordSafely(
       schoolId: schoolId,
       action: AuditActions.communityReportResolved,

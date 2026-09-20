@@ -12,8 +12,15 @@ class TripsRepository {
   final FirebaseFirestore _firestore;
   final FirebaseAuth _auth;
 
-  DocumentReference<Map<String, dynamic>> _trip(String schoolId, String tripId) {
-    return _firestore.collection('schools').doc(schoolId).collection('trips').doc(tripId);
+  DocumentReference<Map<String, dynamic>> _trip(
+    String schoolId,
+    String tripId,
+  ) {
+    return _firestore
+        .collection('schools')
+        .doc(schoolId)
+        .collection('trips')
+        .doc(tripId);
   }
 
   DocumentReference<Map<String, dynamic>> _lock(String schoolId, String id) {

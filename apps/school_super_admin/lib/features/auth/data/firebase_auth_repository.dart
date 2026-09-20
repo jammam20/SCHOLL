@@ -91,7 +91,10 @@ class FirebaseAuthRepository {
     final user = _auth.currentUser;
     if (user == null) return null;
 
-    final snapshot = await _firestore.collection('systemAdmins').doc(user.uid).get();
+    final snapshot = await _firestore
+        .collection('systemAdmins')
+        .doc(user.uid)
+        .get();
     if (!snapshot.exists || snapshot.data()?['isActive'] != true) return null;
 
     return SuperAdminProfile(

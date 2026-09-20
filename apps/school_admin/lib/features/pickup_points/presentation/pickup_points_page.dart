@@ -33,8 +33,9 @@ class PickupPointsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => PickupPointsBloc(PickupPointsRepository())
-        ..add(PickupPointsStarted(schoolId)),
+      create: (_) =>
+          PickupPointsBloc(PickupPointsRepository())
+            ..add(PickupPointsStarted(schoolId)),
       child: _PickupPointsView(schoolId: schoolId, showAppBar: showAppBar),
     );
   }
@@ -71,10 +72,13 @@ class _PickupPointsView extends StatelessWidget {
                     ),
                   )
                 : null,
-            body: ListView.builder(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              itemCount: 5,
-              itemBuilder: (_, _) => const AppSkeletonListTile(),
+            body: SafeArea(
+              top: false,
+              child: ListView.builder(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                itemCount: 5,
+                itemBuilder: (_, _) => const AppSkeletonListTile(),
+              ),
             ),
           );
         }
@@ -534,9 +538,7 @@ class _PickupPointCard extends StatelessWidget {
     );
     if (confirmed != true) return;
 
-    bloc.add(
-      PickupPointDeleted(schoolId: schoolId, pickupPointId: point.id),
-    );
+    bloc.add(PickupPointDeleted(schoolId: schoolId, pickupPointId: point.id));
   }
 }
 
@@ -667,9 +669,7 @@ class _PickupPointDialogState extends State<_PickupPointDialog> {
                       for (final doc in routes)
                         DropdownMenuItem<String?>(
                           value: doc.id,
-                          child: Text(
-                            doc.data()['name']?.toString() ?? doc.id,
-                          ),
+                          child: Text(doc.data()['name']?.toString() ?? doc.id),
                         ),
                     ],
                     onChanged: (value) => setState(() => _routeId = value),
@@ -697,7 +697,9 @@ class _PickupPointDialogState extends State<_PickupPointDialog> {
                         ? Icons.location_off_outlined
                         : Icons.location_on,
                     size: 18,
-                    color: _latitude == null ? colors.textMuted : colors.success,
+                    color: _latitude == null
+                        ? colors.textMuted
+                        : colors.success,
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
@@ -711,13 +713,13 @@ class _PickupPointDialogState extends State<_PickupPointDialog> {
                             ).of(context),
                             style: Theme.of(context).textTheme.bodySmall,
                           )
-                        : Directionality(
-                            textDirection: TextDirection.ltr,
-                            child: Text(
-                              'Lat ${_latitude!.toStringAsFixed(5)}, '
-                              'Lng ${_longitude!.toStringAsFixed(5)}',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
+                        : PlaceLabel(
+                            latitude: _latitude!,
+                            longitude: _longitude!,
+                            style: Theme.of(context).textTheme.bodySmall,
+                            coordinateStyle: Theme.of(context)
+                                .textTheme
+                                .bodySmall,
                           ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
@@ -793,8 +795,7 @@ class _PickupPointDialogState extends State<_PickupPointDialog> {
                     name: _name.text,
                     latitude: _latitude!,
                     longitude: _longitude!,
-                    radiusMeters:
-                        double.tryParse(_radius.text.trim()) ?? 100,
+                    radiusMeters: double.tryParse(_radius.text.trim()) ?? 100,
                     routeId: _routeId,
                   ),
                 )
@@ -1028,12 +1029,18 @@ class _StudentAssignmentRow extends StatelessWidget {
               decoration: BoxDecoration(
                 color: colors.warning.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
-                border: Border.all(color: colors.warning.withValues(alpha: 0.4)),
+                border: Border.all(
+                  color: colors.warning.withValues(alpha: 0.4),
+                ),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.warning_amber_rounded, size: 18, color: colors.warning),
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    size: 18,
+                    color: colors.warning,
+                  ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(

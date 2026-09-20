@@ -128,7 +128,14 @@ class _ReportPostDialogState extends State<_ReportPostDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text(const S('Cancel', 'إلغاء', fr: 'Annuler', es: 'Cancelar').of(context)),
+          child: Text(
+            const S(
+              'Cancel',
+              'إلغاء',
+              fr: 'Annuler',
+              es: 'Cancelar',
+            ).of(context),
+          ),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, (
@@ -137,7 +144,14 @@ class _ReportPostDialogState extends State<_ReportPostDialog> {
                 ? null
                 : _detailsController.text.trim(),
           )),
-          child: Text(const S('Report', 'إبلاغ', fr: 'Signaler', es: 'Reportar').of(context)),
+          child: Text(
+            const S(
+              'Report',
+              'إبلاغ',
+              fr: 'Signaler',
+              es: 'Reportar',
+            ).of(context),
+          ),
         ),
       ],
     );

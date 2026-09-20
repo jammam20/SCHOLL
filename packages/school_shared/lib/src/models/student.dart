@@ -1,6 +1,18 @@
 import '../utils/dates.dart';
 import 'pickup_verification.dart';
 
+/// The boarding safety radius a student gets until a parent picks another
+/// one: close enough that the bus is genuinely at the child's doorstep,
+/// loose enough to absorb ordinary GPS error in a dense city.
+const defaultPickupRadiusMetres = 100.0;
+
+/// The range a parent may choose from. The lower bound keeps a radius from
+/// being set so tight that ordinary GPS error makes a legitimate pickup
+/// impossible to record; the upper bound keeps "at our place" from
+/// stretching down the whole street.
+const minPickupRadiusMetres = 50.0;
+const maxPickupRadiusMetres = 500.0;
+
 class Student {
   const Student({
     required this.id,
@@ -19,7 +31,16 @@ class Student {
     this.pendingLatitude,
     this.pendingLongitude,
     this.pendingLocationRequestedAt,
+    this.pickupRadiusMetres = defaultPickupRadiusMetres,
   });
+
+  /// How close the bus must be to this student's pickup point before the
+  /// driver is allowed to record them as boarded (Feature: boarding safety
+  /// radius). Set by the parent — it is their doorstep, and only they know
+  /// how far from it a pickup still counts as "at our place". Defaults to
+  /// [defaultPickupRadiusMetres] for every student created before the
+  /// field existed, and for any parent who never changes it.
+  final double pickupRadiusMetres;
 
   final String id;
   final String schoolId;
@@ -123,6 +144,9 @@ class Student {
       pendingLatitude: (data['pendingLatitude'] as num?)?.toDouble(),
       pendingLongitude: (data['pendingLongitude'] as num?)?.toDouble(),
       pendingLocationRequestedAt: _asDateTime(data['pendingLocationRequestedAt']),
+      pickupRadiusMetres:
+          (data['pickupRadiusMetres'] as num?)?.toDouble() ??
+          defaultPickupRadiusMetres,
     );
   }
 

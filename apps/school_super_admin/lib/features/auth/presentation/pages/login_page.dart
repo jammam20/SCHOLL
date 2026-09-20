@@ -213,8 +213,7 @@ class _LoginPageState extends State<LoginPage> {
                                 ),
                               ),
                             ),
-                            if (state is AuthSignedOut &&
-                                state.code != null)
+                            if (state is AuthSignedOut && state.code != null)
                               Container(
                                 margin: const EdgeInsets.only(
                                   top: AppSpacing.sm,
@@ -224,9 +223,7 @@ class _LoginPageState extends State<LoginPage> {
                                   vertical: AppSpacing.sm,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: appColors.error.withValues(
-                                    alpha: 0.1,
-                                  ),
+                                  color: appColors.error.withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(
                                     AppRadius.sm,
                                   ),
@@ -261,7 +258,11 @@ class _LoginPageState extends State<LoginPage> {
                 ),
               ),
             ),
-            const PositionedDirectional(top: 12, end: 12, child: _TopControls()),
+            const PositionedDirectional(
+              top: 12,
+              end: 12,
+              child: _TopControls(),
+            ),
           ],
         ),
       );
@@ -393,7 +394,12 @@ class _TopControls extends StatelessWidget {
     return Row(
       children: [
         IconButton.filledTonal(
-          tooltip: const S('Language', 'اللغة', fr: 'Langue', es: 'Idioma').of(context),
+          tooltip: const S(
+            'Language',
+            'اللغة',
+            fr: 'Langue',
+            es: 'Idioma',
+          ).of(context),
           onPressed: () => showLanguagePickerSheet(context),
           icon: const Icon(Icons.translate),
         ),

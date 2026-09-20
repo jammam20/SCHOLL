@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:school_shared/school_shared.dart';
 
+import '../../../design/driver_design.dart';
+
 import '../data/pickup_verification_repository.dart';
 
-String pickupMethodLabel(PickupVerificationMethod method, BuildContext context) {
+String pickupMethodLabel(
+  PickupVerificationMethod method,
+  BuildContext context,
+) {
   return switch (method) {
     PickupVerificationMethod.driverManual => const S(
       'Visual check',
@@ -43,9 +48,20 @@ Future<void> showPickupVerificationSheet(
     // this sheet has several text fields, and reading the opening context
     // would capture the inset once (zero, before any keyboard) and never
     // lift the content off the keyboard when one appears.
+    // `useSafeArea` is not enough here: it would also inset the *top*, and a
+    // modal sheet is already anchored below the status bar. What this sheet
+    // actually needs is the bottom inset — `showModalBottomSheet` lays its
+    // content out over the gesture-navigation bar, so the last field and the
+    // confirm button otherwise sit underneath it.
+    useSafeArea: false,
     builder: (sheetContext) => Padding(
       padding: EdgeInsets.only(
-        bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
+        // `padding` rather than `viewPadding`: when the keyboard is open it
+        // collapses to zero, so the two insets don't stack into dead space
+        // above the keyboard.
+        bottom:
+            MediaQuery.viewInsetsOf(sheetContext).bottom +
+            MediaQuery.paddingOf(sheetContext).bottom,
       ),
       child: _PickupVerificationSheet(
         schoolId: schoolId,
@@ -142,9 +158,11 @@ class _PickupVerificationSheetState extends State<_PickupVerificationSheet> {
           const S(
             'Recorded as not verified. Tell your school administrator.',
             'تم التسجيل كغير مُتحقق منه. أبلغ أدمن مدرستك.',
-            fr: "Enregistré comme non vérifié. Prévenez l'administrateur "
+            fr:
+                "Enregistré comme non vérifié. Prévenez l'administrateur "
                 'de votre école.',
-            es: 'Registrado como no verificado. Avisa al administrador '
+            es:
+                'Registrado como no verificado. Avisa al administrador '
                 'de tu escuela.',
           ).of(context),
         );
@@ -155,9 +173,11 @@ class _PickupVerificationSheetState extends State<_PickupVerificationSheet> {
             'Attempt recorded as pending — the code was saved for the school '
                 'to check.',
             'تم تسجيل المحاولة كقيد المراجعة — تم حفظ الرمز لتراجعه المدرسة.',
-            fr: 'Tentative enregistrée comme en attente — le code a été '
+            fr:
+                'Tentative enregistrée comme en attente — le code a été '
                 "sauvegardé pour vérification par l'école.",
-            es: 'Intento registrado como pendiente — el código se '
+            es:
+                'Intento registrado como pendiente — el código se '
                 'guardó para que la escuela lo revise.',
           ).of(context),
         );
@@ -170,190 +190,202 @@ class _PickupVerificationSheetState extends State<_PickupVerificationSheet> {
     final colors = context.appColors;
     final people = widget.student.authorizedPickupPersons;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        0,
-        AppSpacing.lg,
-        AppSpacing.xl2,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            const S(
-              'Verify pickup',
-              'التحقق من الاستلام',
-              fr: 'Vérifier la prise en charge',
-              es: 'Verificar recogida',
-            ).of(context),
-            style: theme.textTheme.titleLarge,
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            widget.student.name,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: colors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          SegmentedButton<PickupVerificationMethod>(
-            showSelectedIcon: false,
-            segments: PickupVerificationMethod.values
-                .map(
-                  (method) => ButtonSegment(
-                    value: method,
-                    label: Text(pickupMethodLabel(method, context)),
-                  ),
-                )
-                .toList(),
-            selected: {_method},
-            onSelectionChanged: _submitting
-                ? null
-                : (selection) =>
-                      setState(() => _method = selection.first),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          if (people.isNotEmpty) ...[
-            DropdownButtonFormField<String>(
-              initialValue: _person?.id,
-              decoration: InputDecoration(
-                labelText: const S(
-                  'Authorized person',
-                  'الشخص المصرح له',
-                  fr: 'Personne autorisée',
-                  es: 'Persona autorizada',
-                ).of(context),
-              ),
-              items: [
-                DropdownMenuItem(
-                  value: null,
-                  child: Text(
-                    const S(
-                      'Someone else',
-                      'شخص آخر',
-                      fr: "Quelqu'un d'autre",
-                      es: 'Otra persona',
-                    ).of(context),
-                  ),
+    // top: false — this is a bottom sheet, anchored to the screen's
+    // bottom edge, so only that inset (the gesture-nav area a keyboard's
+    // own viewInsets padding above does not cover) is this widget's
+    // concern.
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          0,
+          AppSpacing.lg,
+          AppSpacing.xl2,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Whose handover this is, said once and large. The sheet used to
+            // open with a title and the child's name in caption grey, which
+            // is the wrong emphasis for the one fact the driver must get
+            // right before confirming anything.
+            Row(
+              children: [
+                DriverIconTile(
+                  icon: Icons.verified_user_outlined,
+                  color: colors.info,
+                  size: 44,
                 ),
-                ...people.map(
-                  (person) => DropdownMenuItem(
-                    value: person.id,
-                    child: Text(
-                      person.relationship == null
-                          ? person.name
-                          : '${person.name} · ${person.relationship}',
-                    ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        widget.student.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        const S(
+                          'Verify pickup',
+                          'التحقق من الاستلام',
+                          fr: 'Vérifier la prise en charge',
+                          es: 'Verificar recogida',
+                        ).of(context),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
-              onChanged: _submitting
-                  ? null
-                  : (id) => setState(() {
-                      _person = id == null
-                          ? null
-                          : people.firstWhere((p) => p.id == id);
-                    }),
             ),
-            const SizedBox(height: AppSpacing.md),
-          ],
-          if (_person == null) ...[
-            TextField(
-              controller: _otherName,
-              enabled: !_submitting,
-              textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(
-                labelText: people.isEmpty
-                    ? const S(
-                        'Who is collecting? (optional)',
-                        'مين اللي بيستلم؟ (اختياري)',
-                        fr: 'Qui vient chercher ? (facultatif)',
-                        es: '¿Quién recoge? (opcional)',
-                      ).of(context)
-                    : const S(
-                        "Their name (optional)",
-                        'اسمه (اختياري)',
-                        fr: 'Son nom (facultatif)',
-                        es: 'Su nombre (opcional)',
-                      ).of(context),
+            const SizedBox(height: AppSpacing.lg),
+            DriverSection(
+              title: const S(
+                'How are you verifying?',
+                'بتتحقق إزاي؟',
+                fr: 'Comment vérifiez-vous ?',
+                es: '¿Cómo estás verificando?',
+              ).of(context),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            // A `SegmentedButton` put three methods in one short strip of
+            // text-height targets; each is now its own row at the app's tap
+            // floor. The selected value, and everything it drives below, is
+            // unchanged.
+            for (final method in PickupVerificationMethod.values) ...[
+              DriverChoiceRow(
+                label: pickupMethodLabel(method, context),
+                selected: _method == method,
+                onTap: _submitting
+                    ? () {}
+                    : () => setState(() => _method = method),
               ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-          ],
-          if (_isCodeMethod) ...[
+              const SizedBox(height: AppSpacing.xs),
+            ],
+            if (people.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.md),
+              DriverSection(
+                title: const S(
+                  'Who is collecting?',
+                  'مين اللي بيستلم؟',
+                  fr: 'Qui vient chercher ?',
+                  es: '¿Quién recoge?',
+                ).of(context),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              for (final person in people) ...[
+                DriverChoiceRow(
+                  label: person.relationship == null
+                      ? person.name
+                      : '${person.name} · ${person.relationship}',
+                  selected: _person?.id == person.id,
+                  onTap: _submitting
+                      ? () {}
+                      : () => setState(() => _person = person),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+              ],
+              DriverChoiceRow(
+                label: const S(
+                  'Someone else',
+                  'شخص آخر',
+                  fr: "Quelqu'un d'autre",
+                  es: 'Otra persona',
+                ).of(context),
+                selected: _person == null,
+                tone: colors.warning,
+                onTap: _submitting
+                    ? () {}
+                    : () => setState(() => _person = null),
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            if (_person == null) ...[
+              TextField(
+                controller: _otherName,
+                enabled: !_submitting,
+                textCapitalization: TextCapitalization.words,
+                decoration: InputDecoration(
+                  labelText: people.isEmpty
+                      ? const S(
+                          'Who is collecting? (optional)',
+                          'مين اللي بيستلم؟ (اختياري)',
+                          fr: 'Qui vient chercher ? (facultatif)',
+                          es: '¿Quién recoge? (opcional)',
+                        ).of(context)
+                      : const S(
+                          "Their name (optional)",
+                          'اسمه (اختياري)',
+                          fr: 'Son nom (facultatif)',
+                          es: 'Su nombre (opcional)',
+                        ).of(context),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            if (_isCodeMethod) ...[
+              TextField(
+                controller: _code,
+                enabled: !_submitting,
+                decoration: InputDecoration(
+                  labelText: const S(
+                    'Code they presented',
+                    'الرمز اللي قدّمه',
+                    fr: 'Code présenté',
+                    es: 'Código presentado',
+                  ).of(context),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              DriverAlertBanner(
+                level: DriverAlertLevel.warning,
+                title: const S(
+                  'Saved as pending, not verified',
+                  'هيتسجل كقيد المراجعة، مش كمُتحقق منه',
+                  fr: 'Enregistré en attente, pas vérifié',
+                  es: 'Guardado como pendiente, no verificado',
+                ).of(context),
+                message: const S(
+                  'This app has no parent-generated code to check against yet, '
+                      'so the school confirms it.',
+                  'التطبيق لسه مفيهوش رمز من ولي الأمر يتم المطابقة عليه، '
+                      'فالمدرسة هي اللي هتأكده.',
+                  fr:
+                      "Cette application n'a pas encore de code généré par le "
+                      "parent à vérifier, c'est donc l'école qui le confirme.",
+                  es:
+                      'Esta aplicación aún no tiene un código generado por el '
+                      'padre para verificar, así que lo confirma la escuela.',
+                ).of(context),
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
             TextField(
-              controller: _code,
+              controller: _notes,
+              maxLines: 2,
               enabled: !_submitting,
               decoration: InputDecoration(
                 labelText: const S(
-                  'Code they presented',
-                  'الرمز اللي قدّمه',
-                  fr: 'Code présenté',
-                  es: 'Código presentado',
+                  'Notes (optional)',
+                  'ملاحظات (اختياري)',
+                  fr: 'Notes (facultatif)',
+                  es: 'Notas (opcional)',
                 ).of(context),
               ),
             ),
-            const SizedBox(height: AppSpacing.sm),
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              decoration: BoxDecoration(
-                color: colors.warning.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(color: colors.warning.withValues(alpha: 0.4)),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.info_outline, size: 18, color: colors.warning),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      const S(
-                        'This app has no parent-generated code to check '
-                            'against yet, so this is saved as pending for the '
-                            'school to confirm — not as verified.',
-                        'التطبيق لسه مفيهوش رمز من ولي الأمر يتم المطابقة '
-                            'عليه، فهيتسجل كقيد المراجعة عشان المدرسة تأكده — '
-                            'مش كمُتحقق منه.',
-                        fr: "Cette application n'a pas encore de code "
-                            'généré par le parent à vérifier, donc ceci '
-                            'est enregistré comme en attente pour '
-                            "confirmation par l'école — pas comme vérifié.",
-                        es: 'Esta aplicación aún no tiene un código '
-                            'generado por el padre para verificar, así '
-                            'que esto se guarda como pendiente para que '
-                            'la escuela lo confirme — no como verificado.',
-                      ).of(context),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-          ],
-          TextField(
-            controller: _notes,
-            maxLines: 2,
-            enabled: !_submitting,
-            decoration: InputDecoration(
-              labelText: const S(
-                'Notes (optional)',
-                'ملاحظات (اختياري)',
-                fr: 'Notes (facultatif)',
-                es: 'Notas (opcional)',
-              ).of(context),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          if (_isCodeMethod)
-            SizedBox(
-              width: double.infinity,
-              child: AppButton.primary(
+            const SizedBox(height: AppSpacing.lg),
+            if (_isCodeMethod)
+              DriverPrimaryAction(
                 label: const S(
                   'Record attempt',
                   'تسجيل المحاولة',
@@ -363,12 +395,9 @@ class _PickupVerificationSheetState extends State<_PickupVerificationSheet> {
                 icon: Icons.pending_actions_outlined,
                 loading: _submitting,
                 onPressed: () => _submit(driverConfirmed: false),
-              ),
-            )
-          else ...[
-            SizedBox(
-              width: double.infinity,
-              child: AppButton.primary(
+              )
+            else ...[
+              DriverPrimaryAction(
                 label: const S(
                   'Confirm handover',
                   'تأكيد التسليم',
@@ -379,25 +408,26 @@ class _PickupVerificationSheetState extends State<_PickupVerificationSheet> {
                 loading: _submitting,
                 onPressed: () => _submit(driverConfirmed: true),
               ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            SizedBox(
-              width: double.infinity,
-              child: AppButton.destructive(
-                label: const S(
-                  "Couldn't verify",
-                  'تعذّر التحقق',
-                  fr: 'Impossible de vérifier',
-                  es: 'No se pudo verificar',
-                ).of(context),
-                icon: Icons.person_off_outlined,
-                onPressed: _submitting
-                    ? null
-                    : () => _submit(driverConfirmed: false),
+              const SizedBox(height: AppSpacing.sm),
+              SizedBox(
+                width: double.infinity,
+                child: DriverSecondaryAction(
+                  label: const S(
+                    "Couldn't verify",
+                    'تعذّر التحقق',
+                    fr: 'Impossible de vérifier',
+                    es: 'No se pudo verificar',
+                  ).of(context),
+                  icon: Icons.person_off_outlined,
+                  tone: colors.error,
+                  onPressed: _submitting
+                      ? null
+                      : () => _submit(driverConfirmed: false),
+                ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

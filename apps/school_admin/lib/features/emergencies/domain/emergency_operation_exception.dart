@@ -4,7 +4,11 @@
 /// `emit(TripsFailure(e.toString()))`); resolving an emergency needs one so
 /// raw Firestore text ("PERMISSION_DENIED", stack traces) never reaches the
 /// admin's UI.
-enum EmergencyOperationError { unauthorized, emergencyNotFound, emergencyAlreadyResolved }
+enum EmergencyOperationError {
+  unauthorized,
+  emergencyNotFound,
+  emergencyAlreadyResolved,
+}
 
 class EmergencyOperationException implements Exception {
   const EmergencyOperationException(this.error, this.message);

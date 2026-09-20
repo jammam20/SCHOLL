@@ -4,21 +4,72 @@ import 'package:geolocator/geolocator.dart';
 import 'package:school_shared/school_shared.dart';
 
 import '../../schools/data/schools_repository.dart';
+import '../../../tracking/data/driver_tracking_repository.dart';
+import '../domain/trip_completion_guard.dart' show schoolArrivalRadiusMetres;
 import '../domain/trip_operation_exception.dart';
 
 /// Sentinel appended to the end of every computed stop order to represent
 /// the school itself — the trip's fixed final destination.
 const schoolStopId = '__school__';
 
+/// Everything the proximity rules need about where the bus is right now,
+/// resolved once per action so a boarding and a drop-off answer the same
+/// question the same way.
+class _ResolvedProximity {
+  const _ResolvedProximity({
+    required this.metresFromSchool,
+    required this.schoolHasLocation,
+    required this.metresFromPickupPoint,
+    required this.studentHasPickupPoint,
+    required this.pickupRadiusMetres,
+  });
+
+  final double? metresFromSchool;
+  final bool schoolHasLocation;
+  final double? metresFromPickupPoint;
+  final bool studentHasPickupPoint;
+  final double pickupRadiusMetres;
+
+  bool hasLocation(ProximityTarget target) => switch (target) {
+    ProximityTarget.school => schoolHasLocation,
+    ProximityTarget.pickupPoint => studentHasPickupPoint,
+  };
+
+  double? metresTo(ProximityTarget target) => switch (target) {
+    ProximityTarget.school => metresFromSchool,
+    ProximityTarget.pickupPoint => metresFromPickupPoint,
+  };
+
+  double radiusFor(ProximityTarget target) => switch (target) {
+    ProximityTarget.school => schoolArrivalRadiusMetres,
+    ProximityTarget.pickupPoint => pickupRadiusMetres,
+  };
+}
+
 class StopOrderRepository {
-  StopOrderRepository({FirebaseFirestore? firestore, FirebaseAuth? auth})
-    : _firestore = firestore ?? FirebaseFirestore.instance,
-      _auth = auth ?? FirebaseAuth.instance;
+  StopOrderRepository({
+    FirebaseFirestore? firestore,
+    FirebaseAuth? auth,
+    SchoolsRepository? schools,
+    DriverTrackingRepository? tracking,
+  }) : _firestore = firestore ?? FirebaseFirestore.instance,
+       _auth = auth ?? FirebaseAuth.instance,
+       _schools = schools ?? SchoolsRepository(),
+       _tracking = tracking ?? DriverTrackingRepository();
 
   final FirebaseFirestore _firestore;
   final FirebaseAuth _auth;
+  // Same injectable-with-a-real-default shape EmergenciesRepository already
+  // uses for the identical "read the school's location / the trip's own
+  // last-known live position" need — see markDroppedOff's school-proximity
+  // check below.
+  final SchoolsRepository _schools;
+  final DriverTrackingRepository _tracking;
 
-  DocumentReference<Map<String, dynamic>> _trip(String schoolId, String tripId) {
+  DocumentReference<Map<String, dynamic>> _trip(
+    String schoolId,
+    String tripId,
+  ) {
     return _firestore
         .collection('schools')
         .doc(schoolId)
@@ -26,7 +77,10 @@ class StopOrderRepository {
         .doc(tripId);
   }
 
-  DocumentReference<Map<String, dynamic>> _student(String schoolId, String studentId) {
+  DocumentReference<Map<String, dynamic>> _student(
+    String schoolId,
+    String studentId,
+  ) {
     return _firestore
         .collection('schools')
         .doc(schoolId)
@@ -127,7 +181,11 @@ class StopOrderRepository {
         .map((doc) {
           final student = Student.fromMap(doc.id, doc.data());
           if (!student.hasLocation || student.isAbsentToday) return null;
-          return (id: student.id, latitude: student.latitude!, longitude: student.longitude!);
+          return (
+            id: student.id,
+            latitude: student.latitude!,
+            longitude: student.longitude!,
+          );
         })
         .nonNulls
         .toList();
@@ -135,7 +193,9 @@ class StopOrderRepository {
 
     final List<String> order;
     if (direction == TripDirection.returnTrip) {
-      final school = await SchoolsRepository().watchSchool(schoolId: schoolId).first;
+      final school = await SchoolsRepository()
+          .watchSchool(schoolId: schoolId)
+          .first;
       order = [
         schoolStopId,
         if (school != null && school.hasLocation)
@@ -215,7 +275,8 @@ class StopOrderRepository {
       // after computeInitialOrder) — nothing to validate a reorder against
       // yet.
       final currentOrder =
-          (data['stopOrder'] as List?)?.whereType<String>().toList() ?? const [];
+          (data['stopOrder'] as List?)?.whereType<String>().toList() ??
+          const [];
       if (currentOrder.isNotEmpty &&
           !isValidStopReorder(currentOrder: currentOrder, newOrder: order)) {
         throw const TripOperationException(
@@ -235,6 +296,58 @@ class StopOrderRepository {
         'updatedAt': FieldValue.serverTimestamp(),
       });
     });
+  }
+
+  /// Reads the bus's last broadcast position once and measures it against
+  /// both places a trip ever happens at: the school, and this student's own
+  /// pickup point.
+  ///
+  /// Deliberately the trip's *own last-known live position* — the same
+  /// source EmergenciesRepository.createEmergency uses — rather than a
+  /// fresh GPS fetch, so a proximity claim can only ever be satisfied by
+  /// what the bus has actually been broadcasting to parents and admins.
+  Future<_ResolvedProximity> _resolveProximity({
+    required String schoolId,
+    required String tripId,
+    required DocumentReference<Map<String, dynamic>> studentRef,
+  }) async {
+    final school = await _schools.getSchool(schoolId: schoolId);
+    final schoolHasLocation = school != null && school.hasLocation;
+    final lastKnownPosition = await _tracking.getLastKnownLocation(
+      schoolId: schoolId,
+      tripId: tripId,
+    );
+
+    final studentSnapshot = await studentRef.get();
+    final studentData = studentSnapshot.data();
+    final student = studentData == null
+        ? null
+        : Student.fromMap(studentSnapshot.id, studentData);
+    final studentHasPickupPoint =
+        student?.latitude != null && student?.longitude != null;
+
+    double? distanceTo(double? lat, double? lng) =>
+        (lat != null && lng != null && lastKnownPosition != null)
+        ? haversineMeters(
+            lastKnownPosition.latitude,
+            lastKnownPosition.longitude,
+            lat,
+            lng,
+          )
+        : null;
+
+    return _ResolvedProximity(
+      metresFromSchool: schoolHasLocation
+          ? distanceTo(school.latitude, school.longitude)
+          : null,
+      schoolHasLocation: schoolHasLocation,
+      metresFromPickupPoint: studentHasPickupPoint
+          ? distanceTo(student!.latitude, student.longitude)
+          : null,
+      studentHasPickupPoint: studentHasPickupPoint,
+      pickupRadiusMetres:
+          student?.pickupRadiusMetres ?? defaultPickupRadiusMetres,
+    );
   }
 
   /// Marks [studentId] boarded for this trip — the parent app watches this
@@ -258,6 +371,18 @@ class StopOrderRepository {
 
     final tripRef = _trip(schoolId, tripId);
     final studentRef = _student(schoolId, studentId);
+
+    // Business rule: a boarding may only be recorded where that boarding
+    // physically happens — the child's own pickup point on an outbound
+    // trip, the school gate on a return one. Resolved here, outside the
+    // transaction, for the same reason markDroppedOff resolves its own
+    // target here: an RTDB read and a Firestore read of a *different*
+    // document than the trip cannot be part of the trip's transaction.
+    final proximity = await _resolveProximity(
+      schoolId: schoolId,
+      tripId: tripId,
+      studentRef: studentRef,
+    );
 
     // Firestore Web's transaction callback does not propagate a thrown Dart
     // exception cleanly across the JS-interop boundary — it surfaces to the
@@ -289,15 +414,21 @@ class StopOrderRepository {
 
       final trip = SchoolTrip.fromMap(tripSnapshot.id, tripData);
       final stopOrder =
-          (tripData['stopOrder'] as List?)?.whereType<String>().toList() ?? const [];
+          (tripData['stopOrder'] as List?)?.whereType<String>().toList() ??
+          const [];
       final boarded =
-          (tripData['boardedStudents'] as List?)?.whereType<String>().toSet() ?? const {};
+          (tripData['boardedStudents'] as List?)?.whereType<String>().toSet() ??
+          const {};
       final droppedOff =
-          (tripData['droppedOffStudents'] as List?)?.whereType<String>().toSet() ?? const {};
+          (tripData['droppedOffStudents'] as List?)
+              ?.whereType<String>()
+              .toSet() ??
+          const {};
 
       final studentSnapshot = await transaction.get(studentRef);
       final studentData = studentSnapshot.data();
-      final isAbsentToday = studentData != null &&
+      final isAbsentToday =
+          studentData != null &&
           Student.fromMap(studentSnapshot.id, studentData).isAbsentToday;
 
       // Bus capacity is re-read from the server on every single boarding
@@ -315,6 +446,9 @@ class StopOrderRepository {
         busCapacity = (busSnapshot.data()?['capacity'] as num?)?.toInt();
       }
 
+      final target = trip.direction == TripDirection.outbound
+          ? ProximityTarget.pickupPoint
+          : ProximityTarget.school;
       final eligibility = checkBoardingEligibility(
         tripStatus: trip.status,
         stopOrder: stopOrder,
@@ -323,6 +457,10 @@ class StopOrderRepository {
         studentId: studentId,
         studentIsAbsentToday: isAbsentToday,
         busCapacity: busCapacity,
+        enforceProximityTo: target,
+        targetHasLocation: proximity.hasLocation(target),
+        metresFromTarget: proximity.metresTo(target),
+        radiusMetres: proximity.radiusFor(target),
       );
 
       switch (eligibility) {
@@ -342,6 +480,16 @@ class StopOrderRepository {
           return const TripOperationException(
             TripOperationError.studentNotOnTrip,
             "This student isn't on this trip's stop order.",
+          );
+        case BoardingEligibility.notNearPickupPoint:
+          return const TripOperationException(
+            TripOperationError.notNearPickupPoint,
+            "You need to be at the student's pickup point to pick them up.",
+          );
+        case BoardingEligibility.notNearSchool:
+          return const TripOperationException(
+            TripOperationError.notNearSchool,
+            'You need to be close to the school to pick students up.',
           );
         case BoardingEligibility.busAtCapacity:
           return const TripOperationException(
@@ -398,6 +546,20 @@ class StopOrderRepository {
 
     final tripRef = _trip(schoolId, tripId);
 
+    // Business rule: a drop-off must happen close to the school. Both reads
+    // below happen once, outside the transaction — a live-location RTDB
+    // read and a Firestore read of a *different* document than the trip
+    // itself can't be part of the same Firestore transaction anyway. This
+    // reuses the exact same "trip's own last-known live position, not a
+    // fresh GPS fetch" source EmergenciesRepository.createEmergency already
+    // relies on, so this can't be satisfied by anything other than what the
+    // bus has actually been broadcasting.
+    final proximity = await _resolveProximity(
+      schoolId: schoolId,
+      tripId: tripId,
+      studentRef: _student(schoolId, studentId),
+    );
+
     // See the matching comment in markBoarded: expected rejections are
     // returned as data from the transaction, not thrown inside it, because
     // Firestore Web's transaction callback does not propagate a thrown Dart
@@ -425,19 +587,33 @@ class StopOrderRepository {
 
       final trip = SchoolTrip.fromMap(tripSnapshot.id, tripData);
       final stopOrder =
-          (tripData['stopOrder'] as List?)?.whereType<String>().toList() ?? const [];
+          (tripData['stopOrder'] as List?)?.whereType<String>().toList() ??
+          const [];
       final boarded =
-          (tripData['boardedStudents'] as List?)?.whereType<String>().toSet() ?? const {};
+          (tripData['boardedStudents'] as List?)?.whereType<String>().toSet() ??
+          const {};
       final droppedOff =
-          (tripData['droppedOffStudents'] as List?)?.whereType<String>().toSet() ??
-              const {};
+          (tripData['droppedOffStudents'] as List?)
+              ?.whereType<String>()
+              .toSet() ??
+          const {};
 
+      final dropOffTarget = trip.direction == TripDirection.outbound
+          ? ProximityTarget.school
+          : ProximityTarget.pickupPoint;
       final eligibility = checkDropOffEligibility(
         tripStatus: trip.status,
         stopOrder: stopOrder,
         boardedStudents: boarded,
         droppedOffStudents: droppedOff,
         studentId: studentId,
+        // Mirror image of markBoarded: an outbound trip hands every student
+        // over at the school gate, a return trip hands each one over at
+        // their own door.
+        enforceProximityTo: dropOffTarget,
+        targetHasLocation: proximity.hasLocation(dropOffTarget),
+        metresFromTarget: proximity.metresTo(dropOffTarget),
+        radiusMetres: proximity.radiusFor(dropOffTarget),
       );
 
       switch (eligibility) {
@@ -457,6 +633,17 @@ class StopOrderRepository {
           return const TripOperationException(
             TripOperationError.studentNotOnTrip,
             "This student isn't on this trip's stop order.",
+          );
+        case DropOffEligibility.notNearSchool:
+          return const TripOperationException(
+            TripOperationError.notNearSchool,
+            'You need to be close to the school to drop off students.',
+          );
+        case DropOffEligibility.notNearPickupPoint:
+          return const TripOperationException(
+            TripOperationError.notNearPickupPoint,
+            "You need to be at the student's drop-off point to hand them "
+            'over.',
           );
         case DropOffEligibility.eligible:
           break;
@@ -490,14 +677,15 @@ class StopOrderRepository {
 
     while (remaining.isNotEmpty) {
       remaining.sort(
-        (a, b) => haversineMeters(
-          currentLat,
-          currentLng,
-          a.latitude,
-          a.longitude,
-        ).compareTo(
-          haversineMeters(currentLat, currentLng, b.latitude, b.longitude),
-        ),
+        (a, b) =>
+            haversineMeters(
+              currentLat,
+              currentLng,
+              a.latitude,
+              a.longitude,
+            ).compareTo(
+              haversineMeters(currentLat, currentLng, b.latitude, b.longitude),
+            ),
       );
       final nearest = remaining.removeAt(0);
       ordered.add(nearest.id);

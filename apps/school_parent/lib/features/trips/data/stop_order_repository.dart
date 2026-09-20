@@ -84,7 +84,10 @@ class StopOrderRepository {
     return points;
   }
 
-  DocumentReference<Map<String, dynamic>> _trip(String schoolId, String tripId) {
+  DocumentReference<Map<String, dynamic>> _trip(
+    String schoolId,
+    String tripId,
+  ) {
     return _firestore
         .collection('schools')
         .doc(schoolId)

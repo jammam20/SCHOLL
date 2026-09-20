@@ -370,6 +370,25 @@ service cloud.firestore {
             request.auth.uid in resource.data.parentIds &&
             request.resource.data.diff(resource.data).affectedKeys()
                 .hasOnly(['authorizedPickupPersons', 'updatedAt']);
+        // Feature: boarding safety radius. A parent sets how close the bus
+        // has to be to their own child's pickup point before a driver may
+        // record a pickup or a hand-over (see
+        // StudentsRepository.setPickupRadius in the parent app, and
+        // checkBoardingEligibility/checkDropOffEligibility in the driver
+        // app, which enforce it against the bus's own broadcast position).
+        // Its own field-scoped rule for the same reason as the three above,
+        // and range-checked here so a client cannot widen it to something
+        // that would make the radius meaningless, or narrow it to something
+        // no legitimate pickup could ever satisfy.
+        allow update: if isActiveMember(schoolId) &&
+            resource.data.approved == true &&
+            ('parentIds' in resource.data) &&
+            request.auth.uid in resource.data.parentIds &&
+            request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['pickupRadiusMetres', 'updatedAt']) &&
+            request.resource.data.pickupRadiusMetres is number &&
+            request.resource.data.pickupRadiusMetres >= 50 &&
+            request.resource.data.pickupRadiusMetres <= 500;
         // Feature: Parent can add child location. A parent proposes a new
         // pickup/drop-off location for their own (already-approved) child
         // — kept as its own field-restricted rule for the same reason as

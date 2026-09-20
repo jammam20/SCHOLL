@@ -107,8 +107,7 @@ class _AuthPageState extends State<AuthPage> {
                               fr: 'Inscription refusée',
                               es: 'Registro rechazado',
                             ).of(context),
-                            message:
-                                user.rejectionReason?.isNotEmpty == true
+                            message: user.rejectionReason?.isNotEmpty == true
                                 ? S(
                                     'Your school administrator did not '
                                         'approve this account: '
@@ -185,7 +184,11 @@ class _AuthPageState extends State<AuthPage> {
                 ),
               ),
             ),
-            const PositionedDirectional(top: 12, end: 12, child: _TopControls()),
+            const PositionedDirectional(
+              top: 12,
+              end: 12,
+              child: _TopControls(),
+            ),
           ],
         ),
       );
@@ -201,7 +204,12 @@ class _TopControls extends StatelessWidget {
     return Row(
       children: [
         IconButton.filledTonal(
-          tooltip: const S('Language', 'اللغة', fr: 'Langue', es: 'Idioma').of(context),
+          tooltip: const S(
+            'Language',
+            'اللغة',
+            fr: 'Langue',
+            es: 'Idioma',
+          ).of(context),
           onPressed: () => showLanguagePickerSheet(context),
           icon: const Icon(Icons.translate),
         ),
@@ -453,12 +461,13 @@ class _SignInForm extends StatelessWidget {
                     ).of(context),
             ),
           ),
-          if (state is AuthSignedOut && (state as AuthSignedOut).message != null)
+          if (state is AuthSignedOut &&
+              (state as AuthSignedOut).message != null)
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.sm),
               child: ErrorStateView(
                 compact: true,
-                message: (state as AuthSignedOut).message!,
+                message: (state as AuthSignedOut).message!.of(context),
               ),
             ),
         ],
@@ -561,7 +570,8 @@ Future<void> _showForgotPasswordDialog(
               fr:
                   'Nous vous enverrons un lien par e-mail pour '
                   'réinitialiser votre mot de passe.',
-              es: 'Te enviaremos un enlace por correo electrónico para '
+              es:
+                  'Te enviaremos un enlace por correo electrónico para '
                   'restablecer tu contraseña.',
             ).of(dialogContext),
           ),
@@ -625,9 +635,11 @@ Future<void> _showForgotPasswordDialog(
       S(
         "If $email has an account, we've sent a reset link.",
         'لو $email ليه حساب، بعتنالك لينك استعادة كلمة السر.',
-        fr: 'Si $email a un compte, nous vous avons envoyé un lien de '
+        fr:
+            'Si $email a un compte, nous vous avons envoyé un lien de '
             'réinitialisation.',
-        es: 'Si $email tiene una cuenta, te hemos enviado un enlace de '
+        es:
+            'Si $email tiene una cuenta, te hemos enviado un enlace de '
             'restablecimiento.',
       ).of(context),
     );
@@ -638,9 +650,11 @@ Future<void> _showForgotPasswordDialog(
       const S(
         "Couldn't send the reset email — try again.",
         'معرفناش نبعت إيميل الاستعادة — جرب تاني.',
-        fr: "Impossible d'envoyer l'e-mail de réinitialisation — "
+        fr:
+            "Impossible d'envoyer l'e-mail de réinitialisation — "
             'réessayez.',
-        es: 'No se pudo enviar el correo de restablecimiento. Inténtalo '
+        es:
+            'No se pudo enviar el correo de restablecimiento. Inténtalo '
             'de nuevo.',
       ).of(context),
     );

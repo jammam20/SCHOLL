@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:school_shared/school_shared.dart';
 
+import '../../../../design/driver_design.dart';
+
 import '../../../home/presentation/driver_home_page.dart';
 import '../../data/firebase_auth_repository.dart';
 import '../auth_failure_message.dart';
@@ -81,139 +83,157 @@ class _LoginPageState extends State<LoginPage> {
                   padding: const EdgeInsets.all(AppSpacing.xl2),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 460),
-                    child: Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.xl3),
-                        child: switch (state) {
-                          AuthPendingApproval() => _StatusCard(
-                            icon: Icons.hourglass_top,
-                            tone: StatusTone.warning,
-                            badgeLabel: const S(
-                              'Pending approval',
-                              'قيد الموافقة',
-                              fr: 'Approbation en attente',
-                              es: 'Aprobación pendiente',
-                            ).of(context),
-                            title: const S(
-                              'Waiting for approval',
-                              'في انتظار الموافقة',
-                              fr: "En attente d'approbation",
-                              es: 'Esperando aprobación',
-                            ).of(context),
-                            message: const S(
-                              'Your driver account is registered but still '
-                                  'needs to be approved by your school '
-                                  'administrator. Check back soon.',
-                              'حسابك مسجل بس لسه محتاج موافقة من أدمن '
-                                  'مدرستك. ارجع تشيك تاني كمان شوية.',
-                              fr: 'Votre compte chauffeur est enregistré, '
-                                  "mais doit encore être approuvé par "
-                                  "l'administrateur de votre école. "
-                                  'Revenez bientôt.',
-                              es: 'Tu cuenta de conductor está registrada, '
-                                  'pero aún debe ser aprobada por el '
-                                  'administrador de tu escuela. Vuelve a '
-                                  'consultar pronto.',
-                            ).of(context),
-                            onSignOut: context.read<AuthCubit>().signOut,
-                          ),
-                          AuthRejected(:final user) => _StatusCard(
-                            icon: Icons.block,
-                            tone: StatusTone.error,
-                            badgeLabel: const S(
-                              'Rejected',
-                              'مرفوض',
-                              fr: 'Rejeté',
-                              es: 'Rechazado',
-                            ).of(context),
-                            title: const S(
-                              'Registration rejected',
-                              'تم رفض التسجيل',
-                              fr: 'Inscription refusée',
-                              es: 'Registro rechazado',
-                            ).of(context),
-                            message:
-                                user.rejectionReason?.isNotEmpty == true
-                                ? S(
-                                    'Your school administrator did not '
-                                        'approve this account: '
-                                        '${user.rejectionReason}',
-                                    'أدمن مدرستك متمش موافقته على الحساب '
-                                        'ده: ${user.rejectionReason}',
-                                    fr: "L'administrateur de votre école "
-                                        "n'a pas approuvé ce compte : "
-                                        '${user.rejectionReason}',
-                                    es: 'El administrador de tu escuela no '
-                                        'aprobó esta cuenta: '
-                                        '${user.rejectionReason}',
-                                  ).of(context)
-                                : const S(
-                                    'Your school administrator did not '
-                                        'approve this account. Contact '
-                                        'your school for help.',
-                                    'أدمن مدرستك متمش موافقته على الحساب '
-                                        'ده. كلّم مدرستك.',
-                                    fr: "L'administrateur de votre école "
-                                        "n'a pas approuvé ce compte. "
-                                        'Contactez votre école pour '
-                                        "obtenir de l'aide.",
-                                    es: 'El administrador de tu escuela no '
-                                        'aprobó esta cuenta. Contacta a tu '
-                                        'escuela para obtener ayuda.',
-                                  ).of(context),
-                            onSignOut: context.read<AuthCubit>().signOut,
-                          ),
-                          AuthDisabled() => _StatusCard(
-                            icon: Icons.pause_circle_outline,
-                            tone: StatusTone.neutral,
-                            badgeLabel: const S(
-                              'Disabled',
-                              'متوقف',
-                              fr: 'Désactivé',
-                              es: 'Desactivada',
-                            ).of(context),
-                            title: const S(
-                              'Account disabled',
-                              'الحساب متوقف',
-                              fr: 'Compte désactivé',
-                              es: 'Cuenta desactivada',
-                            ).of(context),
-                            message: const S(
-                              'Your account has been disabled. Contact your '
-                                  'school administrator for help.',
-                              'حسابك متوقف. كلّم أدمن مدرستك.',
-                              fr: 'Votre compte a été désactivé. Contactez '
-                                  "l'administrateur de votre école pour "
-                                  "obtenir de l'aide.",
-                              es: 'Tu cuenta ha sido desactivada. Contacta '
-                                  'al administrador de tu escuela para '
-                                  'obtener ayuda.',
-                            ).of(context),
-                            onSignOut: context.read<AuthCubit>().signOut,
-                          ),
-                          _ => _SignInForm(
-                            formKey: _form,
-                            name: _name,
-                            email: _email,
-                            password: _password,
-                            schoolCode: _schoolCode,
-                            registering: _registering,
-                            state: state,
-                            onSubmit: _submit,
-                            onToggleRegistering: () =>
-                                setState(() => _registering = !_registering),
-                          ),
-                        },
-                      ),
+                    child: DriverSurface(
+                      elevated: true,
+                      padding: const EdgeInsets.all(AppSpacing.xl2),
+                      child: switch (state) {
+                        AuthPendingApproval() => _StatusCard(
+                          icon: Icons.hourglass_top,
+                          tone: StatusTone.warning,
+                          badgeLabel: const S(
+                            'Pending approval',
+                            'قيد الموافقة',
+                            fr: 'Approbation en attente',
+                            es: 'Aprobación pendiente',
+                          ).of(context),
+                          title: const S(
+                            'Waiting for approval',
+                            'في انتظار الموافقة',
+                            fr: "En attente d'approbation",
+                            es: 'Esperando aprobación',
+                          ).of(context),
+                          message: const S(
+                            'Your driver account is registered but still '
+                                'needs to be approved by your school '
+                                'administrator. Check back soon.',
+                            'حسابك مسجل بس لسه محتاج موافقة من أدمن '
+                                'مدرستك. ارجع تشيك تاني كمان شوية.',
+                            fr:
+                                'Votre compte chauffeur est enregistré, '
+                                "mais doit encore être approuvé par "
+                                "l'administrateur de votre école. "
+                                'Revenez bientôt.',
+                            es:
+                                'Tu cuenta de conductor está registrada, '
+                                'pero aún debe ser aprobada por el '
+                                'administrador de tu escuela. Vuelve a '
+                                'consultar pronto.',
+                          ).of(context),
+                          onSignOut: context.read<AuthCubit>().signOut,
+                        ),
+                        AuthRejected(:final user) => _StatusCard(
+                          icon: Icons.block,
+                          tone: StatusTone.error,
+                          badgeLabel: const S(
+                            'Rejected',
+                            'مرفوض',
+                            fr: 'Rejeté',
+                            es: 'Rechazado',
+                          ).of(context),
+                          title: const S(
+                            'Registration rejected',
+                            'تم رفض التسجيل',
+                            fr: 'Inscription refusée',
+                            es: 'Registro rechazado',
+                          ).of(context),
+                          message: user.rejectionReason?.isNotEmpty == true
+                              ? S(
+                                  'Your school administrator did not '
+                                      'approve this account: '
+                                      '${user.rejectionReason}',
+                                  'أدمن مدرستك متمش موافقته على الحساب '
+                                      'ده: ${user.rejectionReason}',
+                                  fr:
+                                      "L'administrateur de votre école "
+                                      "n'a pas approuvé ce compte : "
+                                      '${user.rejectionReason}',
+                                  es:
+                                      'El administrador de tu escuela no '
+                                      'aprobó esta cuenta: '
+                                      '${user.rejectionReason}',
+                                ).of(context)
+                              : const S(
+                                  'Your school administrator did not '
+                                      'approve this account. Contact '
+                                      'your school for help.',
+                                  'أدمن مدرستك متمش موافقته على الحساب '
+                                      'ده. كلّم مدرستك.',
+                                  fr:
+                                      "L'administrateur de votre école "
+                                      "n'a pas approuvé ce compte. "
+                                      'Contactez votre école pour '
+                                      "obtenir de l'aide.",
+                                  es:
+                                      'El administrador de tu escuela no '
+                                      'aprobó esta cuenta. Contacta a tu '
+                                      'escuela para obtener ayuda.',
+                                ).of(context),
+                          onSignOut: context.read<AuthCubit>().signOut,
+                        ),
+                        AuthDisabled() => _StatusCard(
+                          icon: Icons.pause_circle_outline,
+                          tone: StatusTone.neutral,
+                          badgeLabel: const S(
+                            'Disabled',
+                            'متوقف',
+                            fr: 'Désactivé',
+                            es: 'Desactivada',
+                          ).of(context),
+                          title: const S(
+                            'Account disabled',
+                            'الحساب متوقف',
+                            fr: 'Compte désactivé',
+                            es: 'Cuenta desactivada',
+                          ).of(context),
+                          message: const S(
+                            'Your account has been disabled. Contact your '
+                                'school administrator for help.',
+                            'حسابك متوقف. كلّم أدمن مدرستك.',
+                            fr:
+                                'Votre compte a été désactivé. Contactez '
+                                "l'administrateur de votre école pour "
+                                "obtenir de l'aide.",
+                            es:
+                                'Tu cuenta ha sido desactivada. Contacta '
+                                'al administrador de tu escuela para '
+                                'obtener ayuda.',
+                          ).of(context),
+                          onSignOut: context.read<AuthCubit>().signOut,
+                        ),
+                        _ => _SignInForm(
+                          formKey: _form,
+                          name: _name,
+                          email: _email,
+                          password: _password,
+                          schoolCode: _schoolCode,
+                          registering: _registering,
+                          state: state,
+                          onSubmit: _submit,
+                          onToggleRegistering: () =>
+                              setState(() => _registering = !_registering),
+                        ),
+                      },
                     ),
                   ),
                 ),
               ),
             ),
-            const PositionedDirectional(
-              top: AppSpacing.md,
+            // A sibling of the SafeArea above, not a child of it — a fixed
+            // `top: AppSpacing.md` offset from the Stack's own edge, not
+            // from the status bar, so this floated under/behind the status
+            // bar on any device whose bar is taller than that offset. Its
+            // own SafeArea (top only; the corner already clears the sides)
+            // keeps it below the bar regardless of device.
+            PositionedDirectional(
+              top: 0,
               end: AppSpacing.md,
-              child: _TopControls(),
+              child: SafeArea(
+                bottom: false,
+                left: false,
+                right: false,
+                minimum: const EdgeInsets.only(top: AppSpacing.md),
+                child: const _TopControls(),
+              ),
             ),
           ],
         ),
@@ -230,7 +250,12 @@ class _TopControls extends StatelessWidget {
     return Row(
       children: [
         IconButton.filledTonal(
-          tooltip: const S('Language', 'اللغة', fr: 'Langue', es: 'Idioma').of(context),
+          tooltip: const S(
+            'Language',
+            'اللغة',
+            fr: 'Langue',
+            es: 'Idioma',
+          ).of(context),
           onPressed: () => showLanguagePickerSheet(context),
           icon: const Icon(Icons.translate),
         ),
@@ -255,7 +280,13 @@ class _TopControls extends StatelessWidget {
   }
 }
 
-class _SignInForm extends StatelessWidget {
+/// Sign-in and registration, sharing one form because the driver switches
+/// between them with a single toggle.
+///
+/// Stateful only to own the password's show/hide state: a driver typing an
+/// obscured password on a phone keyboard with no way to check it is the
+/// most common reason a correct password is entered wrong three times.
+class _SignInForm extends StatefulWidget {
   const _SignInForm({
     required this.formKey,
     required this.name,
@@ -279,26 +310,32 @@ class _SignInForm extends StatelessWidget {
   final VoidCallback onToggleRegistering;
 
   @override
+  State<_SignInForm> createState() => _SignInFormState();
+}
+
+class _SignInFormState extends State<_SignInForm> {
+  bool _obscure = true;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.appColors;
+    final registering = widget.registering;
+    final state = widget.state;
     final loading = state is AuthLoading;
 
     return Form(
-      key: formKey,
+      key: widget.formKey,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            width: 56,
-            height: 56,
+            width: 64,
+            height: 64,
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [
-                  Theme.of(context).colorScheme.primary,
-                  Theme.of(context).colorScheme.tertiary,
-                ],
+                colors: [theme.colorScheme.primary, theme.colorScheme.tertiary],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -307,7 +344,7 @@ class _SignInForm extends StatelessWidget {
             child: const Icon(
               Icons.local_shipping,
               color: Colors.white,
-              size: 28,
+              size: 32,
             ),
           ),
           const SizedBox(height: AppSpacing.xl),
@@ -318,7 +355,9 @@ class _SignInForm extends StatelessWidget {
               fr: 'Jammam Driver',
               es: 'Jammam Driver',
             ).of(context),
-            style: theme.textTheme.headlineSmall,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
@@ -339,10 +378,10 @@ class _SignInForm extends StatelessWidget {
               color: colors.textSecondary,
             ),
           ),
-          const SizedBox(height: AppSpacing.xl2 + AppSpacing.xs),
-          if (registering)
+          const SizedBox(height: AppSpacing.xl2),
+          if (registering) ...[
             TextFormField(
-              controller: name,
+              controller: widget.name,
               decoration: InputDecoration(
                 labelText: const S(
                   'Full name',
@@ -361,10 +400,9 @@ class _SignInForm extends StatelessWidget {
                     ).of(context)
                   : null,
             ),
-          if (registering) const SizedBox(height: AppSpacing.lg),
-          if (registering)
+            const SizedBox(height: AppSpacing.lg),
             TextFormField(
-              controller: schoolCode,
+              controller: widget.schoolCode,
               decoration: InputDecoration(
                 labelText: const S(
                   'School code',
@@ -383,9 +421,10 @@ class _SignInForm extends StatelessWidget {
                     ).of(context)
                   : null,
             ),
-          if (registering) const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.lg),
+          ],
           TextFormField(
-            controller: email,
+            controller: widget.email,
             keyboardType: TextInputType.emailAddress,
             decoration: InputDecoration(
               labelText: const S(
@@ -407,8 +446,8 @@ class _SignInForm extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.lg),
           TextFormField(
-            controller: password,
-            obscureText: true,
+            controller: widget.password,
+            obscureText: _obscure,
             decoration: InputDecoration(
               labelText: const S(
                 'Password',
@@ -417,6 +456,27 @@ class _SignInForm extends StatelessWidget {
                 es: 'Contraseña',
               ).of(context),
               prefixIcon: const Icon(Icons.lock_outline),
+              suffixIcon: IconButton(
+                onPressed: () => setState(() => _obscure = !_obscure),
+                icon: Icon(
+                  _obscure
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
+                tooltip: _obscure
+                    ? const S(
+                        'Show password',
+                        'إظهار كلمة السر',
+                        fr: 'Afficher le mot de passe',
+                        es: 'Mostrar contraseña',
+                      ).of(context)
+                    : const S(
+                        'Hide password',
+                        'إخفاء كلمة السر',
+                        fr: 'Masquer le mot de passe',
+                        es: 'Ocultar contraseña',
+                      ).of(context),
+              ),
             ),
             validator: (v) => registering
                 ? ((v ?? '').length >= 8
@@ -433,13 +493,31 @@ class _SignInForm extends StatelessWidget {
                           'اكتب كلمة السر',
                           fr: 'Entrez votre mot de passe',
                           es: 'Ingresa tu contraseña',
-                        ).of(
-                          context,
-                        )
+                        ).of(context)
                       : null),
           ),
-          const SizedBox(height: AppSpacing.xl2),
-          AppButton.primary(
+          // The failure is said above the button that caused it rather than
+          // below the two link-buttons at the bottom, where a driver who
+          // just tapped "Sign in" was not looking.
+          if (state is AuthSignedOut && state.code != null) ...[
+            const SizedBox(height: AppSpacing.lg),
+            DriverAlertBanner(
+              level: DriverAlertLevel.critical,
+              title: const S(
+                "Couldn't sign you in",
+                'متعرفناش ندخّلك',
+                fr: 'Connexion impossible',
+                es: 'No pudimos iniciar tu sesión',
+              ).of(context),
+              message: authFailureMessage(
+                state.code!,
+                context,
+                fromRegistration: state.fromRegistration,
+              ),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.xl),
+          DriverPrimaryAction(
             label: registering
                 ? const S(
                     'Create account',
@@ -453,8 +531,9 @@ class _SignInForm extends StatelessWidget {
                     fr: 'Se connecter',
                     es: 'Iniciar sesión',
                   ).of(context),
+            icon: registering ? Icons.person_add_alt_1 : Icons.login_rounded,
             loading: loading,
-            onPressed: onSubmit,
+            onPressed: widget.onSubmit,
           ),
           if (!registering)
             Align(
@@ -462,7 +541,8 @@ class _SignInForm extends StatelessWidget {
               child: TextButton(
                 onPressed: loading
                     ? null
-                    : () => _showForgotPasswordDialog(context, email.text),
+                    : () =>
+                          _showForgotPasswordDialog(context, widget.email.text),
                 child: Text(
                   const S(
                     'Forgot password?',
@@ -475,7 +555,7 @@ class _SignInForm extends StatelessWidget {
             ),
           const SizedBox(height: AppSpacing.xs),
           TextButton(
-            onPressed: loading ? null : onToggleRegistering,
+            onPressed: loading ? null : widget.onToggleRegistering,
             child: Text(
               registering
                   ? const S(
@@ -492,30 +572,6 @@ class _SignInForm extends StatelessWidget {
                     ).of(context),
             ),
           ),
-          if (state is AuthSignedOut && (state as AuthSignedOut).code != null)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.sm),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.error_outline_rounded, size: 16, color: colors.error),
-                  const SizedBox(width: AppSpacing.xs),
-                  Flexible(
-                    child: Text(
-                      authFailureMessage(
-                        (state as AuthSignedOut).code!,
-                        context,
-                        fromRegistration:
-                            (state as AuthSignedOut).fromRegistration,
-                      ),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: colors.error),
-                    ),
-                  ),
-                ],
-              ),
-            ),
         ],
       ),
     );
@@ -621,9 +677,11 @@ Future<void> _showForgotPasswordDialog(
             const S(
               "We'll email you a link to reset your password.",
               'هنبعتلك لينك على إيميلك عشان تغيّر كلمة السر.',
-              fr: 'Nous vous enverrons un e-mail avec un lien pour '
+              fr:
+                  'Nous vous enverrons un e-mail avec un lien pour '
                   'réinitialiser votre mot de passe.',
-              es: 'Te enviaremos un correo con un enlace para restablecer '
+              es:
+                  'Te enviaremos un correo con un enlace para restablecer '
                   'tu contraseña.',
             ).of(dialogContext),
           ),
@@ -688,9 +746,11 @@ Future<void> _showForgotPasswordDialog(
       S(
         "If $email has an account, we've sent a reset link.",
         'لو $email ليه حساب، بعتنالك لينك استعادة كلمة السر.',
-        fr: 'Si $email a un compte, nous avons envoyé un lien de '
+        fr:
+            'Si $email a un compte, nous avons envoyé un lien de '
             'réinitialisation.',
-        es: 'Si $email tiene una cuenta, hemos enviado un enlace de '
+        es:
+            'Si $email tiene una cuenta, hemos enviado un enlace de '
             'restablecimiento.',
       ).of(context),
     );
@@ -701,9 +761,11 @@ Future<void> _showForgotPasswordDialog(
       const S(
         "Couldn't send the reset email — try again.",
         'معرفناش نبعت إيميل الاستعادة — جرب تاني.',
-        fr: "Impossible d'envoyer l'e-mail de réinitialisation — "
+        fr:
+            "Impossible d'envoyer l'e-mail de réinitialisation — "
             'réessayez.',
-        es: 'No se pudo enviar el correo de restablecimiento — '
+        es:
+            'No se pudo enviar el correo de restablecimiento — '
             'inténtalo de nuevo.',
       ).of(context),
     );

@@ -91,6 +91,28 @@ AuthState resolveAuthState(AppUser user) {
   return AuthSignedIn(user);
 }
 
+/// What a broken `watchUser()` stream should become, given whether this
+/// device still actually holds a signed-in Firebase session.
+///
+/// Extracted as a pure function for the same reason [resolveAuthState] is:
+/// so the one real bug this guards against is unit-testable without
+/// mocking `firebase_auth`/`cloud_firestore`.
+///
+/// The bug: signing out revokes the token that authorized the `users/{uid}`
+/// and `members/{uid}` listeners `watchUser()` holds open. Firestore's SDK
+/// can deliver *that* revocation to the still-subscribed listener as a
+/// `permission-denied` stream error before `authStateChanges()`'s own
+/// `null` event finishes propagating through `asyncExpand` and cancels it
+/// — a race, not a real failure. Left unguarded, every ordinary sign-out
+/// intermittently flashed "Couldn't sign you in" at the driver on the
+/// screen they had just deliberately reached. Any other stream error is a
+/// genuine one only while a session still exists to have failed, so it is
+/// reported as before.
+AuthState authStateForStreamError(Object error, {required bool isSignedIn}) {
+  if (!isSignedIn) return const AuthSignedOut();
+  return AuthSignedOut(code: authFailureCodeFor(error));
+}
+
 class AuthCubit extends Cubit<AuthState> with WidgetsBindingObserver {
   AuthCubit(this._repository) : super(const AuthLoading());
 
@@ -103,7 +125,9 @@ class AuthCubit extends Cubit<AuthState> with WidgetsBindingObserver {
     _subscription ??= _repository.watchUser().listen(
       _handleUser,
       onError: (error, stackTrace) {
-        emit(AuthSignedOut(code: authFailureCodeFor(error)));
+        emit(
+          authStateForStreamError(error, isSignedIn: _repository.isSignedIn),
+        );
       },
     );
     WidgetsBinding.instance.addObserver(this);
@@ -165,17 +189,11 @@ class AuthCubit extends Cubit<AuthState> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> signIn(
-      String email,
-      String password,
-      ) async {
+  Future<void> signIn(String email, String password) async {
     emit(const AuthLoading());
 
     try {
-      await _repository.signIn(
-        email,
-        password,
-      );
+      await _repository.signIn(email, password);
       // Resolve state from a direct fetch rather than waiting on the
       // background subscription to react — see fetchCurrentUser's doc
       // comment for why that stream can't be trusted for this transition.
@@ -190,11 +208,11 @@ class AuthCubit extends Cubit<AuthState> with WidgetsBindingObserver {
   }
 
   Future<void> register(
-      String name,
-      String email,
-      String password,
-      String schoolCode,
-      ) async {
+    String name,
+    String email,
+    String password,
+    String schoolCode,
+  ) async {
     emit(const AuthLoading());
 
     try {
@@ -212,10 +230,7 @@ class AuthCubit extends Cubit<AuthState> with WidgetsBindingObserver {
       emit(AuthPendingApproval(user));
     } catch (error) {
       emit(
-        AuthSignedOut(
-          code: authFailureCodeFor(error),
-          fromRegistration: true,
-        ),
+        AuthSignedOut(code: authFailureCodeFor(error), fromRegistration: true),
       );
     }
   }

@@ -134,11 +134,10 @@ class _DashboardTab extends StatelessWidget {
                       fr: 'Bienvenue, $name',
                       es: 'Bienvenido, $name',
                     ).of(context),
-                    style: Theme.of(context).textTheme.headlineSmall
-                        ?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: context.appColors.textPrimary,
-                        ),
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: context.appColors.textPrimary,
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
@@ -148,9 +147,8 @@ class _DashboardTab extends StatelessWidget {
                       fr: 'Voici un aperçu de votre plateforme.',
                       es: 'Aquí tienes un vistazo general de tu plataforma.',
                     ).of(context),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: context.appColors.textSecondary,
-                    ),
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: context.appColors.textSecondary),
                   ),
                   const SizedBox(height: AppSpacing.xl2),
                   if (isLoading)
@@ -158,49 +156,49 @@ class _DashboardTab extends StatelessWidget {
                   else
                     IntrinsicHeight(
                       child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: MetricStatCard(
-                            icon: Icons.school_outlined,
-                            label: const S(
-                              'Total schools',
-                              'إجمالي المدارس',
-                              fr: 'Total des écoles',
-                              es: 'Total de escuelas',
-                            ).of(context),
-                            value: '${schools.length}',
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: MetricStatCard(
+                              icon: Icons.school_outlined,
+                              label: const S(
+                                'Total schools',
+                                'إجمالي المدارس',
+                                fr: 'Total des écoles',
+                                es: 'Total de escuelas',
+                              ).of(context),
+                              value: '${schools.length}',
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: MetricStatCard(
-                            icon: Icons.check_circle_outline,
-                            label: const S(
-                              'Active schools',
-                              'مدارس نشطة',
-                              fr: 'Écoles actives',
-                              es: 'Escuelas activas',
-                            ).of(context),
-                            value: '$activeSchools',
-                            tone: context.appColors.success,
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: MetricStatCard(
+                              icon: Icons.check_circle_outline,
+                              label: const S(
+                                'Active schools',
+                                'مدارس نشطة',
+                                fr: 'Écoles actives',
+                                es: 'Escuelas activas',
+                              ).of(context),
+                              value: '$activeSchools',
+                              tone: context.appColors.success,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: MetricStatCard(
-                            icon: Icons.pending_actions_outlined,
-                            label: const S(
-                              'Pending requests',
-                              'طلبات معلّقة',
-                              fr: 'Demandes en attente',
-                              es: 'Solicitudes pendientes',
-                            ).of(context),
-                            value: '$pendingCount',
-                            tone: context.appColors.warning,
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: MetricStatCard(
+                              icon: Icons.pending_actions_outlined,
+                              label: const S(
+                                'Pending requests',
+                                'طلبات معلّقة',
+                                fr: 'Demandes en attente',
+                                es: 'Solicitudes pendientes',
+                              ).of(context),
+                              value: '$pendingCount',
+                              tone: context.appColors.warning,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
                       ),
                     ),
                 ],
@@ -274,12 +272,7 @@ class _SchoolsTab extends StatelessWidget {
         onPressed: () => _createSchool(context),
         icon: const Icon(Icons.add),
         label: Text(
-          const S(
-            'School',
-            'مدرسة',
-            fr: 'École',
-            es: 'Escuela',
-          ).of(context),
+          const S('School', 'مدرسة', fr: 'École', es: 'Escuela').of(context),
         ),
       ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -328,8 +321,7 @@ class _SchoolsTab extends StatelessWidget {
           return ListView.separated(
             padding: const EdgeInsets.all(AppSpacing.lg),
             itemCount: docs.length,
-            separatorBuilder: (_, _) =>
-                const SizedBox(height: AppSpacing.sm),
+            separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
             itemBuilder: (_, index) {
               final doc = docs[index];
               final data = doc.data();
@@ -418,10 +410,7 @@ class _SchoolsTab extends StatelessWidget {
                         Switch(
                           value: isActive,
                           onChanged: (value) => SuperAdminRepository()
-                              .setSchoolActive(
-                                schoolId: doc.id,
-                                active: value,
-                              ),
+                              .setSchoolActive(schoolId: doc.id, active: value),
                         ),
                       ],
                     ),
@@ -634,8 +623,7 @@ class _PendingAdminsTab extends StatelessWidget {
           return ListView.separated(
             padding: const EdgeInsets.all(AppSpacing.lg),
             itemCount: docs.length,
-            separatorBuilder: (_, _) =>
-                const SizedBox(height: AppSpacing.sm),
+            separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
             itemBuilder: (_, index) {
               final doc = docs[index];
               final data = doc.data();
@@ -785,14 +773,23 @@ class _PendingAdminCardState extends State<_PendingAdminCard> {
       if (!mounted) return;
       AppSnackbar.success(
         context,
-        const S('Admin rejected.', 'تم رفض الأدمن.', fr: 'Administrateur rejeté.', es: 'Administrador rechazado.').of(context),
+        const S(
+          'Admin rejected.',
+          'تم رفض الأدمن.',
+          fr: 'Administrateur rejeté.',
+          es: 'Administrador rechazado.',
+        ).of(context),
       );
     } catch (_) {
       if (!mounted) return;
       AppSnackbar.error(
         context,
-        const S("Couldn't reject — try again.", 'معرفناش نرفض — جرب تاني.', fr: "Échec du rejet — réessayez.", es: 'No se pudo rechazar: inténtalo de nuevo.')
-            .of(context),
+        const S(
+          "Couldn't reject — try again.",
+          'معرفناش نرفض — جرب تاني.',
+          fr: "Échec du rejet — réessayez.",
+          es: 'No se pudo rechazar: inténtalo de nuevo.',
+        ).of(context),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -842,7 +839,12 @@ class _PendingAdminCardState extends State<_PendingAdminCard> {
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     StatusBadge(
-                      label: const S('Pending', 'معلّق', fr: 'En attente', es: 'Pendiente').of(context),
+                      label: const S(
+                        'Pending',
+                        'معلّق',
+                        fr: 'En attente',
+                        es: 'Pendiente',
+                      ).of(context),
                       tone: StatusTone.warning,
                     ),
                   ],
@@ -850,9 +852,8 @@ class _PendingAdminCardState extends State<_PendingAdminCard> {
                 const SizedBox(height: 4),
                 Text(
                   widget.email,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colors.textSecondary,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colors.textSecondary),
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
@@ -872,9 +873,8 @@ class _PendingAdminCardState extends State<_PendingAdminCard> {
                         fr: 'École : $schoolName',
                         es: 'Escuela: $schoolName',
                       ).of(context),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colors.textMuted,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: colors.textMuted),
                       overflow: TextOverflow.ellipsis,
                     );
                   },
@@ -897,7 +897,12 @@ class _PendingAdminCardState extends State<_PendingAdminCard> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton.filled(
-                  tooltip: const S('Approve', 'موافقة', fr: 'Approuver', es: 'Aprobar').of(context),
+                  tooltip: const S(
+                    'Approve',
+                    'موافقة',
+                    fr: 'Approuver',
+                    es: 'Aprobar',
+                  ).of(context),
                   style: IconButton.styleFrom(
                     backgroundColor: colors.success.withValues(alpha: 0.12),
                     foregroundColor: colors.success,
@@ -907,7 +912,12 @@ class _PendingAdminCardState extends State<_PendingAdminCard> {
                 ),
                 const SizedBox(height: AppSpacing.xs),
                 IconButton.filled(
-                  tooltip: const S('Reject', 'رفض', fr: 'Rejeter', es: 'Rechazar').of(context),
+                  tooltip: const S(
+                    'Reject',
+                    'رفض',
+                    fr: 'Rejeter',
+                    es: 'Rechazar',
+                  ).of(context),
                   style: IconButton.styleFrom(
                     backgroundColor: colors.error.withValues(alpha: 0.12),
                     foregroundColor: colors.error,

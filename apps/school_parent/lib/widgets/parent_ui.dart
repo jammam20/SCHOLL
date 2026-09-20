@@ -46,7 +46,9 @@ Route<T> appFadeThroughRoute<T>(Widget page) {
 
 /// Whether [date] falls on the same calendar day as [other].
 bool isSameDay(DateTime date, DateTime other) =>
-    date.year == other.year && date.month == other.month && date.day == other.day;
+    date.year == other.year &&
+    date.month == other.month &&
+    date.day == other.day;
 
 /// "Today" / "Yesterday" / "Tomorrow" where that reads better than a date,
 /// otherwise a short date.
@@ -66,20 +68,10 @@ String friendlyDay(BuildContext context, DateTime date) {
     ).of(context);
   }
   if (isSameDay(date, now.subtract(const Duration(days: 1)))) {
-    return const S(
-      'Yesterday',
-      'إمبارح',
-      fr: 'Hier',
-      es: 'Ayer',
-    ).of(context);
+    return const S('Yesterday', 'إمبارح', fr: 'Hier', es: 'Ayer').of(context);
   }
   if (isSameDay(date, now.add(const Duration(days: 1)))) {
-    return const S(
-      'Tomorrow',
-      'بكرة',
-      fr: 'Demain',
-      es: 'Mañana',
-    ).of(context);
+    return const S('Tomorrow', 'بكرة', fr: 'Demain', es: 'Mañana').of(context);
   }
   if (date.year == now.year) return DateFormat('EEE, d MMM').format(date);
   return DateFormat('d MMM yyyy').format(date);

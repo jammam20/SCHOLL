@@ -166,16 +166,19 @@ class _CommunityAdminPageState extends State<CommunityAdminPage> {
                   height: 44,
                   child: ListView(
                     scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.lg,
+                    ),
                     children: [
                       for (final filter in _AdminCommunityFilter.values)
                         Padding(
                           padding: const EdgeInsetsDirectional.only(end: 8),
                           child: Center(
-                            child: ChoiceChip(
+                            child: AppChoiceChip(
                               label: Text(_filterLabel(context, filter)),
                               selected: _filter == filter,
-                              onSelected: (_) => setState(() => _filter = filter),
+                              onSelected: (_) =>
+                                  setState(() => _filter = filter),
                             ),
                           ),
                         ),
@@ -210,9 +213,11 @@ class _CommunityAdminPageState extends State<CommunityAdminPage> {
                 "Couldn't load the community feed — check your connection "
                     'and try again.',
                 'معرفناش نحمّل مجتمع المدرسة — اتأكد من الاتصال وجرب تاني.',
-                fr: 'Impossible de charger le fil de la communauté — '
+                fr:
+                    'Impossible de charger le fil de la communauté — '
                     'vérifiez votre connexion et réessayez.',
-                es: 'No se pudo cargar el feed de la comunidad — comprueba '
+                es:
+                    'No se pudo cargar el feed de la comunidad — comprueba '
                     'tu conexión e inténtalo de nuevo.',
               ).of(context),
               onRetry: () => setState(() {}),
@@ -335,7 +340,9 @@ class _AdminPostCard extends StatelessWidget {
                 ),
                 Text(
                   communityRelativeTime(context, post.createdAt),
-                  style: theme.textTheme.bodySmall?.copyWith(color: colors.textMuted),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.textMuted,
+                  ),
                 ),
               ],
             ),
@@ -349,11 +356,19 @@ class _AdminPostCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.sm),
             Row(
               children: [
-                Icon(Icons.thumb_up_alt_outlined, size: 16, color: colors.textMuted),
+                Icon(
+                  Icons.thumb_up_alt_outlined,
+                  size: 16,
+                  color: colors.textMuted,
+                ),
                 const SizedBox(width: 4),
                 Text('${post.reactionCount}', style: theme.textTheme.bodySmall),
                 const SizedBox(width: AppSpacing.md),
-                Icon(Icons.mode_comment_outlined, size: 16, color: colors.textMuted),
+                Icon(
+                  Icons.mode_comment_outlined,
+                  size: 16,
+                  color: colors.textMuted,
+                ),
                 const SizedBox(width: 4),
                 Text('${post.commentCount}', style: theme.textTheme.bodySmall),
               ],

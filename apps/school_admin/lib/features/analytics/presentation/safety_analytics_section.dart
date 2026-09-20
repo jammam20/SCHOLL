@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+
 import 'dart:ui' as ui show TextDirection;
 
 import 'package:intl/intl.dart';
@@ -208,9 +209,8 @@ class _IncidentsOverTimeChart extends StatelessWidget {
                   fr: 'Aucun incident au cours des 14 derniers jours.',
                   es: 'No hay incidencias en los últimos 14 días.',
                 ).of(context),
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: colors.textMuted),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: colors.textMuted),
               )
             else
               Wrap(
@@ -318,9 +318,9 @@ class _DeviationsByRouteChart extends StatelessWidget {
                               child: LinearProgressIndicator(
                                 value: entry.value / maxCount,
                                 minHeight: 14,
-                                backgroundColor: Theme.of(
-                                  context,
-                                ).colorScheme.surfaceContainerHighest,
+                                backgroundColor: Theme.of(context)
+                                    .colorScheme
+                                    .surfaceContainerHighest,
                               ),
                             ),
                           ),

@@ -9,7 +9,11 @@ import '../data/parent_messages_repository.dart';
 /// parent app's own ParentThreadPage exactly (bubble alignment flipped: the
 /// admin's own messages sit on the trailing side here).
 class AdminThreadPage extends StatefulWidget {
-  const AdminThreadPage({super.key, required this.schoolId, required this.request});
+  const AdminThreadPage({
+    super.key,
+    required this.schoolId,
+    required this.request,
+  });
 
   final String schoolId;
   final ParentRequest request;
@@ -67,9 +71,11 @@ class _AdminThreadPageState extends State<AdminThreadPage> {
         const S(
           "Couldn't send that — check your connection and try again.",
           'معرفناش نبعتها — اتأكد من الاتصال وجرب تاني.',
-          fr: "Impossible de l'envoyer — vérifiez votre connexion et "
+          fr:
+              "Impossible de l'envoyer — vérifiez votre connexion et "
               'réessayez.',
-          es: 'No se pudo enviar — comprueba tu conexión e inténtalo de '
+          es:
+              'No se pudo enviar — comprueba tu conexión e inténtalo de '
               'nuevo.',
         ).of(context),
       );
@@ -90,9 +96,11 @@ class _AdminThreadPageState extends State<AdminThreadPage> {
       message: const S(
         'The parent can still see it, but it moves out of your open inbox.',
         'ولي الأمر لسه هيشوفها، بس هتتشال من صندوق الوارد المفتوح عندك.',
-        fr: 'Le parent peut toujours la voir, mais elle sort de votre boîte '
+        fr:
+            'Le parent peut toujours la voir, mais elle sort de votre boîte '
             'de réception ouverte.',
-        es: 'El familiar aún podrá verla, pero saldrá de tu bandeja de '
+        es:
+            'El familiar aún podrá verla, pero saldrá de tu bandeja de '
             'entrada abierta.',
       ).of(context),
       confirmLabel: const S(
@@ -103,7 +111,10 @@ class _AdminThreadPageState extends State<AdminThreadPage> {
       ).of(context),
     );
     if (confirmed != true || !mounted) return;
-    await _repository.closeThread(schoolId: widget.schoolId, requestId: widget.request.id);
+    await _repository.closeThread(
+      schoolId: widget.schoolId,
+      requestId: widget.request.id,
+    );
     if (mounted) Navigator.pop(context);
   }
 
@@ -112,7 +123,9 @@ class _AdminThreadPageState extends State<AdminThreadPage> {
     final request = widget.request;
     return Scaffold(
       appBar: AppBar(
-        title: Text(request.subject.isEmpty ? request.parentUid : request.subject),
+        title: Text(
+          request.subject.isEmpty ? request.parentUid : request.subject,
+        ),
         actions: [
           if (request.status != ParentRequestStatus.closed)
             IconButton(
@@ -127,52 +140,59 @@ class _AdminThreadPageState extends State<AdminThreadPage> {
             ),
         ],
       ),
-      body: Column(
-        children: [
-          if (request.studentName != null && request.studentName!.isNotEmpty)
-            _ContextBanner(
-              label: S(
-                'About ${request.studentName}',
-                'بخصوص ${request.studentName}',
-                fr: 'À propos de ${request.studentName}',
-                es: 'Sobre ${request.studentName}',
-              ).of(context),
-            ),
-          Expanded(
-            child: StreamBuilder<List<ParentThreadMessage>>(
-              stream: _repository.watchMessages(
-                schoolId: widget.schoolId,
-                requestId: request.id,
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            if (request.studentName != null && request.studentName!.isNotEmpty)
+              _ContextBanner(
+                label: S(
+                  'About ${request.studentName}',
+                  'بخصوص ${request.studentName}',
+                  fr: 'À propos de ${request.studentName}',
+                  es: 'Sobre ${request.studentName}',
+                ).of(context),
               ),
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return const ErrorStateView(compact: true);
-                }
-                if (!snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-
-                final messages = snapshot.data!;
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (_scrollController.hasClients) {
-                    _scrollController.jumpTo(
-                      _scrollController.position.maxScrollExtent,
-                    );
+            Expanded(
+              child: StreamBuilder<List<ParentThreadMessage>>(
+                stream: _repository.watchMessages(
+                  schoolId: widget.schoolId,
+                  requestId: request.id,
+                ),
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return const ErrorStateView(compact: true);
                   }
-                });
+                  if (!snapshot.hasData) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
 
-                return ListView.builder(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  itemCount: messages.length,
-                  itemBuilder: (context, index) =>
-                      _MessageBubble(message: messages[index]),
-                );
-              },
+                  final messages = snapshot.data!;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (_scrollController.hasClients) {
+                      _scrollController.jumpTo(
+                        _scrollController.position.maxScrollExtent,
+                      );
+                    }
+                  });
+
+                  return ListView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    itemCount: messages.length,
+                    itemBuilder: (context, index) =>
+                        _MessageBubble(message: messages[index]),
+                  );
+                },
+              ),
             ),
-          ),
-          _Composer(controller: _controller, sending: _sending, onSend: _send),
-        ],
+            _Composer(
+              controller: _controller,
+              sending: _sending,
+              onSend: _send,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -195,9 +215,10 @@ class _ContextBanner extends StatelessWidget {
       color: colors.info.withValues(alpha: 0.08),
       child: Text(
         label,
-        style: Theme.of(
-          context,
-        ).textTheme.bodySmall?.copyWith(color: colors.textSecondary, fontWeight: FontWeight.w600),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: colors.textSecondary,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -264,7 +285,8 @@ class _MessageBubble extends StatelessWidget {
               DateFormat.jm().format(message.createdAt),
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 color: isMine
-                    ? Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.75)
+                    ? Theme.of(context).colorScheme.onPrimary
+                          .withValues(alpha: 0.75)
                     : colors.textMuted,
               ),
             ),

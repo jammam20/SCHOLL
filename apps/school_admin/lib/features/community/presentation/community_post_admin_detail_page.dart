@@ -206,7 +206,8 @@ class _CommunityPostAdminDetailPageState
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => ParentDetailPage(schoolId: widget.schoolId, uid: authorUid),
+        builder: (_) =>
+            ParentDetailPage(schoolId: widget.schoolId, uid: authorUid),
       ),
     );
   }
@@ -244,7 +245,8 @@ class _CommunityPostAdminDetailPageState
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => AdminThreadPage(schoolId: widget.schoolId, request: existing!),
+          builder: (_) =>
+              AdminThreadPage(schoolId: widget.schoolId, request: existing!),
         ),
       );
       return;
@@ -332,7 +334,8 @@ class _CommunityPostAdminDetailPageState
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => AdminThreadPage(schoolId: widget.schoolId, request: request),
+          builder: (_) =>
+              AdminThreadPage(schoolId: widget.schoolId, request: request),
         ),
       );
     } catch (_) {
@@ -359,9 +362,12 @@ class _CommunityPostAdminDetailPageState
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          const S('Post', 'المنشور', fr: "Publication", es: "Publicación").of(
-            context,
-          ),
+          const S(
+            'Post',
+            'المنشور',
+            fr: "Publication",
+            es: "Publicación",
+          ).of(context),
         ),
         actions: [
           PopupMenuButton<CommunityPostStatus>(
@@ -426,190 +432,206 @@ class _CommunityPostAdminDetailPageState
             child: ListView(
               padding: const EdgeInsets.all(AppSpacing.lg),
               children: [
-          FutureBuilder<CommunityPostAuthor?>(
-            future: _repository.resolveAuthor(
-              schoolId: widget.schoolId,
-              postId: _post.id,
-            ),
-            builder: (context, authorSnapshot) {
-              final author = authorSnapshot.data;
-              if (author == null) {
-                return const AppSkeletonListTile();
-              }
-              return FutureBuilder<String?>(
-                future: _repository.resolveDisplayName(
-                  schoolId: widget.schoolId,
-                  uid: author.authorUid,
-                ),
-                builder: (context, nameSnapshot) {
-                  final name = nameSnapshot.data ?? author.authorUid;
-                  return Container(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    decoration: BoxDecoration(
-                      color: colors.surfaceElevated,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          backgroundColor: colors.surface,
-                          foregroundColor: colors.textSecondary,
-                          child: const Icon(Icons.person),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                FutureBuilder<CommunityPostAuthor?>(
+                  future: _repository.resolveAuthor(
+                    schoolId: widget.schoolId,
+                    postId: _post.id,
+                  ),
+                  builder: (context, authorSnapshot) {
+                    final author = authorSnapshot.data;
+                    if (author == null) {
+                      return const AppSkeletonListTile();
+                    }
+                    return FutureBuilder<String?>(
+                      future: _repository.resolveDisplayName(
+                        schoolId: widget.schoolId,
+                        uid: author.authorUid,
+                      ),
+                      builder: (context, nameSnapshot) {
+                        final name = nameSnapshot.data ?? author.authorUid;
+                        return Container(
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          decoration: BoxDecoration(
+                            color: colors.surfaceElevated,
+                            borderRadius: BorderRadius.circular(12),
+                            // Light-mode `surfaceElevated` is pure white, same as
+                            // this page's card background — an explicit border
+                            // token edge is what actually separates this panel
+                            // from the page in that theme.
+                            border: Border.all(color: colors.border),
+                          ),
+                          child: Row(
                             children: [
-                              Text(name, style: theme.textTheme.titleSmall),
-                              Text(
-                                const S(
-                                  'Parent',
-                                  'ولي أمر',
-                                  fr: "Parent",
-                                  es: "Padre/madre",
-                                ).of(context),
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: colors.textMuted,
+                              CircleAvatar(
+                                backgroundColor: colors.surface,
+                                foregroundColor: colors.textSecondary,
+                                child: const Icon(Icons.person),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      name,
+                                      style: theme.textTheme.titleSmall,
+                                    ),
+                                    Text(
+                                      const S(
+                                        'Parent',
+                                        'ولي أمر',
+                                        fr: "Parent",
+                                        es: "Padre/madre",
+                                      ).of(context),
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(color: colors.textMuted),
+                                    ),
+                                  ],
                                 ),
+                              ),
+                              IconButton(
+                                tooltip: const S(
+                                  'View profile',
+                                  'عرض الملف',
+                                  fr: "Voir le profil",
+                                  es: "Ver perfil",
+                                ).of(context),
+                                icon: const Icon(Icons.badge_outlined),
+                                onPressed: () => _openProfile(author.authorUid),
+                              ),
+                              IconButton(
+                                tooltip: const S(
+                                  'Message parent',
+                                  'راسل ولي الأمر',
+                                  fr: "Envoyer un message au parent",
+                                  es: "Enviar mensaje al padre/madre",
+                                ).of(context),
+                                icon: const Icon(Icons.chat_bubble_outline),
+                                onPressed: () =>
+                                    _messageParent(author.authorUid),
                               ),
                             ],
                           ),
+                        );
+                      },
+                    );
+                  },
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  children: [
+                    Text(
+                      '${category.emoji} ${category.label(context)}',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Spacer(),
+                    StatusBadge(
+                      label: communityStatusLabel(context, _post.status),
+                      tone: switch (_post.status) {
+                        CommunityPostStatus.active => StatusTone.success,
+                        CommunityPostStatus.hidden => StatusTone.warning,
+                        CommunityPostStatus.archived => StatusTone.neutral,
+                        CommunityPostStatus.deleted => StatusTone.error,
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(_post.content, style: theme.textTheme.bodyLarge),
+                const Divider(height: AppSpacing.xl2),
+                Text(
+                  const S(
+                    'Comments',
+                    'التعليقات',
+                    fr: "Commentaires",
+                    es: "Comentarios",
+                  ).of(context),
+                  style: theme.textTheme.titleSmall,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                StreamBuilder<List<CommunityComment>>(
+                  stream: _repository.watchComments(
+                    schoolId: widget.schoolId,
+                    postId: _post.id,
+                  ),
+                  builder: (context, snapshot) {
+                    final comments =
+                        snapshot.data ?? const <CommunityComment>[];
+                    if (comments.isEmpty) {
+                      return Text(
+                        const S(
+                          'No comments yet.',
+                          'لسه مفيش تعليقات.',
+                          fr: "Aucun commentaire pour le moment.",
+                          es: "Aún no hay comentarios.",
+                        ).of(context),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.textMuted,
                         ),
-                        IconButton(
-                          tooltip: const S(
-                            'View profile',
-                            'عرض الملف',
-                            fr: "Voir le profil",
-                            es: "Ver perfil",
-                          ).of(context),
-                          icon: const Icon(Icons.badge_outlined),
-                          onPressed: () => _openProfile(author.authorUid),
-                        ),
-                        IconButton(
-                          tooltip: const S(
-                            'Message parent',
-                            'راسل ولي الأمر',
-                            fr: "Envoyer un message au parent",
-                            es: "Enviar mensaje al padre/madre",
-                          ).of(
-                            context,
+                      );
+                    }
+                    return Column(
+                      children: [
+                        for (final comment in comments)
+                          _AdminCommentTile(
+                            key: ValueKey(comment.id),
+                            schoolId: widget.schoolId,
+                            postId: _post.id,
+                            comment: comment,
+                            repository: _repository,
+                            onOpenProfile: _openProfile,
+                            onMessage: _messageParent,
                           ),
-                          icon: const Icon(Icons.chat_bubble_outline),
-                          onPressed: () => _messageParent(author.authorUid),
-                        ),
                       ],
-                    ),
-                  );
-                },
-              );
-            },
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Row(
-            children: [
-              Text(
-                '${category.emoji} ${category.label(context)}',
-                style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const Spacer(),
-              StatusBadge(
-                label: communityStatusLabel(context, _post.status),
-                tone: switch (_post.status) {
-                  CommunityPostStatus.active => StatusTone.success,
-                  CommunityPostStatus.hidden => StatusTone.warning,
-                  CommunityPostStatus.archived => StatusTone.neutral,
-                  CommunityPostStatus.deleted => StatusTone.error,
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(_post.content, style: theme.textTheme.bodyLarge),
-          const Divider(height: AppSpacing.xl2),
-          Text(
-            const S(
-              'Comments',
-              'التعليقات',
-              fr: "Commentaires",
-              es: "Comentarios",
-            ).of(context),
-            style: theme.textTheme.titleSmall,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          StreamBuilder<List<CommunityComment>>(
-            stream: _repository.watchComments(
-              schoolId: widget.schoolId,
-              postId: _post.id,
-            ),
-            builder: (context, snapshot) {
-              final comments = snapshot.data ?? const <CommunityComment>[];
-              if (comments.isEmpty) {
-                return Text(
+                    );
+                  },
+                ),
+                const Divider(height: AppSpacing.xl2),
+                Text(
                   const S(
-                    'No comments yet.',
-                    'لسه مفيش تعليقات.',
-                    fr: "Aucun commentaire pour le moment.",
-                    es: "Aún no hay comentarios.",
+                    'Reports',
+                    'البلاغات',
+                    fr: "Signalements",
+                    es: "Reportes",
                   ).of(context),
-                  style: theme.textTheme.bodySmall?.copyWith(color: colors.textMuted),
-                );
-              }
-              return Column(
-                children: [
-                  for (final comment in comments)
-                    _AdminCommentTile(
-                      key: ValueKey(comment.id),
-                      schoolId: widget.schoolId,
-                      postId: _post.id,
-                      comment: comment,
-                      repository: _repository,
-                      onOpenProfile: _openProfile,
-                      onMessage: _messageParent,
-                    ),
-                ],
-              );
-            },
-          ),
-          const Divider(height: AppSpacing.xl2),
-          Text(
-            const S(
-              'Reports',
-              'البلاغات',
-              fr: "Signalements",
-              es: "Reportes",
-            ).of(context),
-            style: theme.textTheme.titleSmall,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          StreamBuilder<List<CommunityReport>>(
-            stream: _repository.watchReports(schoolId: widget.schoolId, postId: _post.id),
-            builder: (context, snapshot) {
-              final reports = snapshot.data ?? const <CommunityReport>[];
-              if (reports.isEmpty) {
-                return Text(
-                  const S(
-                    'No reports on this post.',
-                    'مفيش بلاغات على المنشور ده.',
-                    fr: "Aucun signalement sur cette publication.",
-                    es: "No hay reportes en esta publicación.",
-                  ).of(context),
-                  style: theme.textTheme.bodySmall?.copyWith(color: colors.textMuted),
-                );
-              }
-              return Column(
-                children: [
-                  for (final report in reports)
-                    _ReportTile(
-                      key: ValueKey(report.id),
-                      schoolId: widget.schoolId,
-                      report: report,
-                      repository: _repository,
-                    ),
-                ],
-              );
-            },
-          ),
+                  style: theme.textTheme.titleSmall,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                StreamBuilder<List<CommunityReport>>(
+                  stream: _repository.watchReports(
+                    schoolId: widget.schoolId,
+                    postId: _post.id,
+                  ),
+                  builder: (context, snapshot) {
+                    final reports = snapshot.data ?? const <CommunityReport>[];
+                    if (reports.isEmpty) {
+                      return Text(
+                        const S(
+                          'No reports on this post.',
+                          'مفيش بلاغات على المنشور ده.',
+                          fr: "Aucun signalement sur cette publication.",
+                          es: "No hay reportes en esta publicación.",
+                        ).of(context),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.textMuted,
+                        ),
+                      );
+                    }
+                    return Column(
+                      children: [
+                        for (final report in reports)
+                          _ReportTile(
+                            key: ValueKey(report.id),
+                            schoolId: widget.schoolId,
+                            report: report,
+                            repository: _repository,
+                          ),
+                      ],
+                    );
+                  },
+                ),
               ],
             ),
           ),
@@ -743,7 +765,11 @@ class _AdminCommentTile extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.school_outlined, size: 16, color: colors.textSecondary),
+                Icon(
+                  Icons.school_outlined,
+                  size: 16,
+                  color: colors.textSecondary,
+                ),
                 const SizedBox(width: 6),
                 Text(
                   const S(
@@ -752,12 +778,16 @@ class _AdminCommentTile extends StatelessWidget {
                     fr: "Administration de l'école",
                     es: "Administración escolar",
                   ).of(context),
-                  style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(width: 6),
                 Text(
                   communityRelativeTime(context, comment.createdAt),
-                  style: theme.textTheme.bodySmall?.copyWith(color: colors.textMuted),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.textMuted,
+                  ),
                 ),
               ],
             ),
@@ -778,7 +808,9 @@ class _AdminCommentTile extends StatelessWidget {
               children: [
                 Text(
                   communityRelativeTime(context, comment.createdAt),
-                  style: theme.textTheme.bodySmall?.copyWith(color: colors.textMuted),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.textMuted,
+                  ),
                 ),
                 Text(comment.content, style: theme.textTheme.bodyMedium),
               ],
@@ -881,6 +913,9 @@ class _ReportTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surfaceElevated,
         borderRadius: BorderRadius.circular(10),
+        // Same fix as the author panel above: a visible edge in light mode,
+        // where this fill is otherwise indistinguishable from the page.
+        border: Border.all(color: colors.border),
       ),
       child: Row(
         children: [
@@ -890,13 +925,17 @@ class _ReportTile extends StatelessWidget {
               children: [
                 Text(
                   _reportReasonLabel(context, report.reason),
-                  style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 if (report.details != null && report.details!.isNotEmpty)
                   Text(report.details!, style: theme.textTheme.bodySmall),
                 Text(
                   communityRelativeTime(context, report.createdAt),
-                  style: theme.textTheme.bodySmall?.copyWith(color: colors.textMuted),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.textMuted,
+                  ),
                 ),
               ],
             ),

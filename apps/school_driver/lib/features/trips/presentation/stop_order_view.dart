@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:school_shared/school_shared.dart';
 
+import '../../../design/driver_design.dart';
 import '../../pickup_verification/presentation/pickup_verification_sheet.dart';
 import '../../schools/data/schools_repository.dart';
 import '../../students/data/students_repository.dart';
@@ -40,6 +41,7 @@ class StopOrderView extends StatefulWidget {
     this.routePolyline = const [],
     this.mapHeightFraction = 0.34,
     this.showExpandButton = true,
+    this.onAbsenceReported,
   });
 
   final String schoolId;
@@ -47,6 +49,14 @@ class StopOrderView extends StatefulWidget {
   final String routeId;
   final TripStatus tripStatus;
   final TripDirection direction;
+  // Told about a successful driver absence report as it happens, so the
+  // trip-completion guard above this widget can treat that student as
+  // accounted for. It cannot re-derive this itself by reading Firestore:
+  // firestore.rules deliberately lets a driver *write* `attendanceRecords`
+  // without being able to read any of it back (see
+  // StudentsRepository.reportAbsence), so this in-session notification is
+  // the only channel this fact can reach the guard through at all.
+  final ValueChanged<String>? onAbsenceReported;
   // The real, road-following path for this trip (Feature: real route
   // lines) — computed server-side (functions/src/index.ts:
   // onTripStopOrderRouted) whenever stopOrder changes. Empty until that's
@@ -69,6 +79,46 @@ class _StopOrderViewState extends State<StopOrderView> {
   final _stopOrderRepository = StopOrderRepository();
   final _studentsRepository = StudentsRepository();
   bool _recomputing = false;
+
+  // Map quality: this map previously never captured its own controller at
+  // all, so there was no way to re-fit it once the driver panned/zoomed
+  // away from wherever `initialCameraPosition` happened to land it — the
+  // one real gap next to the parent app's live map, which already has a
+  // "fit route" control built on exactly this same controller-plus-bounds
+  // pattern (see LiveTripMap._frameRoute).
+  GoogleMapController? _mapController;
+
+  /// Frames every currently-drawn marker (every visible stop, plus the bus
+  /// once it has a fix) — the same bounds-fitting math LiveTripMap and the
+  /// admin fleet map already use, reused rather than reinvented here.
+  void _fitMarkers(Set<Marker> markers) {
+    final controller = _mapController;
+    if (controller == null || markers.isEmpty) return;
+    final points = markers.map((m) => m.position).toList();
+    if (points.length == 1) {
+      controller.animateCamera(CameraUpdate.newLatLngZoom(points.first, 15));
+      return;
+    }
+    var minLat = points.first.latitude;
+    var maxLat = points.first.latitude;
+    var minLng = points.first.longitude;
+    var maxLng = points.first.longitude;
+    for (final point in points) {
+      minLat = minLat < point.latitude ? minLat : point.latitude;
+      maxLat = maxLat > point.latitude ? maxLat : point.latitude;
+      minLng = minLng < point.longitude ? minLng : point.longitude;
+      maxLng = maxLng > point.longitude ? maxLng : point.longitude;
+    }
+    controller.animateCamera(
+      CameraUpdate.newLatLngBounds(
+        LatLngBounds(
+          southwest: LatLng(minLat, minLng),
+          northeast: LatLng(maxLat, maxLng),
+        ),
+        48,
+      ),
+    );
+  }
 
   Future<void> _retryComputeOrder() async {
     if (_recomputing) return;
@@ -94,13 +144,19 @@ class _StopOrderViewState extends State<StopOrderView> {
   // keys this widget by trip id, so the streams and the trip they belong
   // to can never get out of step.
   late final Stream<List<Student>> _studentsStream = _studentsRepository
-      .watchStudentsForRoute(schoolId: widget.schoolId, routeId: widget.routeId);
+      .watchStudentsForRoute(
+        schoolId: widget.schoolId,
+        routeId: widget.routeId,
+      );
   late final Stream<List<String>> _orderStream = _stopOrderRepository
       .watchStopOrder(schoolId: widget.schoolId, tripId: widget.tripId);
   late final Stream<Set<String>> _boardedStream = _stopOrderRepository
       .watchBoardedStudents(schoolId: widget.schoolId, tripId: widget.tripId);
   late final Stream<Set<String>> _droppedOffStream = _stopOrderRepository
-      .watchDroppedOffStudents(schoolId: widget.schoolId, tripId: widget.tripId);
+      .watchDroppedOffStudents(
+        schoolId: widget.schoolId,
+        tripId: widget.tripId,
+      );
   late final Stream<School?> _schoolStream = SchoolsRepository().watchSchool(
     schoolId: widget.schoolId,
   );
@@ -134,11 +190,13 @@ class _StopOrderViewState extends State<StopOrderView> {
         'تبلّغ إن ${student.name} مكانش في محطته النهاردة؟ المدرسة وولي '
             'الأمر هيتبلغوا على طول. ده مش بيسجّله غايب — ده ولي الأمر أو '
             'المدرسة بس اللي بيقدروا يعملوه.',
-        fr: "Signaler que ${student.name} n'était pas à son arrêt "
+        fr:
+            "Signaler que ${student.name} n'était pas à son arrêt "
             "aujourd'hui ? L'école et les parents sont prévenus "
             "immédiatement. Cela ne marque pas l'élève comme absent — "
             "seuls un parent ou l'école peuvent le faire.",
-        es: '¿Reportar que ${student.name} no estuvo en su parada hoy? Se '
+        es:
+            '¿Reportar que ${student.name} no estuvo en su parada hoy? Se '
             'avisa de inmediato a la escuela y a los padres. Esto no lo '
             'marca como ausente — solo un padre o la escuela pueden '
             'hacerlo.',
@@ -166,6 +224,7 @@ class _StopOrderViewState extends State<StopOrderView> {
 
     if (!mounted) return;
     setState(() => _absenceReported.add(student.id));
+    widget.onAbsenceReported?.call(student.id);
     AppSnackbar.success(
       context,
       const S(
@@ -222,10 +281,12 @@ class _StopOrderViewState extends State<StopOrderView> {
                         "GPS fix was slow to arrive — tap below to try again.",
                     'مستني أكتر من المتوقع؟ ده ممكن يحصل لو تحديد '
                         'موقعك اتأخر — دوس تحت عشان تجرب تاني.',
-                    fr: 'Cela prend plus de temps que prévu ? Cela peut '
+                    fr:
+                        'Cela prend plus de temps que prévu ? Cela peut '
                         'arriver si votre signal GPS a mis du temps à '
                         'arriver — appuyez ci-dessous pour réessayer.',
-                    es: '¿Está tardando más de lo esperado? Esto puede '
+                    es:
+                        '¿Está tardando más de lo esperado? Esto puede '
                         'pasar si tu señal GPS tardó en llegar — toca '
                         'abajo para volver a intentarlo.',
                   ).of(context),
@@ -323,7 +384,6 @@ class _StopOrderViewState extends State<StopOrderView> {
     final schoolPoint = school != null && school.hasLocation
         ? LatLng(school.latitude!, school.longitude!)
         : null;
-
 
     final markers = <Marker>{};
     for (var i = 0; i < order.length; i++) {
@@ -459,7 +519,10 @@ class _StopOrderViewState extends State<StopOrderView> {
     } else {
       final currentStudent = students[progress.currentStopId];
       if (currentStudent != null && currentStudent.hasLocation) {
-        currentStopPoint = LatLng(currentStudent.latitude!, currentStudent.longitude!);
+        currentStopPoint = LatLng(
+          currentStudent.latitude!,
+          currentStudent.longitude!,
+        );
       }
     }
 
@@ -474,7 +537,10 @@ class _StopOrderViewState extends State<StopOrderView> {
     final polylines = <Polyline>{};
     if (busPoint != null && currentStopPoint != null) {
       final from = (lat: busPoint.latitude, lng: busPoint.longitude);
-      final to = (lat: currentStopPoint.latitude, lng: currentStopPoint.longitude);
+      final to = (
+        lat: currentStopPoint.latitude,
+        lng: currentStopPoint.longitude,
+      );
       final legPoints = widget.routePolyline.length >= 2
           ? currentLegRoute(widget.routePolyline, from, to)
           : [from, to];
@@ -511,9 +577,11 @@ class _StopOrderViewState extends State<StopOrderView> {
                         '$droppedOffCount dropped off',
                     '$boardedCount من ${studentStops.length} تم اصطحابهم · '
                         '$droppedOffCount تم إنزالهم',
-                    fr: '$boardedCount / ${studentStops.length} récupérés '
+                    fr:
+                        '$boardedCount / ${studentStops.length} récupérés '
                         '· $droppedOffCount déposés',
-                    es: '$boardedCount / ${studentStops.length} recogidos '
+                    es:
+                        '$boardedCount / ${studentStops.length} recogidos '
                         '· $droppedOffCount entregados',
                   ).of(context)
                 : S(
@@ -538,13 +606,15 @@ class _StopOrderViewState extends State<StopOrderView> {
               // phone, not a strip above a wall of buttons (Feature:
               // driver app reorganization). The full-screen map page below
               // passes a much larger fraction for exactly the same map.
-              height: (MediaQuery.sizeOf(context).height * widget.mapHeightFraction)
-                  .clamp(240, MediaQuery.sizeOf(context).height),
+              height:
+                  (MediaQuery.sizeOf(context).height * widget.mapHeightFraction)
+                      .clamp(240, MediaQuery.sizeOf(context).height),
               child: Stack(
                 children: [
                   Positioned.fill(
                     child: busPoint == null
                         ? GoogleMap(
+                            gestureRecognizers: mapGestureRecognizers,
                             initialCameraPosition: CameraPosition(
                               target: markers.first.position,
                               zoom: 12,
@@ -553,6 +623,12 @@ class _StopOrderViewState extends State<StopOrderView> {
                             polylines: polylines,
                             zoomControlsEnabled: true,
                             myLocationButtonEnabled: false,
+                            onMapCreated: (controller) {
+                              _mapController = controller;
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (mounted) _fitMarkers(markers);
+                              });
+                            },
                           )
                         : TweenAnimationBuilder<LatLng>(
                             // A new `end` on every GPS tick makes the marker
@@ -563,12 +639,8 @@ class _StopOrderViewState extends State<StopOrderView> {
                             tween: _LatLngTween(begin: busPoint, end: busPoint),
                             duration: const Duration(milliseconds: 900),
                             curve: Curves.easeInOut,
-                            builder: (context, animatedBus, _) => GoogleMap(
-                              initialCameraPosition: CameraPosition(
-                                target: animatedBus,
-                                zoom: 13,
-                              ),
-                              markers: {
+                            builder: (context, animatedBus, _) {
+                              final mapMarkers = {
                                 ...markers,
                                 Marker(
                                   markerId: const MarkerId('self-bus'),
@@ -591,44 +663,89 @@ class _StopOrderViewState extends State<StopOrderView> {
                                     ).of(context),
                                   ),
                                 ),
-                              },
-                              polylines: polylines,
-                              zoomControlsEnabled: true,
-                              myLocationButtonEnabled: false,
-                            ),
+                              };
+                              return GoogleMap(
+                                gestureRecognizers: mapGestureRecognizers,
+                                initialCameraPosition: CameraPosition(
+                                  target: animatedBus,
+                                  zoom: 13,
+                                ),
+                                markers: mapMarkers,
+                                polylines: polylines,
+                                zoomControlsEnabled: true,
+                                myLocationButtonEnabled: false,
+                                // Only fitted once, right when the controller
+                                // first attaches (same "framed once, then
+                                // left alone" rule LiveTripMap follows) — a
+                                // brand-new GoogleMap element is created here
+                                // exactly once, the first time a GPS fix
+                                // arrives (see the `busPoint == null` branch
+                                // above), so this never re-fires on every
+                                // subsequent tick.
+                                onMapCreated: (controller) {
+                                  _mapController = controller;
+                                  WidgetsBinding.instance.addPostFrameCallback((
+                                    _,
+                                  ) {
+                                    if (mounted) _fitMarkers(mapMarkers);
+                                  });
+                                },
+                              );
+                            },
                           ),
                   ),
-                  if (widget.showExpandButton)
-                    PositionedDirectional(
-                      top: AppSpacing.sm,
-                      end: AppSpacing.sm,
-                      child: _MapExpandButton(
-                        onTap: () {
-                          // The pushed route sits outside this page's own
-                          // BlocProvider scope — captured here and
-                          // re-provided below, same fix as
-                          // TripDetailPage's own push (see its doc
-                          // comment) for the same ProviderNotFoundException.
-                          final bloc = context.read<TripsBloc>();
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => BlocProvider.value(
-                                value: bloc,
-                                child: _FullScreenMapPage(
-                                  schoolId: widget.schoolId,
-                                  tripId: widget.tripId,
-                                  routeId: widget.routeId,
-                                  tripStatus: widget.tripStatus,
-                                  direction: widget.direction,
-                                  routePolyline: widget.routePolyline,
+                  // Both controls stacked in one corner. "Fit" used to sit
+                  // bottom-start, which in Arabic is exactly where Google's
+                  // own attribution is drawn — the button covered it, which
+                  // the Maps terms do not allow, and on a narrow phone it
+                  // also crowded the native zoom controls opposite.
+                  PositionedDirectional(
+                    top: AppSpacing.sm,
+                    end: AppSpacing.sm,
+                    child: Column(
+                      children: [
+                        if (widget.showExpandButton) ...[
+                          _MapExpandButton(
+                            onTap: () {
+                              // The pushed route sits outside this page's own
+                              // BlocProvider scope — captured here and
+                              // re-provided below, same fix as
+                              // TripDetailPage's own push (see its doc
+                              // comment) for the same ProviderNotFoundException.
+                              final bloc = context.read<TripsBloc>();
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => BlocProvider.value(
+                                    value: bloc,
+                                    child: _FullScreenMapPage(
+                                      schoolId: widget.schoolId,
+                                      tripId: widget.tripId,
+                                      routeId: widget.routeId,
+                                      tripStatus: widget.tripStatus,
+                                      direction: widget.direction,
+                                      routePolyline: widget.routePolyline,
+                                    ),
+                                  ),
                                 ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                        ],
+                        _MapFitButton(
+                          onTap: () => _fitMarkers({
+                            ...markers,
+                            if (busPoint != null)
+                              Marker(
+                                markerId: const MarkerId('self-bus'),
+                                position: busPoint,
                               ),
-                            ),
-                          );
-                        },
-                      ),
+                          }),
+                        ),
+                      ],
                     ),
+                  ),
                 ],
               ),
             ),
@@ -643,16 +760,13 @@ class _StopOrderViewState extends State<StopOrderView> {
           students: students,
           tripStatus: widget.tripStatus,
           onConfirmed: (ids) {
-            final bloc = context.read<TripsBloc>();
-            for (final id in ids) {
-              bloc.add(
-                TripStudentDroppedOff(
-                  schoolId: widget.schoolId,
-                  tripId: widget.tripId,
-                  studentId: id,
-                ),
-              );
-            }
+            context.read<TripsBloc>().add(
+              TripStudentsDroppedOff(
+                schoolId: widget.schoolId,
+                tripId: widget.tripId,
+                studentIds: ids.toList(),
+              ),
+            );
           },
         ),
         NextStopEtaCard(
@@ -768,7 +882,8 @@ class _StopOrderViewState extends State<StopOrderView> {
               // the student's own record would add a duplicate log entry and
               // tell the school nothing new.
               onMarkAbsent:
-                  students[order[i]] == null || students[order[i]]!.isAbsentToday
+                  students[order[i]] == null ||
+                      students[order[i]]!.isAbsentToday
                   ? null
                   : () => _reportAbsence(students[order[i]]!),
             );
@@ -911,6 +1026,18 @@ class _NextStopEtaCardState extends State<NextStopEtaCard> {
   }
 }
 
+/// "Where am I going, how far is it, how long will it take" — the three
+/// things a driver looks up most often while the bus is moving.
+///
+/// Previously all three were caption-sized text on one line, which is the
+/// wrong weight for the most-glanced element on the screen: the distance
+/// and the time are now figures, sized to be read at a glance rather than
+/// parsed as a sentence. The numbers themselves are unchanged — same
+/// [computeTripEta] output, same [formatEtaDistance]/[formatEtaDuration].
+///
+/// When there is no ETA the panel still says *why* (the engine's own
+/// [EtaUnavailableReason]) rather than showing an empty frame: "no GPS
+/// signal yet" and "every stop is done" are very different situations.
 class _EtaPanel extends StatelessWidget {
   const _EtaPanel({required this.eta, required this.nextStopLabel});
 
@@ -922,112 +1049,202 @@ class _EtaPanel extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = context.appColors;
     final available = eta.hasEta;
+    final accent = available ? colors.info : colors.textMuted;
 
-    return Container(
-      width: double.infinity,
+    return DriverSurface(
+      accent: available ? colors.info : null,
       padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: (available ? colors.info : colors.textMuted).withValues(
-          alpha: 0.08,
-        ),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(
-          color: (available ? colors.info : colors.textMuted).withValues(
-            alpha: 0.30,
-          ),
-        ),
-      ),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            available ? Icons.navigation_rounded : Icons.location_off_outlined,
-            size: 20,
-            color: available ? colors.info : colors.textMuted,
+          Row(
+            children: [
+              Icon(
+                available
+                    ? Icons.navigation_rounded
+                    : Icons.location_off_outlined,
+                size: 22,
+                color: accent,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      const S(
+                        'Next stop',
+                        'المحطة التالية',
+                        fr: 'Prochain arrêt',
+                        es: 'Próxima parada',
+                      ).of(context),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.textMuted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      nextStopLabel ??
+                          const S(
+                            'No next stop',
+                            'مفيش محطة تالية',
+                            fr: 'Aucun prochain arrêt',
+                            es: 'Sin próxima parada',
+                          ).of(context),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          if (available) ...[
+            const SizedBox(height: AppSpacing.md),
+            Row(
               children: [
-                Text(
-                  nextStopLabel == null
-                      ? const S(
-                          'No next stop',
-                          'مفيش محطة تالية',
-                          fr: 'Aucun prochain arrêt',
-                          es: 'Sin próxima parada',
-                        ).of(context)
-                      : S(
-                          'Next stop · $nextStopLabel',
-                          'المحطة التالية · $nextStopLabel',
-                          fr: 'Prochain arrêt · $nextStopLabel',
-                          es: 'Próxima parada · $nextStopLabel',
-                        ).of(context),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: colors.textPrimary,
+                Expanded(
+                  child: _EtaFigure(
+                    value: formatEtaDistance(
+                      eta.distanceToNextStopMeters!,
+                      context,
+                    ),
+                    label: const S(
+                      'Away',
+                      'المسافة',
+                      fr: 'Distance',
+                      es: 'Distancia',
+                    ).of(context),
+                    tone: colors.info,
                   ),
                 ),
-                const SizedBox(height: 2),
-                if (available)
-                  Text(
-                    S(
-                      '${formatEtaDistance(eta.distanceToNextStopMeters!, context)} '
-                          'away · ${formatEtaDuration(eta.etaToNextStop!, context)}',
-                      '${formatEtaDistance(eta.distanceToNextStopMeters!, context)} '
-                          'من هنا · ${formatEtaDuration(eta.etaToNextStop!, context)}',
-                      fr: '${formatEtaDistance(eta.distanceToNextStopMeters!, context)} '
-                          "d'ici · ${formatEtaDuration(eta.etaToNextStop!, context)}",
-                      es: '${formatEtaDistance(eta.distanceToNextStopMeters!, context)} '
-                          'de aquí · ${formatEtaDuration(eta.etaToNextStop!, context)}',
+                Expanded(
+                  child: _EtaFigure(
+                    value: formatEtaDuration(eta.etaToNextStop!, context),
+                    label: const S(
+                      'Arriving in',
+                      'الوصول خلال',
+                      fr: 'Arrivée dans',
+                      es: 'Llegada en',
                     ).of(context),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colors.textSecondary,
-                    ),
-                  )
-                else
-                  Text(
-                    S(
-                      'ETA unavailable — '
-                          '${etaUnavailableLabel(eta.unavailableReason, context)}',
-                      'الوقت المتوقع غير متاح — '
-                          '${etaUnavailableLabel(eta.unavailableReason, context)}',
-                      fr: "Heure d'arrivée indisponible — "
-                          '${etaUnavailableLabel(eta.unavailableReason, context)}',
-                      es: 'Hora de llegada no disponible — '
-                          '${etaUnavailableLabel(eta.unavailableReason, context)}',
-                    ).of(context),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colors.textSecondary,
-                    ),
+                    tone: colors.textPrimary,
                   ),
-                if (available && eta.etaToFinalStop != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    S(
-                      'School in ${formatEtaDuration(eta.etaToFinalStop!, context)} '
-                          '· ${eta.stopsRemaining} stops left',
-                      'المدرسة خلال '
-                          '${formatEtaDuration(eta.etaToFinalStop!, context)} '
-                          '· فاضل ${eta.stopsRemaining} محطة',
-                      fr: 'École dans '
-                          '${formatEtaDuration(eta.etaToFinalStop!, context)} '
-                          '· ${eta.stopsRemaining} arrêts restants',
-                      es: 'Escuela en '
-                          '${formatEtaDuration(eta.etaToFinalStop!, context)} '
-                          '· ${eta.stopsRemaining} paradas restantes',
-                    ).of(context),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.textMuted,
+                ),
+              ],
+            ),
+          ] else ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              S(
+                'ETA unavailable — '
+                    '${etaUnavailableLabel(eta.unavailableReason, context)}',
+                'الوقت المتوقع غير متاح — '
+                    '${etaUnavailableLabel(eta.unavailableReason, context)}',
+                fr:
+                    "Heure d'arrivée indisponible — "
+                    '${etaUnavailableLabel(eta.unavailableReason, context)}',
+                es:
+                    'Hora de llegada no disponible — '
+                    '${etaUnavailableLabel(eta.unavailableReason, context)}',
+              ).of(context),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.textSecondary,
+              ),
+            ),
+          ],
+          if (available && eta.etaToFinalStop != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            DriverPanel(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.school_outlined,
+                    size: 16,
+                    color: colors.textMuted,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      S(
+                        'School in '
+                            '${formatEtaDuration(eta.etaToFinalStop!, context)} '
+                            '· ${eta.stopsRemaining} stops left',
+                        'المدرسة خلال '
+                            '${formatEtaDuration(eta.etaToFinalStop!, context)} '
+                            '· فاضل ${eta.stopsRemaining} محطة',
+                        fr:
+                            'École dans '
+                            '${formatEtaDuration(eta.etaToFinalStop!, context)} '
+                            '· ${eta.stopsRemaining} arrêts restants',
+                        es:
+                            'Escuela en '
+                            '${formatEtaDuration(eta.etaToFinalStop!, context)} '
+                            '· ${eta.stopsRemaining} paradas restantes',
+                      ).of(context),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.textSecondary,
+                      ),
                     ),
                   ),
                 ],
-              ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
+    );
+  }
+}
+
+/// One navigation figure — the number large, its meaning small underneath.
+///
+/// Not [DriverMetric], which counts whole things; these are already
+/// formatted and localised strings ("1.4 كم", "under a minute").
+class _EtaFigure extends StatelessWidget {
+  const _EtaFigure({
+    required this.value,
+    required this.label,
+    required this.tone,
+  });
+
+  final String value;
+  final String label;
+  final Color tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = context.appColors;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleLarge?.copyWith(
+            color: tone,
+            fontWeight: FontWeight.w800,
+            height: 1.1,
+          ),
+        ),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodySmall?.copyWith(color: colors.textMuted),
+        ),
+      ],
     );
   }
 }
@@ -1130,15 +1347,22 @@ String formatEtaDuration(Duration duration, BuildContext context) {
 
 /// One stop rendered as a segment of a vertical timeline: a dot on a
 /// continuous line, the line continuing above/below to connect to
-/// neighboring stops, and the stop's details to the right.
+/// neighboring stops, and the stop's details in a card beside it.
 ///
 /// A student passes through three distinct visual states, each with its own
-/// [StatusTone] so they're never told apart by position alone: pending
-/// ([StatusTone.warning]), aboard the bus ([StatusTone.success]), and
-/// handed over at the end of the ride ([StatusTone.info]). The stop the bus
-/// is actually heading for is highlighted separately again — a tinted row
-/// and an arrow, not a badge, so it reads at a glance without competing
-/// with the three ridership states.
+/// colour *and* its own worded pill so they're never told apart by position
+/// or hue alone: pending, aboard the bus, and handed over at the end of the
+/// ride. The stop the bus is actually heading for is accented again — a
+/// coloured card edge and a "heading here now" line, not a fourth badge, so
+/// it reads at a glance without competing with the three ridership states.
+///
+/// The row that records a fact is deliberately the heaviest thing on the
+/// screen. Boarding and dropping off used to sit on a ~32dp tonal chip
+/// squeezed beside a menu, which is the wrong size for the one control in
+/// this app a driver presses while standing at an open bus door with a
+/// child waiting: it is now a full-width [DriverSizes.tapTarget] button in
+/// the state's own colour. Nothing about *what* it records changed — the
+/// same [onBoard]/[onDropOff] callbacks run the same guarded transaction.
 class _TimelineRow extends StatelessWidget {
   const _TimelineRow({
     super.key,
@@ -1185,7 +1409,8 @@ class _TimelineRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final appColors = context.appColors;
     final dotColor = isDroppedOff
         ? appColors.info
@@ -1194,6 +1419,13 @@ class _TimelineRow extends StatelessWidget {
         : (isSchool ? colors.tertiary : colors.primary);
     final lineColor = colors.outlineVariant.withValues(alpha: 0.7);
     final isDone = isBoarded || isDroppedOff;
+
+    // Accented only where there is something to do or somewhere to go: the
+    // stop being driven to, and anyone still aboard who has to be handed
+    // over. A finished stop stays a plain card so the eye skips it.
+    final accent = isCurrent
+        ? colors.primary
+        : (!isSchool && isBoarded && !isDroppedOff ? appColors.success : null);
 
     return IntrinsicHeight(
       child: Row(
@@ -1204,30 +1436,38 @@ class _TimelineRow extends StatelessWidget {
             child: Column(
               children: [
                 SizedBox(
-                  height: 6,
+                  height: 14,
                   child: isFirst
                       ? null
-                      : VerticalDivider(width: 2, thickness: 2, color: lineColor),
+                      : VerticalDivider(
+                          width: 2,
+                          thickness: 2,
+                          color: lineColor,
+                        ),
                 ),
                 Container(
-                  width: isSchool ? 22 : 18,
-                  height: isSchool ? 22 : 18,
+                  width: isSchool ? 24 : 20,
+                  height: isSchool ? 24 : 20,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: isDone ? dotColor : Colors.transparent,
+                    color: isDone ? dotColor : colors.surface,
                     border: Border.all(color: dotColor, width: 2.5),
                   ),
                   alignment: Alignment.center,
                   child: isDroppedOff
-                      ? const Icon(Icons.home_rounded, size: 11, color: Colors.white)
+                      ? const Icon(
+                          Icons.home_rounded,
+                          size: 12,
+                          color: Colors.white,
+                        )
                       : isBoarded
-                      ? const Icon(Icons.check, size: 12, color: Colors.white)
+                      ? const Icon(Icons.check, size: 13, color: Colors.white)
                       : isSchool
-                      ? Icon(Icons.flag, size: 12, color: dotColor)
+                      ? Icon(Icons.flag, size: 13, color: dotColor)
                       : Text(
                           '${index + 1}',
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: 11,
                             fontWeight: FontWeight.w800,
                             color: dotColor,
                           ),
@@ -1235,30 +1475,21 @@ class _TimelineRow extends StatelessWidget {
                 ),
                 if (!isLast)
                   Expanded(
-                    child: VerticalDivider(width: 2, thickness: 2, color: lineColor),
+                    child: VerticalDivider(
+                      width: 2,
+                      thickness: 2,
+                      color: lineColor,
+                    ),
                   ),
               ],
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
-            child: Container(
+            child: DriverSurface(
+              accent: accent,
               margin: const EdgeInsets.only(bottom: AppSpacing.md),
-              padding: EdgeInsets.fromLTRB(
-                isCurrent ? AppSpacing.sm : 0,
-                2,
-                isCurrent ? AppSpacing.sm : 0,
-                isCurrent ? AppSpacing.sm : 0,
-              ),
-              decoration: isCurrent
-                  ? BoxDecoration(
-                      color: colors.primary.withValues(alpha: 0.07),
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                      border: Border.all(
-                        color: colors.primary.withValues(alpha: 0.30),
-                      ),
-                    )
-                  : null,
+              padding: const EdgeInsets.all(AppSpacing.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1267,101 +1498,109 @@ class _TimelineRow extends StatelessWidget {
                       children: [
                         Icon(
                           Icons.my_location_rounded,
-                          size: 13,
+                          size: 14,
                           color: colors.primary,
                         ),
                         const SizedBox(width: AppSpacing.xs),
-                        Text(
-                          const S('Heading here now', 'متجه هنا دلوقتي', fr: 'En route vers ce point', es: 'En camino aquí')
-                              .of(context),
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.2,
-                            color: colors.primary,
+                        Flexible(
+                          child: Text(
+                            const S(
+                              'Heading here now',
+                              'متجه هنا دلوقتي',
+                              fr: 'En route vers ce point',
+                              es: 'En camino aquí',
+                            ).of(context),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.2,
+                              color: colors.primary,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.xs),
                   ],
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
                         child: Text(
                           label,
-                          style: TextStyle(
+                          style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: isSchool
                                 ? FontWeight.w800
-                                : FontWeight.w600,
-                            decoration: isDone ? TextDecoration.lineThrough : null,
-                            color: isDone ? colors.onSurfaceVariant : null,
+                                : FontWeight.w700,
+                            color: isDroppedOff
+                                ? appColors.textSecondary
+                                : appColors.textPrimary,
                           ),
                         ),
                       ),
-                      if (!isSchool && isDroppedOff)
-                        StatusBadge(
-                          label: const S('Dropped off', 'تم الإنزال', fr: 'Déposé', es: 'Bajó').of(context),
-                          tone: StatusTone.info,
-                        )
-                      else if (!isSchool && isBoarded)
-                        StatusBadge(
-                          label: const S('Boarded', 'تم الصعود', fr: 'Monté', es: 'Subió').of(context),
-                          tone: StatusTone.success,
+                      const SizedBox(width: AppSpacing.sm),
+                      if (!isSchool)
+                        DriverStatusPill(
+                          label: _ridershipLabel(context),
+                          tone: _ridershipTone,
+                          icon: _ridershipIcon,
                         ),
                     ],
                   ),
+                  // Aboard and still to hand over: one action, sized for a
+                  // driver standing at the door.
                   if (!isSchool && isBoarded && !isDroppedOff) ...[
-                    const SizedBox(height: AppSpacing.sm),
+                    const SizedBox(height: AppSpacing.md),
                     Row(
                       children: [
-                        const Spacer(),
                         _RowMenu(onVerifyPickup: onVerifyPickup),
-                        const SizedBox(width: AppSpacing.sm),
-                        _CompactButton(
-                          label: const S('Drop off', 'إنزال', fr: 'Déposer', es: 'Bajar').of(context),
-                          onPressed: onDropOff,
+                        if (onVerifyPickup != null)
+                          const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: _RowAction(
+                            label: const S(
+                              'Drop off',
+                              'إنزال',
+                              fr: 'Déposer',
+                              es: 'Bajar',
+                            ).of(context),
+                            icon: Icons.how_to_reg_rounded,
+                            tone: appColors.info,
+                            onPressed: onDropOff,
+                          ),
                         ),
                       ],
                     ),
                   ],
                   if (!isSchool && !isBoarded) ...[
-                    const SizedBox(height: AppSpacing.sm),
+                    const SizedBox(height: AppSpacing.md),
                     Row(
                       children: [
-                        StatusBadge(
-                          // "Absent" is the student's own record (set by a
-                          // parent or the school); "Absence reported" is
-                          // this driver's report of one, which deliberately
-                          // does not change that record — see
-                          // StudentsRepository.reportAbsence.
-                          label: isAbsentToday
-                              ? const S('Absent', 'غائب', fr: 'Absent', es: 'Ausente').of(context)
-                              : absenceReported
-                              ? const S(
-                                  'Not at stop',
-                                  'مكانش في المحطة',
-                                  fr: "Absent à l'arrêt",
-                                  es: 'No estaba',
-                                ).of(context)
-                              : const S('Pending', 'قيد الانتظار', fr: 'En attente', es: 'Pendiente').of(context),
-                          tone: isAbsentToday || absenceReported
-                              ? StatusTone.neutral
-                              : StatusTone.warning,
-                        ),
-                        const Spacer(),
                         if (dragHandle != null) ...[
                           dragHandle!,
-                          const SizedBox(width: AppSpacing.sm),
+                          const SizedBox(width: AppSpacing.xs),
                         ],
                         _RowMenu(
                           onVerifyPickup: onVerifyPickup,
                           onMarkAbsent: absenceReported ? null : onMarkAbsent,
                         ),
-                        const SizedBox(width: AppSpacing.sm),
-                        _CompactButton(
-                          label: const S('Board', 'ركوب', fr: 'Monter', es: 'Subir').of(context),
-                          onPressed: onBoard,
+                        if (onVerifyPickup != null ||
+                            (onMarkAbsent != null && !absenceReported))
+                          const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: _RowAction(
+                            label: const S(
+                              'Board',
+                              'ركوب',
+                              fr: 'Monter',
+                              es: 'Subir',
+                            ).of(context),
+                            icon: Icons.person_add_alt_1_rounded,
+                            tone: appColors.success,
+                            onPressed: onBoard,
+                          ),
                         ),
                       ],
                     ),
@@ -1374,24 +1613,117 @@ class _TimelineRow extends StatelessWidget {
       ),
     );
   }
+
+  /// "Absent" is the student's own record (set by a parent or the school);
+  /// "Not at stop" is this driver's report of one, which deliberately does
+  /// not change that record — see StudentsRepository.reportAbsence.
+  String _ridershipLabel(BuildContext context) {
+    if (isDroppedOff) {
+      return const S(
+        'Dropped off',
+        'تم الإنزال',
+        fr: 'Déposé',
+        es: 'Bajó',
+      ).of(context);
+    }
+    if (isBoarded) {
+      return const S(
+        'On board',
+        'على الأتوبيس',
+        fr: 'À bord',
+        es: 'A bordo',
+      ).of(context);
+    }
+    if (isAbsentToday) {
+      return const S('Absent', 'غائب', fr: 'Absent', es: 'Ausente').of(context);
+    }
+    if (absenceReported) {
+      return const S(
+        'Not at stop',
+        'مكانش في المحطة',
+        fr: "Absent à l'arrêt",
+        es: 'No estaba',
+      ).of(context);
+    }
+    return const S(
+      'Waiting',
+      'في الانتظار',
+      fr: 'En attente',
+      es: 'Pendiente',
+    ).of(context);
+  }
+
+  StatusTone get _ridershipTone {
+    if (isDroppedOff) return StatusTone.info;
+    if (isBoarded) return StatusTone.success;
+    if (isAbsentToday || absenceReported) return StatusTone.neutral;
+    return StatusTone.warning;
+  }
+
+  /// A glyph per ridership state, so the three are told apart without
+  /// relying on the pill's colour.
+  IconData get _ridershipIcon {
+    if (isDroppedOff) return Icons.home_rounded;
+    if (isBoarded) return Icons.event_seat_rounded;
+    if (isAbsentToday) return Icons.person_off_rounded;
+    if (absenceReported) return Icons.help_outline_rounded;
+    return Icons.schedule_rounded;
+  }
 }
 
-class _CompactButton extends StatelessWidget {
-  const _CompactButton({required this.label, required this.onPressed});
+/// The one thing a row exists to record. Full width, [DriverSizes.tapTarget]
+/// tall and filled in the state's colour, because a mis-tap here writes a
+/// child's ridership to Firestore and a missed tap leaves them unaccounted
+/// for.
+class _RowAction extends StatelessWidget {
+  const _RowAction({
+    required this.label,
+    required this.icon,
+    required this.tone,
+    required this.onPressed,
+  });
 
   final String label;
+  final IconData icon;
+  final Color tone;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return FilledButton.tonal(
-      style: FilledButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        minimumSize: Size.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    final theme = Theme.of(context);
+    final foreground = driverForegroundOn(tone);
+
+    return SizedBox(
+      height: DriverSizes.tapTarget,
+      child: FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: tone,
+          foregroundColor: foreground,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 22),
+            const SizedBox(width: AppSpacing.sm),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: foreground,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
-      onPressed: onPressed,
-      child: Text(label),
     );
   }
 }
@@ -1419,8 +1751,12 @@ class _RowMenu extends StatelessWidget {
         fr: "Plus d'actions",
         es: 'Más acciones',
       ).of(context),
-      padding: EdgeInsets.zero,
-      icon: const Icon(Icons.more_vert, size: 20),
+      // Sized to the same tap floor as everything else in the row rather
+      // than the 20dp icon it used to be.
+      constraints: const BoxConstraints(minWidth: 220),
+      iconSize: 24,
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      icon: const Icon(Icons.more_vert),
       onSelected: (action) => action(),
       itemBuilder: (context) => [
         if (onVerifyPickup != null)
@@ -1431,7 +1767,12 @@ class _RowMenu extends StatelessWidget {
                 const Icon(Icons.verified_user_outlined, size: 18),
                 const SizedBox(width: AppSpacing.sm),
                 Text(
-                  const S('Verify pickup', 'التحقق من الاستلام', fr: 'Vérifier la prise en charge', es: 'Verificar recogida').of(context),
+                  const S(
+                    'Verify pickup',
+                    'التحقق من الاستلام',
+                    fr: 'Vérifier la prise en charge',
+                    es: 'Verificar recogida',
+                  ).of(context),
                 ),
               ],
             ),
@@ -1444,7 +1785,12 @@ class _RowMenu extends StatelessWidget {
                 const Icon(Icons.person_off_outlined, size: 18),
                 const SizedBox(width: AppSpacing.sm),
                 Text(
-                  const S('Report not at stop', 'مكانش في المحطة', fr: "Signaler absent à l'arrêt", es: 'No estaba en la parada').of(context),
+                  const S(
+                    'Report not at stop',
+                    'مكانش في المحطة',
+                    fr: "Signaler absent à l'arrêt",
+                    es: 'No estaba en la parada',
+                  ).of(context),
                 ),
               ],
             ),
@@ -1471,6 +1817,32 @@ class _LatLngTween extends Tween<LatLng> {
   }
 }
 
+/// Map quality: recenters/fits the camera to every stop (and the bus, once
+/// it has a fix) — the one explicit "snap back to see everything" control
+/// this map previously had no equivalent of at all, unlike the parent
+/// app's live map (LiveTripMap's own fit-route button) and the admin
+/// fleet map (_fitAllBuses), both built on the same bounds-fitting idea.
+/// Styled to match [_MapExpandButton] since they share the same map corner.
+class _MapFitButton extends StatelessWidget {
+  const _MapFitButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return _MapControl(
+      icon: Icons.zoom_out_map_rounded,
+      label: const S(
+        'Fit the whole route',
+        'اعرض المسار كله',
+        fr: "Afficher tout l'itinéraire",
+        es: 'Mostrar toda la ruta',
+      ).of(context),
+      onTap: onTap,
+    );
+  }
+}
+
 /// The small "open bigger" affordance overlaid on the compact map — a
 /// clipped `SizedBox` inside a scrolling page previously had no way to pan
 /// or zoom past the fold, so a driver squinting at a cluster of stops had
@@ -1482,15 +1854,56 @@ class _MapExpandButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.black.withValues(alpha: 0.55),
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: const Padding(
-          padding: EdgeInsets.all(8),
-          child: Icon(Icons.fullscreen_rounded, color: Colors.white, size: 22),
+    return _MapControl(
+      icon: Icons.fullscreen_rounded,
+      label: const S(
+        'Open the map full screen',
+        'افتح الخريطة على الشاشة كلها',
+        fr: "Ouvrir la carte en plein écran",
+        es: 'Abrir el mapa a pantalla completa',
+      ).of(context),
+      onTap: onTap,
+    );
+  }
+}
+
+/// The shared look for the two controls overlaid on the map.
+///
+/// White on a shadow rather than a translucent black circle: the map
+/// underneath is mostly pale, so a dark disc read as a hole punched in it,
+/// and the two buttons matched nothing else in the app while sitting
+/// directly opposite Google's own white zoom controls. Sized to the app's
+/// tap floor — the old ones were 38dp, which is under it.
+class _MapControl extends StatelessWidget {
+  const _MapControl({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: colors.surface,
+        elevation: 2,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Icon(icon, color: colors.textPrimary, size: 24),
+          ),
         ),
       ),
     );
@@ -1522,10 +1935,26 @@ class _FullScreenMapPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(const S("Today's route", 'مسار اليوم', fr: 'Itinéraire du jour', es: 'Ruta de hoy').of(context)),
+        title: Text(
+          const S(
+            "Today's route",
+            'مسار اليوم',
+            fr: 'Itinéraire du jour',
+            es: 'Ruta de hoy',
+          ).of(context),
+        ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        // No docked bottom bar on this page (unlike the trip detail page
+        // this map is reached from) to already clear the gesture-nav
+        // inset — the report-a-problem buttons at the end of this list
+        // otherwise end flush with it.
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.lg + MediaQuery.viewPaddingOf(context).bottom,
+        ),
         child: StopOrderView(
           key: ValueKey('stops-fullscreen-$tripId'),
           schoolId: schoolId,
@@ -1583,8 +2012,11 @@ class _DropOffAllButton extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: SizedBox(
         width: double.infinity,
-        child: AppButton.secondary(
+        // Sized like the row actions it stands in for: this one tap hands
+        // over every child still aboard, so it is not a quiet text button.
+        child: DriverSecondaryAction(
           icon: Icons.done_all_rounded,
+          tone: context.appColors.info,
           label: S(
             'Drop off all (${onBoard.length})',
             'إنزال الكل (${onBoard.length})',

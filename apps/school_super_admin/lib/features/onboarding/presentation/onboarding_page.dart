@@ -124,7 +124,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
   void _next() {
     final reduceMotion = MediaQuery.of(context).disableAnimations;
     _controller.nextPage(
-      duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 300),
+      duration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 300),
       curve: Curves.easeInOut,
     );
   }
@@ -155,7 +157,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton.filledTonal(
-                      tooltip: const S('Language', 'اللغة', fr: 'Langue', es: 'Idioma').of(context),
+                      tooltip: const S(
+                        'Language',
+                        'اللغة',
+                        fr: 'Langue',
+                        es: 'Idioma',
+                      ).of(context),
                       onPressed: () => showLanguagePickerSheet(context),
                       icon: const Icon(Icons.translate),
                     ),
@@ -200,7 +207,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
                             ),
                             borderRadius: BorderRadius.circular(AppRadius.xl),
                           ),
-                          child: Icon(slide.icon, color: Colors.white, size: 44),
+                          child: Icon(
+                            slide.icon,
+                            color: Colors.white,
+                            size: 44,
+                          ),
                         ),
                         const SizedBox(height: AppSpacing.xl3),
                         Text(

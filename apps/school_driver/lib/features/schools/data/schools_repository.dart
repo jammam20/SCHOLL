@@ -25,4 +25,15 @@ class SchoolsRepository {
       return School.fromMap(snapshot.id, data);
     });
   }
+
+  /// A one-off read of the same document [watchSchool] streams — used by
+  /// [StopOrderRepository.markDroppedOff]'s school-proximity check, which
+  /// needs a single fresh read at the moment of the action rather than a
+  /// long-lived subscription.
+  Future<School?> getSchool({required String schoolId}) async {
+    final snapshot = await _firestore.collection('schools').doc(schoolId).get();
+    final data = snapshot.data();
+    if (!snapshot.exists || data == null) return null;
+    return School.fromMap(snapshot.id, data);
+  }
 }

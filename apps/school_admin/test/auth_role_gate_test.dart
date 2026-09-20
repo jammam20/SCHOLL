@@ -34,8 +34,10 @@ void main() {
     test('an approved, active parent account is rejected', () {
       final state = resolveAuthState(_user(role: UserRole.parent));
       expect(state, isA<AuthSignedOut>());
+      // The message is an [S] so the UI can localize it — assert on its
+      // English form, which is what this gate used to return directly.
       expect(
-        (state as AuthSignedOut).message,
+        (state as AuthSignedOut).message?.en,
         'This account is not an administrator or school staff account.',
       );
     });

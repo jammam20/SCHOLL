@@ -21,67 +21,56 @@ class FirebaseAuthRepository {
           .doc(user.uid)
           .snapshots()
           .asyncExpand((userSnapshot) {
-        if (!userSnapshot.exists) {
-          return Stream<AppUser?>.value(null);
-        }
+            if (!userSnapshot.exists) {
+              return Stream<AppUser?>.value(null);
+            }
 
-        final userData = userSnapshot.data();
+            final userData = userSnapshot.data();
 
-        if (userData == null) {
-          return Stream<AppUser?>.value(null);
-        }
+            if (userData == null) {
+              return Stream<AppUser?>.value(null);
+            }
 
-        final schoolId = userData['schoolId'] as String?;
+            final schoolId = userData['schoolId'] as String?;
 
-        if (schoolId == null || schoolId.isEmpty) {
-          return Stream<AppUser?>.value(null);
-        }
+            if (schoolId == null || schoolId.isEmpty) {
+              return Stream<AppUser?>.value(null);
+            }
 
-        return _firestore
-            .collection('schools')
-            .doc(schoolId)
-            .collection('members')
-            .doc(user.uid)
-            .snapshots()
-            .map((memberSnapshot) {
-          if (!memberSnapshot.exists) {
-            return null;
-          }
+            return _firestore
+                .collection('schools')
+                .doc(schoolId)
+                .collection('members')
+                .doc(user.uid)
+                .snapshots()
+                .map((memberSnapshot) {
+                  if (!memberSnapshot.exists) {
+                    return null;
+                  }
 
-          final memberData = memberSnapshot.data();
+                  final memberData = memberSnapshot.data();
 
-          if (memberData == null) {
-            return null;
-          }
+                  if (memberData == null) {
+                    return null;
+                  }
 
-          final member = SchoolMember.fromMap(
-            user.uid,
-            memberData,
-          );
+                  final member = SchoolMember.fromMap(user.uid, memberData);
 
-          return AppUser.fromMap(
-            user.uid,
-            {
-              ...userData,
-              'schoolId': member.schoolId,
-              'role': member.role.value,
-              'isActive': member.isActive,
-              'approved':
-              member.status == MembershipStatus.approved,
-              'membershipStatus':
-              member.status.value,
-              'rejectionReason': member.rejectionReason,
-            },
-          );
-        });
-      });
+                  return AppUser.fromMap(user.uid, {
+                    ...userData,
+                    'schoolId': member.schoolId,
+                    'role': member.role.value,
+                    'isActive': member.isActive,
+                    'approved': member.status == MembershipStatus.approved,
+                    'membershipStatus': member.status.value,
+                    'rejectionReason': member.rejectionReason,
+                  });
+                });
+          });
     });
   }
 
-  Future<void> signIn({
-    required String email,
-    required String password,
-  }) {
+  Future<void> signIn({required String email, required String password}) {
     return _auth.signInWithEmailAndPassword(
       email: email.trim(),
       password: password,
@@ -104,7 +93,10 @@ class FirebaseAuthRepository {
     final user = _auth.currentUser;
     if (user == null) return null;
 
-    final userSnapshot = await _firestore.collection('users').doc(user.uid).get();
+    final userSnapshot = await _firestore
+        .collection('users')
+        .doc(user.uid)
+        .get();
     if (!userSnapshot.exists) return null;
     final userData = userSnapshot.data();
     if (userData == null) return null;

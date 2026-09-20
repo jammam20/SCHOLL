@@ -15,11 +15,7 @@ import '../data/parent_requests_repository.dart';
 /// know. The copy on this screen says that plainly rather than implying the
 /// driver will see it.
 class ContactSchoolPage extends StatefulWidget {
-  const ContactSchoolPage({
-    super.key,
-    required this.user,
-    this.initialStudent,
-  });
+  const ContactSchoolPage({super.key, required this.user, this.initialStudent});
 
   final AppUser user;
 
@@ -172,198 +168,214 @@ class _ContactSchoolPageState extends State<ContactSchoolPage> {
           ).of(context),
         ),
       ),
-      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: _studentsStream,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return ListView(
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              children: const [
-                AppSkeleton(height: 72, borderRadius: AppRadius.md),
-                SizedBox(height: AppSpacing.xl2),
-                AppSkeleton(width: 220, height: 16),
-                SizedBox(height: AppSpacing.lg),
-                AppSkeleton(height: 56, borderRadius: AppRadius.md),
-                SizedBox(height: AppSpacing.xl2),
-                AppSkeleton(height: 140, borderRadius: AppRadius.md),
-              ],
-            );
-          }
-          if (snapshot.hasError) {
-            return ErrorStateView(
-              message: const S(
-                "Couldn't load your children — check your connection and "
-                    'try again.',
-                'معرفناش نحمّل بيانات أبنائك — اتأكد من الاتصال وجرب تاني.',
-                fr: "Impossible de charger vos enfants — vérifiez votre "
-                    "connexion et réessayez.",
-                es: 'No se pudieron cargar sus hijos — revise su conexión e '
-                    'inténtelo de nuevo.',
-              ).of(context),
-            );
-          }
-
-          final students = (snapshot.data?.docs ?? const [])
-              .map((doc) => Student.fromMap(doc.id, doc.data()))
-              .toList();
-
-          // A child who was unlinked while this screen was open shouldn't
-          // stay selected in a picker that no longer lists them.
-          final selectedId = students.any((s) => s.id == _selectedStudentId)
-              ? _selectedStudentId
-              : null;
-          final selected = selectedId == null
-              ? null
-              : students.firstWhere((s) => s.id == selectedId);
-
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.xl,
-              AppSpacing.lg,
-              AppSpacing.xl,
-              AppSpacing.xl3,
-            ),
-            children: [
-              InfoNotice(
-                icon: Icons.school_outlined,
-                title: const S(
-                  'This goes to the school office',
-                  'الرسالة دي بتروح لإدارة المدرسة',
-                  fr: "Ceci est envoyé au secrétariat de l'école",
-                  es: 'Esto llega a la oficina de la escuela',
-                ).of(context),
+      body: SafeArea(
+        top: false,
+        child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: _studentsStream,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return ListView(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                children: const [
+                  AppSkeleton(height: 72, borderRadius: AppRadius.md),
+                  SizedBox(height: AppSpacing.xl2),
+                  AppSkeleton(width: 220, height: 16),
+                  SizedBox(height: AppSpacing.lg),
+                  AppSkeleton(height: 56, borderRadius: AppRadius.md),
+                  SizedBox(height: AppSpacing.xl2),
+                  AppSkeleton(height: 140, borderRadius: AppRadius.md),
+                ],
+              );
+            }
+            if (snapshot.hasError) {
+              return ErrorStateView(
                 message: const S(
-                  'If the driver needs to know something, the school passes '
-                      "it on — drivers can't be messaged directly.",
-                  'لو في حاجة لازم السواق يعرفها، المدرسة هي اللي بتبلغه — '
-                      'مفيش تواصل مباشر مع السواقين.',
-                  fr: "Si le chauffeur doit être informé de quelque chose, "
-                      "l'école le lui transmet — on ne peut pas écrire "
-                      "directement aux chauffeurs.",
-                  es: 'Si el conductor necesita saber algo, la escuela se lo '
-                      'transmite — no se puede escribir directamente a los '
-                      'conductores.',
+                  "Couldn't load your children — check your connection and "
+                      'try again.',
+                  'معرفناش نحمّل بيانات أبنائك — اتأكد من الاتصال وجرب تاني.',
+                  fr:
+                      "Impossible de charger vos enfants — vérifiez votre "
+                      "connexion et réessayez.",
+                  es:
+                      'No se pudieron cargar sus hijos — revise su conexión e '
+                      'inténtelo de nuevo.',
                 ).of(context),
+              );
+            }
+
+            final students = (snapshot.data?.docs ?? const [])
+                .map((doc) => Student.fromMap(doc.id, doc.data()))
+                .toList();
+
+            // A child who was unlinked while this screen was open shouldn't
+            // stay selected in a picker that no longer lists them.
+            final selectedId = students.any((s) => s.id == _selectedStudentId)
+                ? _selectedStudentId
+                : null;
+            final selected = selectedId == null
+                ? null
+                : students.firstWhere((s) => s.id == selectedId);
+
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                AppSpacing.lg,
+                AppSpacing.xl,
+                AppSpacing.xl3,
               ),
-              const SizedBox(height: AppSpacing.xl2),
-              SectionHeader(
-                title: const S(
-                  'What is this about?',
-                  'الرسالة بخصوص إيه؟',
-                  fr: "De quoi s'agit-il ?",
-                  es: '¿De qué se trata?',
-                ).of(context),
-                subtitle: const S(
-                  'Naming a child helps the office answer faster.',
-                  'لما تحدد الطفل، الإدارة بترد أسرع.',
-                  fr: "Indiquer un enfant aide le secrétariat à répondre plus vite.",
-                  es: 'Indicar un hijo ayuda a la oficina a responder más rápido.',
-                ).of(context),
-              ),
-              // Selectable chips rather than a dropdown: a parent has a
-              // handful of children, and every option being visible at once
-              // is both faster and clearer than a menu. The selection is
-              // still driven entirely by _selectedStudentId against the
-              // *live* list above, which is what keeps an unlinked child
-              // from staying selected.
-              _ChildPicker(
-                students: students,
-                selectedId: selectedId,
-                enabled: !_sending,
-                onChanged: (value) => setState(() {
-                  _selectedStudentId = value;
-                  _contextTrip = null;
-                }),
-              ),
-              if (selected != null &&
-                  selected.routeId != null &&
-                  selected.routeId!.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.md),
-                _TripContextField(
-                  schoolId: widget.user.schoolId,
-                  routeId: selected.routeId!,
-                  attach: _attachTrip,
-                  enabled: !_sending,
-                  onTripResolved: (trip) => _contextTrip = trip,
-                  onChanged: (value) => setState(() => _attachTrip = value),
-                ),
-              ],
-              const SizedBox(height: AppSpacing.xl2),
-              SectionHeader(
-                title: const S('Your message', 'رسالتك', fr: 'Votre message', es: 'Su mensaje').of(context),
-              ),
-              TextField(
-                controller: _messageController,
-                enabled: !_sending,
-                minLines: 5,
-                maxLines: 10,
-                maxLength: 1000,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  filled: true,
-                  fillColor: colors.surface,
-                  alignLabelWithHint: true,
-                  contentPadding: const EdgeInsets.all(AppSpacing.lg),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    borderSide: BorderSide(color: colors.border),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    borderSide: BorderSide(
-                      color: Theme.of(context).colorScheme.primary,
-                      width: 1.6,
-                    ),
-                  ),
-                  disabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    borderSide: BorderSide(color: colors.border),
-                  ),
-                  hintText: const S(
-                    'e.g. My son will be picked up by his grandmother '
-                        'tomorrow — can you let the driver know?',
-                    'مثلاً: جدته هتستلمه بكرة — ممكن تبلغوا السواق؟',
-                    fr: "ex. Mon fils sera récupéré par sa grand-mère demain "
-                        "— pouvez-vous en informer le chauffeur ?",
-                    es: 'p. ej. Mañana lo recogerá su abuela — ¿pueden avisar '
-                        'al conductor?',
+              children: [
+                InfoNotice(
+                  icon: Icons.school_outlined,
+                  title: const S(
+                    'This goes to the school office',
+                    'الرسالة دي بتروح لإدارة المدرسة',
+                    fr: "Ceci est envoyé au secrétariat de l'école",
+                    es: 'Esto llega a la oficina de la escuela',
+                  ).of(context),
+                  message: const S(
+                    'If the driver needs to know something, the school passes '
+                        "it on — drivers can't be messaged directly.",
+                    'لو في حاجة لازم السواق يعرفها، المدرسة هي اللي بتبلغه — '
+                        'مفيش تواصل مباشر مع السواقين.',
+                    fr:
+                        "Si le chauffeur doit être informé de quelque chose, "
+                        "l'école le lui transmet — on ne peut pas écrire "
+                        "directement aux chauffeurs.",
+                    es:
+                        'Si el conductor necesita saber algo, la escuela se lo '
+                        'transmite — no se puede escribir directamente a los '
+                        'conductores.',
                   ).of(context),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              AppButton.primary(
-                label: const S(
-                  'Send to school',
-                  'ابعت للمدرسة',
-                  fr: "Envoyer à l'école",
-                  es: 'Enviar a la escuela',
-                ).of(context),
-                icon: Icons.send_rounded,
-                loading: _sending,
-                onPressed: _hasMessage ? () => _submit(students) : null,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              InfoNotice(
-                tone: StatusTone.warning,
-                icon: Icons.phone_in_talk_outlined,
-                message: const S(
-                  'For anything urgent while the bus is moving, call your '
-                      'school directly — this goes to their message queue, '
-                      'not to an alert.',
-                  'لو في حاجة مستعجلة والأتوبيس في الطريق، اتصل بالمدرسة '
-                      'على طول — الرسالة دي بتروح لقائمة رسايلهم، مش تنبيه '
-                      'عاجل.',
-                  fr: "Pour tout ce qui est urgent pendant que le bus roule, "
-                      "appelez directement votre école — ceci part dans leur "
-                      "file de messages, pas comme une alerte.",
-                  es: 'Para algo urgente mientras el autobús está en marcha, '
-                      'llame directamente a su escuela — esto va a su cola de '
-                      'mensajes, no como una alerta.',
-                ).of(context),
-              ),
-            ],
-          );
-        },
+                const SizedBox(height: AppSpacing.xl2),
+                SectionHeader(
+                  title: const S(
+                    'What is this about?',
+                    'الرسالة بخصوص إيه؟',
+                    fr: "De quoi s'agit-il ?",
+                    es: '¿De qué se trata?',
+                  ).of(context),
+                  subtitle: const S(
+                    'Naming a child helps the office answer faster.',
+                    'لما تحدد الطفل، الإدارة بترد أسرع.',
+                    fr: "Indiquer un enfant aide le secrétariat à répondre plus vite.",
+                    es: 'Indicar un hijo ayuda a la oficina a responder más rápido.',
+                  ).of(context),
+                ),
+                // Selectable chips rather than a dropdown: a parent has a
+                // handful of children, and every option being visible at once
+                // is both faster and clearer than a menu. The selection is
+                // still driven entirely by _selectedStudentId against the
+                // *live* list above, which is what keeps an unlinked child
+                // from staying selected.
+                _ChildPicker(
+                  students: students,
+                  selectedId: selectedId,
+                  enabled: !_sending,
+                  onChanged: (value) => setState(() {
+                    _selectedStudentId = value;
+                    _contextTrip = null;
+                  }),
+                ),
+                if (selected != null &&
+                    selected.routeId != null &&
+                    selected.routeId!.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  _TripContextField(
+                    schoolId: widget.user.schoolId,
+                    routeId: selected.routeId!,
+                    attach: _attachTrip,
+                    enabled: !_sending,
+                    onTripResolved: (trip) => _contextTrip = trip,
+                    onChanged: (value) => setState(() => _attachTrip = value),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.xl2),
+                SectionHeader(
+                  title: const S(
+                    'Your message',
+                    'رسالتك',
+                    fr: 'Votre message',
+                    es: 'Su mensaje',
+                  ).of(context),
+                ),
+                TextField(
+                  controller: _messageController,
+                  enabled: !_sending,
+                  minLines: 5,
+                  maxLines: 10,
+                  maxLength: 1000,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: colors.surface,
+                    alignLabelWithHint: true,
+                    contentPadding: const EdgeInsets.all(AppSpacing.lg),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      borderSide: BorderSide(color: colors.border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      borderSide: BorderSide(
+                        color: Theme.of(context).colorScheme.primary,
+                        width: 1.6,
+                      ),
+                    ),
+                    disabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      borderSide: BorderSide(color: colors.border),
+                    ),
+                    hintText: const S(
+                      'e.g. My son will be picked up by his grandmother '
+                          'tomorrow — can you let the driver know?',
+                      'مثلاً: جدته هتستلمه بكرة — ممكن تبلغوا السواق؟',
+                      fr:
+                          "ex. Mon fils sera récupéré par sa grand-mère demain "
+                          "— pouvez-vous en informer le chauffeur ?",
+                      es:
+                          'p. ej. Mañana lo recogerá su abuela — ¿pueden avisar '
+                          'al conductor?',
+                    ).of(context),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                AppButton.primary(
+                  label: const S(
+                    'Send to school',
+                    'ابعت للمدرسة',
+                    fr: "Envoyer à l'école",
+                    es: 'Enviar a la escuela',
+                  ).of(context),
+                  icon: Icons.send_rounded,
+                  loading: _sending,
+                  onPressed: _hasMessage ? () => _submit(students) : null,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                InfoNotice(
+                  tone: StatusTone.warning,
+                  icon: Icons.phone_in_talk_outlined,
+                  message: const S(
+                    'For anything urgent while the bus is moving, call your '
+                        'school directly — this goes to their message queue, '
+                        'not to an alert.',
+                    'لو في حاجة مستعجلة والأتوبيس في الطريق، اتصل بالمدرسة '
+                        'على طول — الرسالة دي بتروح لقائمة رسايلهم، مش تنبيه '
+                        'عاجل.',
+                    fr:
+                        "Pour tout ce qui est urgent pendant que le bus roule, "
+                        "appelez directement votre école — ceci part dans leur "
+                        "file de messages, pas comme une alerte.",
+                    es:
+                        'Para algo urgente mientras el autobús está en marcha, '
+                        'llame directamente a su escuela — esto va a su cola de '
+                        'mensajes, no como una alerta.',
+                  ).of(context),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -398,9 +410,11 @@ class _ChildPicker extends StatelessWidget {
           "You don't have a child linked yet, so this will be sent as a "
               'general question.',
           'مفيش طفل مرتبط بحسابك لسه، فالرسالة هتتبعت كسؤال عام.',
-          fr: "Vous n'avez pas encore d'enfant relié, donc ceci sera envoyé "
+          fr:
+              "Vous n'avez pas encore d'enfant relié, donc ceci sera envoyé "
               "comme une question générale.",
-          es: 'Aún no tiene un hijo vinculado, así que esto se enviará como '
+          es:
+              'Aún no tiene un hijo vinculado, así que esto se enviará como '
               'una pregunta general.',
         ).of(context),
       );
@@ -571,7 +585,10 @@ class _TripContextFieldState extends State<_TripContextField> {
         final docs = snapshot.data?.docs ?? const [];
         SchoolTrip? trip;
         if (docs.isNotEmpty) {
-          final candidate = SchoolTrip.fromMap(docs.first.id, docs.first.data());
+          final candidate = SchoolTrip.fromMap(
+            docs.first.id,
+            docs.first.data(),
+          );
           final now = DateTime.now();
           final isToday =
               candidate.scheduledAt.year == now.year &&
@@ -613,9 +630,8 @@ class _TripContextFieldState extends State<_TripContextField> {
                 fr: "Inclure le trajet d'aujourd'hui",
                 es: 'Incluir el viaje de hoy',
               ).of(context),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
             subtitle: Text(
               label,

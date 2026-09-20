@@ -91,7 +91,8 @@ class _PendingApprovalCardState extends State<PendingApprovalCard> {
     final confirmed = await showAppConfirmDialog(
       context,
       title: action.confirmTitle ?? action.label,
-      message: action.confirmMessage ??
+      message:
+          action.confirmMessage ??
           const S(
             'Are you sure?',
             'متأكد؟',

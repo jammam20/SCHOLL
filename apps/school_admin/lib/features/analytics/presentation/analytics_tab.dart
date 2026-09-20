@@ -64,25 +64,41 @@ class AnalyticsTab extends StatelessWidget {
                         return _AnalyticsBody(
                           schoolId: schoolId,
                           trips: (tripsSnapshot.data?.docs ?? const [])
-                              .map((doc) => SchoolTrip.fromMap(doc.id, doc.data()))
+                              .map(
+                                (doc) => SchoolTrip.fromMap(doc.id, doc.data()),
+                              )
                               .toList(),
-                          activeStudentCount: (studentsSnapshot.data?.docs ?? const [])
-                              .where((doc) => doc.data()['isActive'] == true)
-                              .length,
-                          studentRouteIds: (studentsSnapshot.data?.docs ?? const [])
-                              .where((doc) => doc.data()['isActive'] == true)
-                              .map((doc) => doc.data()['routeId'] as String?)
-                              .whereType<String>()
-                              .where((id) => id.isNotEmpty)
-                              .toList(),
-                          driverStatuses: (driversSnapshot.data?.docs ?? const [])
-                              .map((doc) => doc.data()['status'] as String? ?? 'pending')
-                              .toList(),
+                          activeStudentCount:
+                              (studentsSnapshot.data?.docs ?? const [])
+                                  .where(
+                                    (doc) => doc.data()['isActive'] == true,
+                                  )
+                                  .length,
+                          studentRouteIds:
+                              (studentsSnapshot.data?.docs ?? const [])
+                                  .where(
+                                    (doc) => doc.data()['isActive'] == true,
+                                  )
+                                  .map(
+                                    (doc) => doc.data()['routeId'] as String?,
+                                  )
+                                  .whereType<String>()
+                                  .where((id) => id.isNotEmpty)
+                                  .toList(),
+                          driverStatuses:
+                              (driversSnapshot.data?.docs ?? const [])
+                                  .map(
+                                    (doc) =>
+                                        doc.data()['status'] as String? ??
+                                        'pending',
+                                  )
+                                  .toList(),
                           activeBusCount: (busesSnapshot.data?.docs ?? const [])
                               .where((doc) => doc.data()['isActive'] == true)
                               .length,
                           routeNames: {
-                            for (final doc in routesSnapshot.data?.docs ?? const [])
+                            for (final doc
+                                in routesSnapshot.data?.docs ?? const [])
                               doc.id: (doc.data()['name'] as String?) ?? doc.id,
                           },
                         );
@@ -235,7 +251,10 @@ class _AnalyticsBody extends StatelessWidget {
               es: 'Alumnos por ruta',
             ).of(context),
           ),
-          _StudentsPerRouteChart(routeIds: studentRouteIds, routeNames: routeNames),
+          _StudentsPerRouteChart(
+            routeIds: studentRouteIds,
+            routeNames: routeNames,
+          ),
           const SizedBox(height: AppSpacing.xl2),
           SectionHeader(
             title: const S(
@@ -414,8 +433,11 @@ class _WeeklyVolumeChart extends StatelessWidget {
     final today = DateTime.now();
     final days = List.generate(
       7,
-      (index) => DateTime(today.year, today.month, today.day)
-          .subtract(Duration(days: 6 - index)),
+      (index) => DateTime(
+        today.year,
+        today.month,
+        today.day,
+      ).subtract(Duration(days: 6 - index)),
     );
 
     final countsByDay = [
@@ -460,7 +482,15 @@ class _WeeklyVolumeChart extends StatelessWidget {
                   if (index < 0 || index >= days.length) {
                     return const SizedBox.shrink();
                   }
-                  const weekdayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+                  const weekdayLabels = [
+                    'Mon',
+                    'Tue',
+                    'Wed',
+                    'Thu',
+                    'Fri',
+                    'Sat',
+                    'Sun',
+                  ];
                   return Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
@@ -493,7 +523,10 @@ class _WeeklyVolumeChart extends StatelessWidget {
 }
 
 class _StudentsPerRouteChart extends StatelessWidget {
-  const _StudentsPerRouteChart({required this.routeIds, required this.routeNames});
+  const _StudentsPerRouteChart({
+    required this.routeIds,
+    required this.routeNames,
+  });
 
   final List<String> routeIds;
   final Map<String, String> routeNames;
@@ -542,12 +575,17 @@ class _StudentsPerRouteChart extends StatelessWidget {
                     child: LinearProgressIndicator(
                       value: entry.value / maxCount,
                       minHeight: 14,
-                      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      backgroundColor: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest,
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text('${entry.value}', style: Theme.of(context).textTheme.labelMedium),
+                Text(
+                  '${entry.value}',
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
               ],
             ),
           ),

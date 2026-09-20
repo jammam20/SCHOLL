@@ -57,7 +57,11 @@ const _maxContentWidth = 980.0;
 /// and a badge on a bell is exactly as discoverable as a nav item without
 /// spending a permanent slot on a log.
 class ParentHomePage extends StatefulWidget {
-  const ParentHomePage({super.key, required this.user, required this.onSignOut});
+  const ParentHomePage({
+    super.key,
+    required this.user,
+    required this.onSignOut,
+  });
 
   final AppUser user;
   final VoidCallback onSignOut;
@@ -102,8 +106,7 @@ class _ParentHomePageState extends State<ParentHomePage> {
       'school_message' || 'parent_message' => _messagesIndex,
       'community_post_hidden' ||
       'community_report_resolved' ||
-      'community_admin_replied' =>
-        _communityIndex,
+      'community_admin_replied' => _communityIndex,
       _ => _homeIndex,
     };
     setState(() => _index = target);
@@ -359,7 +362,9 @@ class _HomeTabState extends State<_HomeTab> {
 
           // One child is always their own focus — there is nothing to
           // switch between, and no reason to make them tap to see the map.
-          final focused = students.length == 1 ? students.single.id : selectedId;
+          final focused = students.length == 1
+              ? students.single.id
+              : selectedId;
           final visible = focused == null
               ? students
               : students.where((s) => s.id == focused).toList();
@@ -372,8 +377,7 @@ class _HomeTabState extends State<_HomeTab> {
                   ChildSwitcher(
                     students: students,
                     selectedStudentId: selectedId,
-                    onSelected: (id) =>
-                        setState(() => _selectedStudentId = id),
+                    onSelected: (id) => setState(() => _selectedStudentId = id),
                   ),
                 Expanded(
                   // Reserves real layout space for the floating "Add child"
@@ -513,9 +517,12 @@ class _HomeTabState extends State<_HomeTab> {
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, controller.text),
             child: Text(
-              const S('Add', 'إضافة', fr: 'Ajouter', es: 'Agregar').of(
-                dialogContext,
-              ),
+              const S(
+                'Add',
+                'إضافة',
+                fr: 'Ajouter',
+                es: 'Agregar',
+              ).of(dialogContext),
             ),
           ),
         ],
@@ -615,9 +622,7 @@ class _NotificationsBell extends StatelessWidget {
           ).of(context),
           onPressed: () => Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) => NotificationsInboxPage(uid: uid),
-            ),
+            MaterialPageRoute(builder: (_) => NotificationsInboxPage(uid: uid)),
           ),
           icon: unread > 0
               ? Badge.count(

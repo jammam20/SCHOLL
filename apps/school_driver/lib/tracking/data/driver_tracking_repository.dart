@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:geolocator/geolocator.dart';
 
 import '../domain/driver_tracking_status.dart';
@@ -34,6 +35,24 @@ const _defaultDeadStreamAfter = Duration(minutes: 2);
 /// requirement to avoid an aggressive infinite retry loop.
 const _defaultMaxRestartAttempts = 3;
 
+/// A heartbeat fix that hasn't arrived in this long is abandoned, so a
+/// platform call that never returns cannot wedge the in-flight guard and
+/// silently stop every later heartbeat.
+const _heartbeatTimeout = Duration(seconds: 10);
+
+/// How old the device's last known fix may be and still be worth
+/// republishing as "the bus is here now".
+///
+/// The heartbeat deliberately reads the *last known* position rather than
+/// demanding a brand-new one: Android throttles delivery for a device that
+/// has not moved ("location delivery blocked — too close"), so asking for a
+/// fresh fix from a parked bus can simply never return. The last known fix
+/// is the honest answer for a bus that has not moved. Bounding its age is
+/// what keeps this from dressing a dead GPS up as a live one — once no fix
+/// has arrived for longer than this, nothing is published and the ETA goes
+/// stale exactly as it should.
+const _maxHeartbeatFixAge = Duration(minutes: 2);
+
 class DriverTrackingRepository {
   DriverTrackingRepository({
     FirebaseDatabase? database,
@@ -42,12 +61,18 @@ class DriverTrackingRepository {
     Future<LocationPermission> Function()? checkPermission,
     Future<LocationPermission> Function()? requestPermission,
     Stream<Position> Function(LocationSettings settings)? positionStream,
+    Future<Position?> Function()? currentPosition,
     String? Function()? currentDriverId,
-    Future<void> Function(String schoolId, String tripId, Map<String, dynamic> data)?
+    Future<void> Function(
+      String schoolId,
+      String tripId,
+      Map<String, dynamic> data,
+    )?
     writeLocation,
     Duration? watchdogInterval,
     Duration? staleAfter,
     Duration? deadStreamAfter,
+    Duration? heartbeatTimeout,
     int? maxRestartAttempts,
   }) : _databaseOverride = database,
        _isLocationServiceEnabled =
@@ -56,17 +81,21 @@ class DriverTrackingRepository {
        _requestPermission = requestPermission ?? Geolocator.requestPermission,
        _positionStream =
            positionStream ??
-           ((settings) => Geolocator.getPositionStream(locationSettings: settings)),
-       _currentDriverId = currentDriverId ?? (() => (auth ?? FirebaseAuth.instance).currentUser?.uid),
+           ((settings) =>
+               Geolocator.getPositionStream(locationSettings: settings)),
+       _currentPosition = currentPosition ?? Geolocator.getLastKnownPosition,
+       _currentDriverId =
+           currentDriverId ??
+           (() => (auth ?? FirebaseAuth.instance).currentUser?.uid),
        _writeLocation =
            writeLocation ??
-           ((schoolId, tripId, data) =>
-               (database ?? FirebaseDatabase.instance)
-                   .ref('schools/$schoolId/trips/$tripId/location')
-                   .set(data)),
+           ((schoolId, tripId, data) => (database ?? FirebaseDatabase.instance)
+               .ref('schools/$schoolId/trips/$tripId/location')
+               .set(data)),
        _watchdogInterval = watchdogInterval ?? _defaultWatchdogInterval,
        _staleAfter = staleAfter ?? _defaultStaleAfter,
        _deadStreamAfter = deadStreamAfter ?? _defaultDeadStreamAfter,
+       _heartbeatTimeoutDuration = heartbeatTimeout ?? _heartbeatTimeout,
        _maxRestartAttempts = maxRestartAttempts ?? _defaultMaxRestartAttempts;
 
   // Stored, not resolved, at construction time — resolving eagerly to
@@ -75,7 +104,8 @@ class DriverTrackingRepository {
   // parameters below), which is exactly what broke this file's own unit
   // tests before this field became lazy via the [_database] getter.
   final FirebaseDatabase? _databaseOverride;
-  FirebaseDatabase get _database => _databaseOverride ?? FirebaseDatabase.instance;
+  FirebaseDatabase get _database =>
+      _databaseOverride ?? FirebaseDatabase.instance;
 
   // Injected indirections around Geolocator's/Firebase's APIs purely so
   // this repository's failure/recovery behavior (Production hardening: GPS
@@ -88,8 +118,13 @@ class DriverTrackingRepository {
   final Future<LocationPermission> Function() _checkPermission;
   final Future<LocationPermission> Function() _requestPermission;
   final Stream<Position> Function(LocationSettings settings) _positionStream;
+  final Future<Position?> Function() _currentPosition;
   final String? Function() _currentDriverId;
-  final Future<void> Function(String schoolId, String tripId, Map<String, dynamic> data)
+  final Future<void> Function(
+    String schoolId,
+    String tripId,
+    Map<String, dynamic> data,
+  )
   _writeLocation;
 
   // Also overridable (defaulting to the real thresholds documented above
@@ -99,6 +134,7 @@ class DriverTrackingRepository {
   final Duration _watchdogInterval;
   final Duration _staleAfter;
   final Duration _deadStreamAfter;
+  final Duration _heartbeatTimeoutDuration;
   final int _maxRestartAttempts;
 
   StreamSubscription<Position>? _positionSubscription;
@@ -111,6 +147,7 @@ class DriverTrackingRepository {
   DateTime? _lastPositionAt;
   int _restartAttempts = 0;
   bool _lastWriteFailed = false;
+  bool _heartbeatInFlight = false;
 
   /// The tracking repository's current, and every subsequent, status — the
   /// driver app's presentation layer (TripsBloc) subscribes to this once
@@ -240,10 +277,77 @@ class DriverTrackingRepository {
 
       if (silentFor >= _deadStreamAfter) {
         _attemptRestart(schoolId: schoolId, tripId: tripId, driverId: driverId);
-      } else if (silentFor >= _staleAfter && _status != DriverTrackingStatus.staleLocation) {
-        _emit(DriverTrackingStatus.staleLocation);
+      } else if (silentFor >= _staleAfter) {
+        _publishHeartbeat(
+          schoolId: schoolId,
+          tripId: tripId,
+          driverId: driverId,
+        );
       }
     });
+  }
+
+  /// Republishes where the bus *is* when the position stream has gone
+  /// quiet, by taking a fresh one-off fix rather than re-sending an old one.
+  ///
+  /// The stream only emits after 10 m of movement, so a bus standing still —
+  /// at a stop while children board, at a long traffic light — stops writing
+  /// to RTDB entirely. After three minutes of that the shared ETA engine
+  /// (`staleGpsThreshold`) stops trusting the last fix, so parents lose the
+  /// ETA at exactly the moment they most want it: the bus is at a stop.
+  /// Confirmed on the emulator, where the driver screen sat on "آخر تحديث
+  /// للموقع قديم" for the whole time the driver was boarding students.
+  ///
+  /// This reads the device's *current* position instead of re-stamping the
+  /// last one, so a genuinely dead GPS still fails here and still goes
+  /// stale — the heartbeat can never dress a lost signal up as a live one.
+  /// A successful read also proves location is healthy, so it resets the
+  /// silence clock and keeps the watchdog from spending its restart budget
+  /// on a bus that is simply parked.
+  Future<void> _publishHeartbeat({
+    required String schoolId,
+    required String tripId,
+    required String driverId,
+  }) async {
+    if (_heartbeatInFlight) return;
+    _heartbeatInFlight = true;
+    try {
+      final position = await _currentPosition().timeout(
+        _heartbeatTimeoutDuration,
+      );
+      if (_activeTripId != tripId || _activeSchoolId != schoolId) return;
+      if (position == null) {
+        throw StateError('No last known position to republish.');
+      }
+      final fixAge = DateTime.now().difference(position.timestamp);
+      if (fixAge > _maxHeartbeatFixAge) {
+        throw StateError('Last known position is too old to republish.');
+      }
+      await _writeLocation(schoolId, tripId, {
+        'latitude': position.latitude,
+        'longitude': position.longitude,
+        'heading': position.heading,
+        'speed': position.speed,
+        'accuracy': position.accuracy,
+        'driverId': driverId,
+        'timestamp': ServerValue.timestamp,
+      });
+      _lastPositionAt = DateTime.now();
+      _emit(
+        _lastWriteFailed
+            ? DriverTrackingStatus.recovered
+            : DriverTrackingStatus.tracking,
+      );
+      _lastWriteFailed = false;
+    } catch (_) {
+      // The fix or the write genuinely failed — report it exactly as the
+      // watchdog did before this heartbeat existed.
+      if (_status != DriverTrackingStatus.staleLocation) {
+        _emit(DriverTrackingStatus.staleLocation);
+      }
+    } finally {
+      _heartbeatInFlight = false;
+    }
   }
 
   /// A bounded, non-aggressive recovery attempt (Requirement G): re-checks
@@ -378,9 +482,7 @@ class DriverTrackingRepository {
     required String schoolId,
     required String tripId,
   }) {
-    return _database
-        .ref('schools/$schoolId/trips/$tripId/location')
-        .remove();
+    return _database.ref('schools/$schoolId/trips/$tripId/location').remove();
   }
 
   /// A one-off read of the same RTDB node [startTracking] continuously

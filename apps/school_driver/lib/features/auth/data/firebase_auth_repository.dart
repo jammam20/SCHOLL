@@ -36,14 +36,18 @@ AuthFailureCode authFailureCodeFor(Object error) {
 }
 
 class FirebaseAuthRepository {
-  FirebaseAuthRepository({
-    FirebaseAuth? auth,
-    FirebaseFirestore? firestore,
-  })  : _auth = auth ?? FirebaseAuth.instance,
-        _firestore = firestore ?? FirebaseFirestore.instance;
+  FirebaseAuthRepository({FirebaseAuth? auth, FirebaseFirestore? firestore})
+    : _auth = auth ?? FirebaseAuth.instance,
+      _firestore = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
+
+  /// Whether Firebase Auth still holds a session on this device right now
+  /// — a plain synchronous check, used by [AuthCubit] to tell a genuine
+  /// `watchUser()` failure apart from a stream error that is just this
+  /// device's own sign-out finishing (see `authStateForStreamError`).
+  bool get isSignedIn => _auth.currentUser != null;
 
   Stream<AppUser?> watchUser() {
     return _auth.authStateChanges().asyncExpand((user) {
@@ -56,67 +60,56 @@ class FirebaseAuthRepository {
           .doc(user.uid)
           .snapshots()
           .asyncExpand((userSnapshot) {
-        if (!userSnapshot.exists) {
-          return Stream<AppUser?>.value(null);
-        }
+            if (!userSnapshot.exists) {
+              return Stream<AppUser?>.value(null);
+            }
 
-        final userData = userSnapshot.data();
+            final userData = userSnapshot.data();
 
-        if (userData == null) {
-          return Stream<AppUser?>.value(null);
-        }
+            if (userData == null) {
+              return Stream<AppUser?>.value(null);
+            }
 
-        final schoolId = userData['schoolId'] as String?;
+            final schoolId = userData['schoolId'] as String?;
 
-        if (schoolId == null || schoolId.isEmpty) {
-          return Stream<AppUser?>.value(null);
-        }
+            if (schoolId == null || schoolId.isEmpty) {
+              return Stream<AppUser?>.value(null);
+            }
 
-        return _firestore
-            .collection('schools')
-            .doc(schoolId)
-            .collection('members')
-            .doc(user.uid)
-            .snapshots()
-            .map((memberSnapshot) {
-          if (!memberSnapshot.exists) {
-            return null;
-          }
+            return _firestore
+                .collection('schools')
+                .doc(schoolId)
+                .collection('members')
+                .doc(user.uid)
+                .snapshots()
+                .map((memberSnapshot) {
+                  if (!memberSnapshot.exists) {
+                    return null;
+                  }
 
-          final memberData = memberSnapshot.data();
+                  final memberData = memberSnapshot.data();
 
-          if (memberData == null) {
-            return null;
-          }
+                  if (memberData == null) {
+                    return null;
+                  }
 
-          final member = SchoolMember.fromMap(
-            user.uid,
-            memberData,
-          );
+                  final member = SchoolMember.fromMap(user.uid, memberData);
 
-          return AppUser.fromMap(
-            user.uid,
-            {
-              ...userData,
-              'schoolId': member.schoolId,
-              'role': member.role.value,
-              'isActive': member.isActive,
-              'approved':
-              member.status == MembershipStatus.approved,
-              'membershipStatus':
-              member.status.value,
-              'rejectionReason': member.rejectionReason,
-            },
-          );
-        });
-      });
+                  return AppUser.fromMap(user.uid, {
+                    ...userData,
+                    'schoolId': member.schoolId,
+                    'role': member.role.value,
+                    'isActive': member.isActive,
+                    'approved': member.status == MembershipStatus.approved,
+                    'membershipStatus': member.status.value,
+                    'rejectionReason': member.rejectionReason,
+                  });
+                });
+          });
     });
   }
 
-  Future<void> signIn(
-      String email,
-      String password,
-      ) {
+  Future<void> signIn(String email, String password) {
     return _auth.signInWithEmailAndPassword(
       email: email.trim(),
       password: password,
@@ -139,7 +132,10 @@ class FirebaseAuthRepository {
     final user = _auth.currentUser;
     if (user == null) return null;
 
-    final userSnapshot = await _firestore.collection('users').doc(user.uid).get();
+    final userSnapshot = await _firestore
+        .collection('users')
+        .doc(user.uid)
+        .get();
     if (!userSnapshot.exists) return null;
     final userData = userSnapshot.data();
     if (userData == null) return null;

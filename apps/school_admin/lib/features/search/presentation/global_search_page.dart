@@ -70,7 +70,8 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
         _error = const S(
           "Couldn't search right now — check your connection.",
           'معرفناش ندور دلوقتي — اتأكد من الاتصال.',
-          fr: 'Impossible de rechercher pour le moment — vérifiez votre '
+          fr:
+              'Impossible de rechercher pour le moment — vérifiez votre '
               'connexion.',
           es: 'No se pudo buscar en este momento — comprueba tu conexión.',
         ).of(context);
@@ -140,38 +141,39 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
     SearchResultKind.route => Icons.route_outlined,
   };
 
-  String _kindLabel(BuildContext context, SearchResultKind kind) => switch (kind) {
-    SearchResultKind.student => const S(
-      'Student',
-      'طالب',
-      fr: 'Élève',
-      es: 'Alumno',
-    ).of(context),
-    SearchResultKind.parent => const S(
-      'Parent',
-      'ولي أمر',
-      fr: 'Parent',
-      es: 'Familiar',
-    ).of(context),
-    SearchResultKind.driver => const S(
-      'Driver',
-      'سائق',
-      fr: 'Chauffeur',
-      es: 'Conductor',
-    ).of(context),
-    SearchResultKind.bus => const S(
-      'Bus',
-      'أتوبيس',
-      fr: 'Bus',
-      es: 'Autobús',
-    ).of(context),
-    SearchResultKind.route => const S(
-      'Route',
-      'خط سير',
-      fr: 'Itinéraire',
-      es: 'Ruta',
-    ).of(context),
-  };
+  String _kindLabel(BuildContext context, SearchResultKind kind) =>
+      switch (kind) {
+        SearchResultKind.student => const S(
+          'Student',
+          'طالب',
+          fr: 'Élève',
+          es: 'Alumno',
+        ).of(context),
+        SearchResultKind.parent => const S(
+          'Parent',
+          'ولي أمر',
+          fr: 'Parent',
+          es: 'Familiar',
+        ).of(context),
+        SearchResultKind.driver => const S(
+          'Driver',
+          'سائق',
+          fr: 'Chauffeur',
+          es: 'Conductor',
+        ).of(context),
+        SearchResultKind.bus => const S(
+          'Bus',
+          'أتوبيس',
+          fr: 'Bus',
+          es: 'Autobús',
+        ).of(context),
+        SearchResultKind.route => const S(
+          'Route',
+          'خط سير',
+          fr: 'Itinéraire',
+          es: 'Ruta',
+        ).of(context),
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -187,9 +189,11 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
             hintText: const S(
               'Search students, parents, drivers, buses, routes…',
               'دور على طلاب، أولياء أمور، سائقين، أتوبيسات، خطوط…',
-              fr: 'Rechercher des élèves, parents, chauffeurs, bus, '
+              fr:
+                  'Rechercher des élèves, parents, chauffeurs, bus, '
                   'itinéraires…',
-              es: 'Buscar alumnos, familias, conductores, autobuses, '
+              es:
+                  'Buscar alumnos, familias, conductores, autobuses, '
                   'rutas…',
             ).of(context),
             border: InputBorder.none,
@@ -197,87 +201,97 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
           onChanged: _onChanged,
         ),
       ),
-      body: Builder(
-        builder: (context) {
-          if (_controller.text.trim().isEmpty) {
-            return EmptyStateView(
-              icon: Icons.search,
-              title: const S(
-                'Search your whole school',
-                'دور في مدرستك كلها',
-                fr: 'Recherchez dans toute votre école',
-                es: 'Busca en todo tu colegio',
-              ).of(context),
-              message: const S(
-                'Matches names from the start — try the first few letters '
-                    'of a student, parent, driver, bus or route.',
-                'بيدور من أول الاسم — جرب أول كام حرف من اسم طالب أو ولي '
-                    'أمر أو سائق أو أتوبيس أو خط.',
-                fr: "Cherche à partir du début du nom — essayez les "
-                    "premières lettres d'un élève, parent, chauffeur, bus "
-                    'ou itinéraire.',
-                es: 'Busca coincidencias desde el inicio del nombre — '
-                    'prueba con las primeras letras de un alumno, '
-                    'familiar, conductor, autobús o ruta.',
-              ).of(context),
-            );
-          }
-          if (_loading) {
-            return ListView.builder(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              itemCount: 5,
-              itemBuilder: (_, _) => const AppSkeletonListTile(),
-            );
-          }
-          if (_error != null) {
-            return ErrorStateView(
-              message: _error,
-              onRetry: () => _search(_controller.text),
-            );
-          }
-          final results = _results ?? const [];
-          if (results.isEmpty) {
-            return EmptyStateView(
-              icon: Icons.search_off,
-              title: const S(
-                'No matches',
-                'مفيش نتايج',
-                fr: 'Aucun résultat',
-                es: 'Sin resultados',
-              ).of(context),
-              message: const S(
-                'Nothing starts with that — search matches from the '
-                    'beginning of a name.',
-                'مفيش حاجة بتبدأ بكده — البحث بيدور من أول الاسم.',
-                fr: 'Rien ne commence par ça — la recherche compare à '
-                    "partir du début du nom.",
-                es: 'Nada empieza así — la búsqueda encuentra '
-                    'coincidencias desde el inicio del nombre.',
-              ).of(context),
-            );
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-            itemCount: results.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final result = results[index];
-              return ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: colors.surfaceElevated,
-                  child: Icon(_iconFor(result.kind), color: colors.textSecondary),
-                ),
-                title: Text(result.title),
-                subtitle: Text(
-                  result.subtitle == null
-                      ? _kindLabel(context, result.kind)
-                      : '${_kindLabel(context, result.kind)} · ${result.subtitle}',
-                ),
-                onTap: () => _openResult(result),
+      body: SafeArea(
+        top: false,
+        child: Builder(
+          builder: (context) {
+            if (_controller.text.trim().isEmpty) {
+              return EmptyStateView(
+                icon: Icons.search,
+                title: const S(
+                  'Search your whole school',
+                  'دور في مدرستك كلها',
+                  fr: 'Recherchez dans toute votre école',
+                  es: 'Busca en todo tu colegio',
+                ).of(context),
+                message: const S(
+                  'Matches names from the start — try the first few letters '
+                      'of a student, parent, driver, bus or route.',
+                  'بيدور من أول الاسم — جرب أول كام حرف من اسم طالب أو ولي '
+                      'أمر أو سائق أو أتوبيس أو خط.',
+                  fr:
+                      "Cherche à partir du début du nom — essayez les "
+                      "premières lettres d'un élève, parent, chauffeur, bus "
+                      'ou itinéraire.',
+                  es:
+                      'Busca coincidencias desde el inicio del nombre — '
+                      'prueba con las primeras letras de un alumno, '
+                      'familiar, conductor, autobús o ruta.',
+                ).of(context),
               );
-            },
-          );
-        },
+            }
+            if (_loading) {
+              return ListView.builder(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                itemCount: 5,
+                itemBuilder: (_, _) => const AppSkeletonListTile(),
+              );
+            }
+            if (_error != null) {
+              return ErrorStateView(
+                message: _error,
+                onRetry: () => _search(_controller.text),
+              );
+            }
+            final results = _results ?? const [];
+            if (results.isEmpty) {
+              return EmptyStateView(
+                icon: Icons.search_off,
+                title: const S(
+                  'No matches',
+                  'مفيش نتايج',
+                  fr: 'Aucun résultat',
+                  es: 'Sin resultados',
+                ).of(context),
+                message: const S(
+                  'Nothing starts with that — search matches from the '
+                      'beginning of a name.',
+                  'مفيش حاجة بتبدأ بكده — البحث بيدور من أول الاسم.',
+                  fr:
+                      'Rien ne commence par ça — la recherche compare à '
+                      "partir du début du nom.",
+                  es:
+                      'Nada empieza así — la búsqueda encuentra '
+                      'coincidencias desde el inicio del nombre.',
+                ).of(context),
+              );
+            }
+            return ListView.separated(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+              itemCount: results.length,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final result = results[index];
+                return ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: colors.surfaceElevated,
+                    child: Icon(
+                      _iconFor(result.kind),
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  title: Text(result.title),
+                  subtitle: Text(
+                    result.subtitle == null
+                        ? _kindLabel(context, result.kind)
+                        : '${_kindLabel(context, result.kind)} · ${result.subtitle}',
+                  ),
+                  onTap: () => _openResult(result),
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }

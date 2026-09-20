@@ -86,13 +86,25 @@ class _PostComposerPageState extends State<PostComposerPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(const S('New post', 'منشور جديد', fr: 'Nouvelle publication', es: 'Nueva publicación').of(context)),
+        title: Text(
+          const S(
+            'New post',
+            'منشور جديد',
+            fr: 'Nouvelle publication',
+            es: 'Nueva publicación',
+          ).of(context),
+        ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: AppSpacing.md),
             child: Center(
               child: AppButton.primary(
-                label: const S('Post', 'نشر', fr: 'Publier', es: 'Publicar').of(context),
+                label: const S(
+                  'Post',
+                  'نشر',
+                  fr: 'Publier',
+                  es: 'Publicar',
+                ).of(context),
                 loading: _submitting,
                 onPressed: _contentValid ? _submit : null,
               ),
@@ -100,101 +112,110 @@ class _PostComposerPageState extends State<PostComposerPage> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        children: [
-          Text(
-            const S(
-              'Your identity is anonymous to other parents',
-              'هويتك مجهولة بالنسبة لباقي أولياء الأمور',
-              fr: 'Votre identité est anonyme pour les autres parents',
-              es: 'Su identidad es anónima para los demás padres',
-            ).of(context),
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: colors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Text(
-            const S('Category', 'التصنيف', fr: 'Catégorie', es: 'Categoría').of(context).toUpperCase(),
-            style: Theme.of(
-              context,
-            ).textTheme.labelSmall?.copyWith(color: colors.textSecondary),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final category in CommunityPostCategory.values)
-                ChoiceChip(
-                  label: Text(
-                    '${CommunityCategoryUi.of(category).emoji} '
-                    '${CommunityCategoryUi.of(category).label(context)}',
-                  ),
-                  selected: _category == category,
-                  onSelected: (_) => setState(() => _category = category),
-                ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          Text(
-            const S(
-              'What happened?',
-              'حصل إيه؟',
-              fr: "Que s'est-il passé ?",
-              es: '¿Qué pasó?',
-            ).of(context).toUpperCase(),
-            style: Theme.of(
-              context,
-            ).textTheme.labelSmall?.copyWith(color: colors.textSecondary),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          TextField(
-            controller: _controller,
-            maxLines: 6,
-            minLines: 4,
-            autofocus: true,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              hintText: const S(
-                'Share a problem, a question, a suggestion…',
-                'شارك مشكلة أو سؤال أو اقتراح…',
-                fr: 'Partagez un problème, une question, une suggestion…',
-                es: 'Comparta un problema, una pregunta, una sugerencia…',
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          children: [
+            Text(
+              const S(
+                'Your identity is anonymous to other parents',
+                'هويتك مجهولة بالنسبة لباقي أولياء الأمور',
+                fr: 'Votre identité est anonyme pour les autres parents',
+                es: 'Su identidad es anónima para los demás padres',
               ).of(context),
-              errorText: overLimit
-                  ? const S(
-                      'Too long — please shorten it.',
-                      'طويل أوي — اختصره من فضلك.',
-                      fr: 'Trop long — veuillez le raccourcir.',
-                      es: 'Demasiado largo — por favor acórtelo.',
-                    ).of(context)
-                  : null,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: colors.textSecondary),
             ),
-          ),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: Text(
-              '$length/$_maxContentLength',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: overLimit ? colors.error : colors.textMuted,
-              ),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              const S(
+                'Category',
+                'التصنيف',
+                fr: 'Catégorie',
+                es: 'Categoría',
+              ).of(context).toUpperCase(),
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: colors.textSecondary),
             ),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: AppSpacing.md),
-            Row(
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                Icon(Icons.error_outline_rounded, color: colors.error, size: 18),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(_error!, style: TextStyle(color: colors.error)),
-                ),
+                for (final category in CommunityPostCategory.values)
+                  AppChoiceChip(
+                    label: Text(
+                      '${CommunityCategoryUi.of(category).emoji} '
+                      '${CommunityCategoryUi.of(category).label(context)}',
+                    ),
+                    selected: _category == category,
+                    onSelected: (_) => setState(() => _category = category),
+                  ),
               ],
             ),
+            const SizedBox(height: AppSpacing.xl),
+            Text(
+              const S(
+                'What happened?',
+                'حصل إيه؟',
+                fr: "Que s'est-il passé ?",
+                es: '¿Qué pasó?',
+              ).of(context).toUpperCase(),
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: colors.textSecondary),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            TextField(
+              controller: _controller,
+              maxLines: 6,
+              minLines: 4,
+              autofocus: true,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: const S(
+                  'Share a problem, a question, a suggestion…',
+                  'شارك مشكلة أو سؤال أو اقتراح…',
+                  fr: 'Partagez un problème, une question, une suggestion…',
+                  es: 'Comparta un problema, una pregunta, una sugerencia…',
+                ).of(context),
+                errorText: overLimit
+                    ? const S(
+                        'Too long — please shorten it.',
+                        'طويل أوي — اختصره من فضلك.',
+                        fr: 'Trop long — veuillez le raccourcir.',
+                        es: 'Demasiado largo — por favor acórtelo.',
+                      ).of(context)
+                    : null,
+              ),
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Text(
+                '$length/$_maxContentLength',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: overLimit ? colors.error : colors.textMuted,
+                ),
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  Icon(
+                    Icons.error_outline_rounded,
+                    color: colors.error,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(_error!, style: TextStyle(color: colors.error)),
+                  ),
+                ],
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

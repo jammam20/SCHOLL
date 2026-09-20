@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:school_shared/school_shared.dart';
 
+import '../../../design/driver_design.dart';
+
 /// Privacy policy and terms of use — required by app stores, and by basic
 /// fairness given this app handles children's location and contact data.
 /// Written to describe exactly what this app actually does (see the repos
@@ -20,11 +22,23 @@ class LegalPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          const S('Privacy & Terms', 'الخصوصية والشروط', fr: 'Confidentialité et conditions', es: 'Privacidad y términos').of(context),
+          const S(
+            'Privacy & Terms',
+            'الخصوصية والشروط',
+            fr: 'Confidentialité et conditions',
+            es: 'Privacidad y términos',
+          ).of(context),
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.xl),
+        // No bottom bar on this page to already clear the gesture-nav
+        // inset — the last section otherwise ends flush with it.
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.xl,
+          AppSpacing.xl,
+          AppSpacing.xl,
+          AppSpacing.xl + MediaQuery.viewPaddingOf(context).bottom,
+        ),
         children: _sections(context),
       ),
     );
@@ -176,25 +190,24 @@ class _Section extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.appColors;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: colors.border),
-      ),
+    // The same card every other screen uses, rather than this page's own
+    // hand-rolled copy of it.
+    return DriverSurface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: theme.textTheme.titleLarge?.copyWith(color: colors.textPrimary),
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: colors.textPrimary,
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             body,
-            style: theme.textTheme.bodyLarge?.copyWith(color: colors.textSecondary),
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: colors.textSecondary,
+            ),
           ),
         ],
       ),

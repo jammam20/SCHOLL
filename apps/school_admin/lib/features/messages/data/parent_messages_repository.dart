@@ -20,8 +20,9 @@ class ParentMessagesRepository {
           .map((doc) => ParentRequest.fromMap(doc.id, doc.data()))
           .toList();
       requests.sort(
-        (a, b) => (b.lastMessageAt ?? b.createdAt)
-            .compareTo(a.lastMessageAt ?? a.createdAt),
+        (a, b) => (b.lastMessageAt ?? b.createdAt).compareTo(
+          a.lastMessageAt ?? a.createdAt,
+        ),
       );
       return requests;
     });
@@ -84,9 +85,9 @@ class ParentMessagesRepository {
     required String schoolId,
     required String requestId,
   }) {
-    return _requests(schoolId).doc(requestId).update({
-      'status': ParentRequestStatus.closed.value,
-    });
+    return _requests(schoolId)
+        .doc(requestId)
+        .update({'status': ParentRequestStatus.closed.value});
   }
 
   /// The parent's own still-open thread with this school, if one already
@@ -107,7 +108,9 @@ class ParentMessagesRepository {
         .map((doc) => ParentRequest.fromMap(doc.id, doc.data()))
         .toList();
     requests.sort(
-      (a, b) => (b.lastMessageAt ?? b.createdAt).compareTo(a.lastMessageAt ?? a.createdAt),
+      (a, b) => (b.lastMessageAt ?? b.createdAt).compareTo(
+        a.lastMessageAt ?? a.createdAt,
+      ),
     );
     return requests.first;
   }

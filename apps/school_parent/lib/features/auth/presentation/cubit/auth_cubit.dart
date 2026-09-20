@@ -18,7 +18,11 @@ final class AuthLoading extends AuthState {
 final class AuthSignedOut extends AuthState {
   const AuthSignedOut({this.message});
 
-  final String? message;
+  /// Kept as an [S] rather than a resolved `String`: a Cubit has no
+  /// `BuildContext` to localize against, so resolving here would pin every
+  /// sign-in failure to English no matter what language the parent picked.
+  /// The UI calls `.of(context)` when it renders.
+  final S? message;
 }
 
 final class AuthPendingApproval extends AuthState {
@@ -55,7 +59,14 @@ AuthState resolveAuthState(AppUser user) {
   // a *different* role (driver/admin/staff) must never reach AuthSignedIn
   // here, or AuthPage would hand them the parent home shell.
   if (user.role != UserRole.parent) {
-    return const AuthSignedOut(message: 'This account is not a parent account.');
+    return const AuthSignedOut(
+      message: S(
+        'This account is not a parent account.',
+        'الحساب ده مش حساب ولي أمر.',
+        fr: "Ce compte n'est pas un compte de parent.",
+        es: 'Esta cuenta no es una cuenta de padre o madre.',
+      ),
+    );
   }
 
   // See the admin app's resolveAuthState for why order matters here: every
@@ -67,7 +78,14 @@ AuthState resolveAuthState(AppUser user) {
   if (user.isDisabled) return AuthDisabled(user);
 
   if (!user.canAccessApp) {
-    return const AuthSignedOut(message: 'Your account is not authorized.');
+    return const AuthSignedOut(
+      message: S(
+        'Your account is not authorized.',
+        'حسابك مش مصرّح له.',
+        fr: "Votre compte n'est pas autorisé.",
+        es: 'Su cuenta no está autorizada.',
+      ),
+    );
   }
 
   return AuthSignedIn(user);
@@ -86,7 +104,12 @@ class AuthCubit extends Cubit<AuthState> with WidgetsBindingObserver {
       onError: (error, stackTrace) {
         emit(
           const AuthSignedOut(
-            message: 'Unable to load your account.',
+            message: S(
+              'Unable to load your account.',
+              'معرفناش نحمّل حسابك.',
+              fr: 'Impossible de charger votre compte.',
+              es: 'No se pudo cargar su cuenta.',
+            ),
           ),
         );
       },
@@ -125,17 +148,11 @@ class AuthCubit extends Cubit<AuthState> with WidgetsBindingObserver {
     emit(resolveAuthState(user));
   }
 
-  Future<void> signIn(
-      String email,
-      String password,
-      ) async {
+  Future<void> signIn(String email, String password) async {
     emit(const AuthLoading());
 
     try {
-      await _repository.signIn(
-        email: email,
-        password: password,
-      );
+      await _repository.signIn(email: email, password: password);
       // Resolve state from a direct fetch rather than waiting on the
       // background subscription to react — see fetchCurrentUser's doc
       // comment for why that stream can't be trusted for this transition.
@@ -146,18 +163,23 @@ class AuthCubit extends Cubit<AuthState> with WidgetsBindingObserver {
     } catch (_) {
       emit(
         const AuthSignedOut(
-          message: 'Email or password is incorrect.',
+          message: S(
+            'Email or password is incorrect.',
+            'الإيميل أو كلمة السر غلط.',
+            fr: "L'e-mail ou le mot de passe est incorrect.",
+            es: 'El correo o la contraseña son incorrectos.',
+          ),
         ),
       );
     }
   }
 
   Future<void> register(
-      String name,
-      String email,
-      String password,
-      String schoolCode,
-      ) async {
+    String name,
+    String email,
+    String password,
+    String schoolCode,
+  ) async {
     emit(const AuthLoading());
 
     try {
@@ -177,7 +199,12 @@ class AuthCubit extends Cubit<AuthState> with WidgetsBindingObserver {
     } catch (_) {
       emit(
         const AuthSignedOut(
-          message: 'We could not create your account.',
+          message: S(
+            'We could not create your account.',
+            'معرفناش ننشئ حسابك.',
+            fr: "Nous n'avons pas pu créer votre compte.",
+            es: 'No pudimos crear su cuenta.',
+          ),
         ),
       );
     }

@@ -18,7 +18,8 @@ class InspectionsRepository {
     AuditLogRepository? auditLog,
   }) : _firestore = firestore ?? FirebaseFirestore.instance,
        _auth = auth ?? FirebaseAuth.instance,
-       _auditLog = auditLog ?? AuditLogRepository(firestore: firestore, auth: auth);
+       _auditLog =
+           auditLog ?? AuditLogRepository(firestore: firestore, auth: auth);
 
   final FirebaseFirestore _firestore;
   final FirebaseAuth _auth;
@@ -61,9 +62,10 @@ class InspectionsRepository {
       );
     }
 
-    final snapshot = await _inspections(schoolId, tripId)
-        .where('driverId', isEqualTo: driverId)
-        .get();
+    final snapshot = await _inspections(
+      schoolId,
+      tripId,
+    ).where('driverId', isEqualTo: driverId).get();
 
     return snapshot.docs.any((doc) {
       final data = doc.data();

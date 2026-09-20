@@ -21,9 +21,7 @@ class StudentsRepository {
   }
 
   CollectionReference<Map<String, dynamic>> _members(String schoolId) {
-    return _firestore.collection('schools').doc(schoolId).collection(
-      'members',
-    );
+    return _firestore.collection('schools').doc(schoolId).collection('members');
   }
 
   // `limit` keeps this from reading every student in the school on every
@@ -61,9 +59,10 @@ class StudentsRepository {
   Stream<QuerySnapshot<Map<String, dynamic>>> watchParentMembers(
     String schoolId,
   ) {
-    return _members(
-      schoolId,
-    ).where('role', isEqualTo: 'parent').orderBy('displayName').snapshots();
+    return _members(schoolId)
+        .where('role', isEqualTo: 'parent')
+        .orderBy('displayName')
+        .snapshots();
   }
 
   Future<void> assignRoute({
@@ -177,7 +176,9 @@ class StudentsRepository {
     });
     await _auditLog.recordSafely(
       schoolId: schoolId,
-      action: active ? AuditActions.studentRestored : AuditActions.studentArchived,
+      action: active
+          ? AuditActions.studentRestored
+          : AuditActions.studentArchived,
       entityType: 'student',
       entityId: studentId,
       studentId: studentId,
@@ -188,10 +189,9 @@ class StudentsRepository {
     required String schoolId,
     required String studentId,
   }) {
-    return _students(schoolId).doc(studentId).update({
-      'approved': true,
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
+    return _students(schoolId)
+        .doc(studentId)
+        .update({'approved': true, 'updatedAt': FieldValue.serverTimestamp()});
   }
 
   // Rejecting a parent-added child just removes the (unapproved, so not yet

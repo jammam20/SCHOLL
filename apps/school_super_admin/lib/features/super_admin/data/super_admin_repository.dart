@@ -8,9 +8,11 @@ import '../../audit/data/audit_log_repository.dart';
 /// each one. Every write here is only reachable by an active
 /// `systemAdmins/{uid}` document — see firestore.rules.
 class SuperAdminRepository {
-  SuperAdminRepository({FirebaseFirestore? firestore, AuditLogRepository? auditLog})
-    : _firestore = firestore ?? FirebaseFirestore.instance,
-      _auditLog = auditLog ?? AuditLogRepository();
+  SuperAdminRepository({
+    FirebaseFirestore? firestore,
+    AuditLogRepository? auditLog,
+  }) : _firestore = firestore ?? FirebaseFirestore.instance,
+       _auditLog = auditLog ?? AuditLogRepository();
 
   final FirebaseFirestore _firestore;
   final AuditLogRepository _auditLog;
@@ -36,7 +38,9 @@ class SuperAdminRepository {
   }) async {
     final normalizedCode = code.trim().toUpperCase();
     final schoolRef = _firestore.collection('schools').doc();
-    final codeRef = _firestore.collection('schoolJoinCodes').doc(normalizedCode);
+    final codeRef = _firestore
+        .collection('schoolJoinCodes')
+        .doc(normalizedCode);
 
     await _firestore.runTransaction((transaction) async {
       final existing = await transaction.get(codeRef);
@@ -76,7 +80,9 @@ class SuperAdminRepository {
     });
     await _auditLog.recordSafely(
       schoolId: schoolId,
-      action: active ? AuditActions.schoolActivated : AuditActions.schoolDeactivated,
+      action: active
+          ? AuditActions.schoolActivated
+          : AuditActions.schoolDeactivated,
       entityType: 'school',
       entityId: schoolId,
     );

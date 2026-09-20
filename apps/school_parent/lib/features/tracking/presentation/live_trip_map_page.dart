@@ -43,9 +43,7 @@ class LiveTripMapPage extends StatelessWidget {
                 'متابعة ${student.name}',
                 fr: 'Suivi de ${student.name}',
                 es: 'Siguiendo a ${student.name}',
-              ).of(
-                context,
-              ),
+              ).of(context),
             ),
             Text(
               const S(
@@ -53,9 +51,7 @@ class LiveTripMapPage extends StatelessWidget {
                 'موقع الأتوبيس المباشر',
                 fr: 'Position du bus en direct',
                 es: 'Ubicación del autobús en vivo',
-              ).of(
-                context,
-              ),
+              ).of(context),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colors.textSecondary,
               ),
@@ -126,12 +122,7 @@ class LiveTripMapPage extends StatelessWidget {
       fr: "Le bus de ce trajet n'est pas en route en ce moment.",
       es: 'El autobús de esta ruta no está en viaje en este momento.',
     ).of(context),
-    actionLabel: const S(
-      'Back',
-      'رجوع',
-      fr: 'Retour',
-      es: 'Atrás',
-    ).of(context),
+    actionLabel: const S('Back', 'رجوع', fr: 'Retour', es: 'Atrás').of(context),
     onAction: () => Navigator.of(context).maybePop(),
   );
 }

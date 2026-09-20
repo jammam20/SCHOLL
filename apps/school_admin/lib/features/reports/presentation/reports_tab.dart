@@ -195,9 +195,15 @@ class _ReportsBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final completed = trips.where((t) => t.status == TripStatus.completed).toList();
-    final cancelled = trips.where((t) => t.status == TripStatus.cancelled).length;
-    final emergencies = trips.where((t) => t.status == TripStatus.emergency).length;
+    final completed = trips
+        .where((t) => t.status == TripStatus.completed)
+        .toList();
+    final cancelled = trips
+        .where((t) => t.status == TripStatus.cancelled)
+        .length;
+    final emergencies = trips
+        .where((t) => t.status == TripStatus.emergency)
+        .length;
     final finished = completed.length + cancelled;
     final completionRate = finished == 0 ? null : completed.length / finished;
 
@@ -217,7 +223,7 @@ class _ReportsBody extends StatelessWidget {
         : Duration(
             seconds:
                 durations.fold<int>(0, (total, d) => total + d.inSeconds) ~/
-                    durations.length,
+                durations.length,
           );
 
     final absenceCounts = <String, int>{};
@@ -290,7 +296,9 @@ class _ReportsBody extends StatelessWidget {
                     fr: 'Taux de ponctualité',
                     es: 'Tasa de puntualidad',
                   ).of(context),
-                  value: onTimeRate == null ? '—' : '${(onTimeRate * 100).round()}%',
+                  value: onTimeRate == null
+                      ? '—'
+                      : '${(onTimeRate * 100).round()}%',
                 ),
               ),
             ],
@@ -310,7 +318,9 @@ class _ReportsBody extends StatelessWidget {
                     fr: 'Durée moyenne du trajet',
                     es: 'Duración media del viaje',
                   ).of(context),
-                  value: avgDuration == null ? '—' : _formatDuration(avgDuration),
+                  value: avgDuration == null
+                      ? '—'
+                      : _formatDuration(avgDuration),
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
@@ -459,7 +469,8 @@ class _DriverStats {
   Duration? get avgDuration {
     if (durations.isEmpty) return null;
     return Duration(
-      seconds: durations.fold<int>(0, (total, d) => total + d.inSeconds) ~/
+      seconds:
+          durations.fold<int>(0, (total, d) => total + d.inSeconds) ~/
           durations.length,
     );
   }
@@ -494,8 +505,9 @@ class _RankedBars extends StatelessWidget {
                     child: LinearProgressIndicator(
                       value: entry.value / maxValue,
                       minHeight: 14,
-                      backgroundColor:
-                          Theme.of(context).colorScheme.surfaceContainerHighest,
+                      backgroundColor: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest,
                     ),
                   ),
                 ),

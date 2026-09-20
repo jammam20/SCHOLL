@@ -37,7 +37,13 @@ class DuplicateActiveTripException implements Exception {
 /// Trip statuses that represent a trip still in progress — anything not in
 /// this set (`completed`, `cancelled`) has finished being a real commitment
 /// of a bus/driver's time, so it never conflicts with a new one.
-const _activeTripStatuses = ['scheduled', 'starting', 'active', 'paused', 'emergency'];
+const _activeTripStatuses = [
+  'scheduled',
+  'starting',
+  'active',
+  'paused',
+  'emergency',
+];
 
 class TripsRepository {
   TripsRepository({
@@ -57,14 +63,21 @@ class TripsRepository {
   }
 
   CollectionReference<Map<String, dynamic>> _locks(String schoolId) {
-    return _firestore.collection('schools').doc(schoolId).collection('activeTripLocks');
+    return _firestore
+        .collection('schools')
+        .doc(schoolId)
+        .collection('activeTripLocks');
   }
 
-  DocumentReference<Map<String, dynamic>> _busLock(String schoolId, String busId) =>
-      _locks(schoolId).doc('bus_$busId');
+  DocumentReference<Map<String, dynamic>> _busLock(
+    String schoolId,
+    String busId,
+  ) => _locks(schoolId).doc('bus_$busId');
 
-  DocumentReference<Map<String, dynamic>> _driverLock(String schoolId, String driverId) =>
-      _locks(schoolId).doc('driver_$driverId');
+  DocumentReference<Map<String, dynamic>> _driverLock(
+    String schoolId,
+    String driverId,
+  ) => _locks(schoolId).doc('driver_$driverId');
 
   // `limit` keeps this from reading every trip the school has ever
   // scheduled on every page load — the admin_home_page._TripsTab UI bumps
@@ -112,7 +125,9 @@ class TripsRepository {
       );
     }
 
-    final driverTrips = await trips.where('driverId', isEqualTo: driverId).get();
+    final driverTrips = await trips
+        .where('driverId', isEqualTo: driverId)
+        .get();
     if (driverTrips.docs.any(
       (doc) => _activeTripStatuses.contains(doc.data()['status']),
     )) {
@@ -215,7 +230,10 @@ class TripsRepository {
       tripId: ref.id,
       busId: busId,
       driverId: driverId,
-      metadata: {'routeId': routeId, 'scheduledAt': scheduledAt.toIso8601String()},
+      metadata: {
+        'routeId': routeId,
+        'scheduledAt': scheduledAt.toIso8601String(),
+      },
     );
 
     return ref.id;
@@ -366,7 +384,9 @@ class TripsRepository {
         }
       }
       if (driverChanged) {
-        final newDriverLock = await transaction.get(_driverLock(schoolId, driverId));
+        final newDriverLock = await transaction.get(
+          _driverLock(schoolId, driverId),
+        );
         if (newDriverLock.exists && newDriverLock.data()?['tripId'] != tripId) {
           throw const TripReassignmentException(
             'That driver is already on another active trip.',
@@ -381,7 +401,10 @@ class TripsRepository {
           'busName': busName ?? '',
           'busPlateNumber': busPlateNumber ?? '',
         },
-        if (driverChanged) ...{'driverId': driverId, 'driverName': driverName ?? ''},
+        if (driverChanged) ...{
+          'driverId': driverId,
+          'driverName': driverName ?? '',
+        },
         'updatedAt': FieldValue.serverTimestamp(),
       });
 

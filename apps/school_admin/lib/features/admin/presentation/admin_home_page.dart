@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+
+import 'dart:math' as math;
 import 'dart:ui' as ui show TextDirection;
 
 import 'package:intl/intl.dart';
@@ -98,8 +100,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) =>
-                RouteDeviationsPage(schoolId: widget.user.schoolId),
+            builder: (_) => RouteDeviationsPage(schoolId: widget.user.schoolId),
           ),
         );
       case DashboardJumpTarget.people:
@@ -115,10 +116,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
     final pages = [
       ControlCenterTab(user: widget.user, onJump: _onDashboardJump),
       _PeopleSection(schoolId: schoolId),
-      _OperationsSection(
-        schoolId: schoolId,
-        tabRequest: _operationsTabRequest,
-      ),
+      _OperationsSection(schoolId: schoolId, tabRequest: _operationsTabRequest),
       ReportsTab(schoolId: schoolId),
       ParentMessagesPage(schoolId: schoolId),
       CommunityAdminPage(schoolId: schoolId),
@@ -145,43 +143,72 @@ class _AdminHomePageState extends State<AdminHomePage> {
             NavigationDestination(
               icon: const Icon(Icons.dashboard_outlined),
               selectedIcon: const Icon(Icons.dashboard),
-              label: const S('Dashboard', 'الرئيسية', fr: 'Tableau de bord', es: 'Panel').of(context),
+              label: const S(
+                'Dashboard',
+                'الرئيسية',
+                fr: 'Tableau de bord',
+                es: 'Panel',
+              ).of(context),
             ),
             NavigationDestination(
               icon: const Icon(Icons.groups_outlined),
               selectedIcon: const Icon(Icons.groups),
-              label: const S('People', 'الأشخاص', fr: 'Personnes', es: 'Personas').of(context),
+              label: const S(
+                'People',
+                'الأشخاص',
+                fr: 'Personnes',
+                es: 'Personas',
+              ).of(context),
             ),
             NavigationDestination(
               icon: const Icon(Icons.alt_route_outlined),
               selectedIcon: const Icon(Icons.alt_route),
-              label: const S('Operations', 'العمليات', fr: 'Opérations', es: 'Operaciones').of(context),
+              label: const S(
+                'Operations',
+                'العمليات',
+                fr: 'Opérations',
+                es: 'Operaciones',
+              ).of(context),
             ),
             NavigationDestination(
               icon: const Icon(Icons.bar_chart_outlined),
               selectedIcon: const Icon(Icons.bar_chart),
-              label: const S('Reports', 'التقارير', fr: 'Rapports', es: 'Informes').of(context),
+              label: const S(
+                'Reports',
+                'التقارير',
+                fr: 'Rapports',
+                es: 'Informes',
+              ).of(context),
             ),
             NavigationDestination(
-              icon: _MessagesIcon(
-                schoolId: schoolId,
-                selected: false,
-              ),
-              selectedIcon: _MessagesIcon(
-                schoolId: schoolId,
-                selected: true,
-              ),
-              label: const S('Messages', 'الرسايل', fr: 'Messages', es: 'Mensajes').of(context),
+              icon: _MessagesIcon(schoolId: schoolId, selected: false),
+              selectedIcon: _MessagesIcon(schoolId: schoolId, selected: true),
+              label: const S(
+                'Messages',
+                'الرسايل',
+                fr: 'Messages',
+                es: 'Mensajes',
+              ).of(context),
             ),
             NavigationDestination(
               icon: const Icon(Icons.forum_outlined),
               selectedIcon: const Icon(Icons.forum_rounded),
-              label: const S('Community', 'المجتمع', fr: 'Communauté', es: 'Comunidad').of(context),
+              label: const S(
+                'Community',
+                'المجتمع',
+                fr: 'Communauté',
+                es: 'Comunidad',
+              ).of(context),
             ),
             NavigationDestination(
               icon: const Icon(Icons.person_outline),
               selectedIcon: const Icon(Icons.person),
-              label: const S('Profile', 'حسابي', fr: 'Profil', es: 'Perfil').of(context),
+              label: const S(
+                'Profile',
+                'حسابي',
+                fr: 'Profil',
+                es: 'Perfil',
+              ).of(context),
             ),
           ],
         ),
@@ -205,9 +232,7 @@ class _MessagesIcon extends StatelessWidget {
       stream: ParentMessagesRepository().watchUnreadCount(schoolId),
       builder: (context, snapshot) {
         final unread = snapshot.data ?? 0;
-        final icon = Icon(
-          selected ? Icons.forum : Icons.forum_outlined,
-        );
+        final icon = Icon(selected ? Icons.forum : Icons.forum_outlined);
         return unread > 0 ? Badge.count(count: unread, child: icon) : icon;
       },
     );
@@ -228,12 +253,40 @@ class _PeopleSection extends StatelessWidget {
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(const S('People', 'الأشخاص', fr: 'Personnes', es: 'Personas').of(context)),
+          title: Text(
+            const S(
+              'People',
+              'الأشخاص',
+              fr: 'Personnes',
+              es: 'Personas',
+            ).of(context),
+          ),
           bottom: TabBar(
             tabs: [
-              Tab(text: const S('Students', 'الطلاب', fr: 'Élèves', es: 'Estudiantes').of(context)),
-              Tab(text: const S('Drivers', 'السائقين', fr: 'Chauffeurs', es: 'Conductores').of(context)),
-              Tab(text: const S('Parents', 'أولياء الأمور', fr: 'Parents', es: 'Padres').of(context)),
+              Tab(
+                text: const S(
+                  'Students',
+                  'الطلاب',
+                  fr: 'Élèves',
+                  es: 'Estudiantes',
+                ).of(context),
+              ),
+              Tab(
+                text: const S(
+                  'Drivers',
+                  'السائقين',
+                  fr: 'Chauffeurs',
+                  es: 'Conductores',
+                ).of(context),
+              ),
+              Tab(
+                text: const S(
+                  'Parents',
+                  'أولياء الأمور',
+                  fr: 'Parents',
+                  es: 'Padres',
+                ).of(context),
+              ),
             ],
           ),
         ),
@@ -314,7 +367,14 @@ class _OperationsSectionState extends State<_OperationsSection>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(const S('Operations', 'العمليات', fr: 'Opérations', es: 'Operaciones').of(context)),
+        title: Text(
+          const S(
+            'Operations',
+            'العمليات',
+            fr: 'Opérations',
+            es: 'Operaciones',
+          ).of(context),
+        ),
         actions: [
           IconButton(
             tooltip: const S(
@@ -332,18 +392,27 @@ class _OperationsSectionState extends State<_OperationsSection>
             ),
           ),
           IconButton(
-            tooltip: const S('Drivers', 'إدارة السائقين', fr: 'Chauffeurs', es: 'Conductores').of(context),
+            tooltip: const S(
+              'Drivers',
+              'إدارة السائقين',
+              fr: 'Chauffeurs',
+              es: 'Conductores',
+            ).of(context),
             icon: const Icon(Icons.badge_outlined),
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (_) =>
-                    DriverManagementPage(schoolId: widget.schoolId),
+                builder: (_) => DriverManagementPage(schoolId: widget.schoolId),
               ),
             ),
           ),
           IconButton(
-            tooltip: const S('Audit trail', 'سجل التدقيق', fr: "Journal d'audit", es: 'Registro de auditoría').of(context),
+            tooltip: const S(
+              'Audit trail',
+              'سجل التدقيق',
+              fr: "Journal d'audit",
+              es: 'Registro de auditoría',
+            ).of(context),
             icon: const Icon(Icons.receipt_long_outlined),
             onPressed: () => Navigator.push(
               context,
@@ -357,12 +426,54 @@ class _OperationsSectionState extends State<_OperationsSection>
           controller: _controller,
           isScrollable: true,
           tabs: [
-            Tab(text: const S('Vehicles', 'المركبات', fr: 'Véhicules', es: 'Vehículos').of(context)),
-            Tab(text: const S('Routes', 'الخطوط', fr: 'Itinéraires', es: 'Rutas').of(context)),
-            Tab(text: const S('Trips', 'الرحلات', fr: 'Trajets', es: 'Viajes').of(context)),
-            Tab(text: const S('Live map', 'الخريطة المباشرة', fr: 'Carte en direct', es: 'Mapa en vivo').of(context)),
-            Tab(text: const S('Incidents', 'البلاغات', fr: 'Incidents', es: 'Incidentes').of(context)),
-            Tab(text: const S('Pickup points', 'نقاط الاستلام', fr: 'Points de ramassage', es: 'Puntos de recogida').of(context)),
+            Tab(
+              text: const S(
+                'Vehicles',
+                'المركبات',
+                fr: 'Véhicules',
+                es: 'Vehículos',
+              ).of(context),
+            ),
+            Tab(
+              text: const S(
+                'Routes',
+                'الخطوط',
+                fr: 'Itinéraires',
+                es: 'Rutas',
+              ).of(context),
+            ),
+            Tab(
+              text: const S(
+                'Trips',
+                'الرحلات',
+                fr: 'Trajets',
+                es: 'Viajes',
+              ).of(context),
+            ),
+            Tab(
+              text: const S(
+                'Live map',
+                'الخريطة المباشرة',
+                fr: 'Carte en direct',
+                es: 'Mapa en vivo',
+              ).of(context),
+            ),
+            Tab(
+              text: const S(
+                'Incidents',
+                'البلاغات',
+                fr: 'Incidents',
+                es: 'Incidentes',
+              ).of(context),
+            ),
+            Tab(
+              text: const S(
+                'Pickup points',
+                'نقاط الاستلام',
+                fr: 'Points de ramassage',
+                es: 'Puntos de recogida',
+              ).of(context),
+            ),
           ],
         ),
       ),
@@ -419,14 +530,34 @@ StatusTone _memberStatusTone(String status) {
 String _memberStatusLabel(BuildContext context, String status) {
   switch (status) {
     case 'approved':
-      return const S('Approved', 'مقبول', fr: 'Approuvé', es: 'Aprobado').of(context);
+      return const S(
+        'Approved',
+        'مقبول',
+        fr: 'Approuvé',
+        es: 'Aprobado',
+      ).of(context);
     case 'suspended':
-      return const S('Suspended', 'موقوف', fr: 'Suspendu', es: 'Suspendido').of(context);
+      return const S(
+        'Suspended',
+        'موقوف',
+        fr: 'Suspendu',
+        es: 'Suspendido',
+      ).of(context);
     case 'rejected':
-      return const S('Rejected', 'مرفوض', fr: 'Rejeté', es: 'Rechazado').of(context);
+      return const S(
+        'Rejected',
+        'مرفوض',
+        fr: 'Rejeté',
+        es: 'Rechazado',
+      ).of(context);
     case 'pending':
     default:
-      return const S('Pending', 'قيد الانتظار', fr: 'En attente', es: 'Pendiente').of(context);
+      return const S(
+        'Pending',
+        'قيد الانتظار',
+        fr: 'En attente',
+        es: 'Pendiente',
+      ).of(context);
   }
 }
 
@@ -448,8 +579,18 @@ Future<void> _handleMemberAction(
   final confirmed = await showAppConfirmDialog(
     context,
     title: isReject
-        ? S('Reject $name?', 'رفض $name؟', fr: 'Rejeter $name ?', es: '¿Rechazar a $name?').of(context)
-        : S('Suspend $name?', 'إيقاف $name؟', fr: 'Suspendre $name ?', es: '¿Suspender a $name?').of(context),
+        ? S(
+            'Reject $name?',
+            'رفض $name؟',
+            fr: 'Rejeter $name ?',
+            es: '¿Rechazar a $name?',
+          ).of(context)
+        : S(
+            'Suspend $name?',
+            'إيقاف $name؟',
+            fr: 'Suspendre $name ?',
+            es: '¿Suspender a $name?',
+          ).of(context),
     message: isReject
         ? const S(
             'They will lose access immediately.',
@@ -465,11 +606,20 @@ Future<void> _handleMemberAction(
           ).of(context),
     confirmLabel: isReject
         ? const S('Reject', 'رفض', fr: 'Rejeter', es: 'Rechazar').of(context)
-        : const S('Suspend', 'إيقاف', fr: 'Suspendre', es: 'Suspender').of(context),
+        : const S(
+            'Suspend',
+            'إيقاف',
+            fr: 'Suspendre',
+            es: 'Suspender',
+          ).of(context),
     destructive: true,
     reasonController: reasonController,
-    reasonHint: const S('Reason (visible in the audit log)', 'السبب (يظهر في سجل التدقيق)', fr: "Motif (visible dans le journal d'audit)", es: 'Motivo (visible en el registro de auditoría)')
-        .of(context),
+    reasonHint: const S(
+      'Reason (visible in the audit log)',
+      'السبب (يظهر في سجل التدقيق)',
+      fr: "Motif (visible dans le journal d'audit)",
+      es: 'Motivo (visible en el registro de auditoría)',
+    ).of(context),
   );
   final reason = reasonController.text.trim();
   // Deliberately not disposed here: the dialog's own TextField is still
@@ -510,9 +660,8 @@ class _StudentsTab extends StatelessWidget {
               key: const ValueKey('error'),
               child: ErrorStateView(
                 message: state.message,
-                onRetry: () => context.read<StudentsBloc>().add(
-                  StudentsStarted(schoolId),
-                ),
+                onRetry: () =>
+                    context.read<StudentsBloc>().add(StudentsStarted(schoolId)),
               ),
             );
           } else {
@@ -524,21 +673,29 @@ class _StudentsTab extends StatelessWidget {
                 ? EmptyStateView(
                     key: const ValueKey('empty'),
                     icon: Icons.groups_outlined,
-                    title: const S('No students yet', 'مفيش طلاب لسه', fr: "Pas encore d'élèves", es: 'Aún no hay estudiantes').of(
-                      context,
-                    ),
+                    title: const S(
+                      'No students yet',
+                      'مفيش طلاب لسه',
+                      fr: "Pas encore d'élèves",
+                      es: 'Aún no hay estudiantes',
+                    ).of(context),
                     message: const S(
                       'Add your first student to start assigning routes '
                           'and pickup points.',
                       'ضيف أول طالب عشان تبدأ تحدد الخطوط ونقاط الاستلام.',
-                      fr: 'Ajoutez votre premier élève pour commencer à '
+                      fr:
+                          'Ajoutez votre premier élève pour commencer à '
                           'attribuer des itinéraires et des points de ramassage.',
-                      es: 'Agregue su primer estudiante para empezar a '
+                      es:
+                          'Agregue su primer estudiante para empezar a '
                           'asignar rutas y puntos de recogida.',
                     ).of(context),
-                    actionLabel: const S('Add student', 'إضافة طالب', fr: 'Ajouter un élève', es: 'Agregar estudiante').of(
-                      context,
-                    ),
+                    actionLabel: const S(
+                      'Add student',
+                      'إضافة طالب',
+                      fr: 'Ajouter un élève',
+                      es: 'Agregar estudiante',
+                    ).of(context),
                     onAction: () => _createStudent(context),
                   )
                 : ListView.builder(
@@ -554,13 +711,16 @@ class _StudentsTab extends StatelessWidget {
                           ),
                           child: Center(
                             child: AppButton.secondary(
-                              label: const S('Load more', 'حمّل المزيد', fr: 'Charger plus', es: 'Cargar más').of(
-                                context,
-                              ),
+                              label: const S(
+                                'Load more',
+                                'حمّل المزيد',
+                                fr: 'Charger plus',
+                                es: 'Cargar más',
+                              ).of(context),
                               icon: Icons.expand_more,
-                              onPressed: () => context
-                                  .read<StudentsBloc>()
-                                  .add(StudentsLoadMoreRequested()),
+                              onPressed: () => context.read<StudentsBloc>().add(
+                                StudentsLoadMoreRequested(),
+                              ),
                             ),
                           ),
                         );
@@ -572,10 +732,9 @@ class _StudentsTab extends StatelessWidget {
                         data['parentIds'] as List? ?? const [],
                       );
                       final latitude = (data['latitude'] as num?)?.toDouble();
-                      final longitude = (data['longitude'] as num?)
+                      final longitude = (data['longitude'] as num?)?.toDouble();
+                      final pendingLatitude = (data['pendingLatitude'] as num?)
                           ?.toDouble();
-                      final pendingLatitude =
-                          (data['pendingLatitude'] as num?)?.toDouble();
                       final pendingLongitude =
                           (data['pendingLongitude'] as num?)?.toDouble();
                       final hasPendingLocation =
@@ -601,7 +760,12 @@ class _StudentsTab extends StatelessWidget {
                             ).of(context),
                             actions: [
                               ApprovalAction(
-                                label: const S('Approve', 'موافقة', fr: 'Approuver', es: 'Aprobar').of(context),
+                                label: const S(
+                                  'Approve',
+                                  'موافقة',
+                                  fr: 'Approuver',
+                                  es: 'Aprobar',
+                                ).of(context),
                                 icon: Icons.check_circle_outline,
                                 onConfirmed: (_) async => bloc.add(
                                   StudentApproved(
@@ -611,7 +775,12 @@ class _StudentsTab extends StatelessWidget {
                                 ),
                               ),
                               ApprovalAction(
-                                label: const S('Reject', 'رفض', fr: 'Rejeter', es: 'Rechazar').of(context),
+                                label: const S(
+                                  'Reject',
+                                  'رفض',
+                                  fr: 'Rejeter',
+                                  es: 'Rechazar',
+                                ).of(context),
                                 icon: Icons.cancel_outlined,
                                 destructive: true,
                                 requiresReason: true,
@@ -627,9 +796,11 @@ class _StudentsTab extends StatelessWidget {
                                       'them.',
                                   'ده هيمسح طلب ولي الأمر — كان مش ظاهر لحد '
                                       'غيره.',
-                                  fr: "Cela supprime la demande du parent — elle "
+                                  fr:
+                                      "Cela supprime la demande du parent — elle "
                                       "n'a jamais été visible que par lui.",
-                                  es: 'Esto elimina la solicitud del padre o '
+                                  es:
+                                      'Esto elimina la solicitud del padre o '
                                       'madre; nunca fue visible para nadie más.',
                                 ).of(context),
                                 onConfirmed: (reason) async => bloc.add(
@@ -665,127 +836,131 @@ class _StudentsTab extends StatelessWidget {
                             ),
                           ),
                           child: Padding(
-                          padding: const EdgeInsetsDirectional.fromSTEB(
-                            AppSpacing.lg,
-                            AppSpacing.sm,
-                            AppSpacing.sm,
-                            AppSpacing.sm,
-                          ),
-                          child: Row(
-                            children: [
-                              CircleAvatar(
-                                backgroundColor: colors.surfaceElevated,
-                                foregroundColor: colors.textSecondary,
-                                child: const Icon(Icons.person),
-                              ),
-                              const SizedBox(width: AppSpacing.md),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      data['name']?.toString() ?? '',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleSmall,
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      S(
-                                        'Grade: ${data['grade'] ?? '-'} · '
-                                            '${routeId == null || routeId.isEmpty ? 'No route' : 'Route assigned'} · '
-                                            '${parentIds.length} parent(s) linked · '
-                                            '${latitude == null ? 'No pickup point' : 'Pickup point set'}',
-                                        'الصف: ${data['grade'] ?? '-'} · '
-                                            '${routeId == null || routeId.isEmpty ? 'من غير خط' : 'الخط متحدد'} · '
-                                            '${parentIds.length} ولي أمر مرتبط · '
-                                            '${latitude == null ? 'من غير نقطة استلام' : 'نقطة الاستلام متحددة'}',
-                                        fr:
-                                            'Classe : ${data['grade'] ?? '-'} · '
-                                            '${routeId == null || routeId.isEmpty ? "Aucun itinéraire" : "Itinéraire attribué"} · '
-                                            '${parentIds.length} parent(s) lié(s) · '
-                                            '${latitude == null ? "Aucun point de ramassage" : "Point de ramassage défini"}',
-                                        es:
-                                            'Curso: ${data['grade'] ?? '-'} · '
-                                            '${routeId == null || routeId.isEmpty ? 'Sin ruta' : 'Ruta asignada'} · '
-                                            '${parentIds.length} padre(s) vinculado(s) · '
-                                            '${latitude == null ? 'Sin punto de recogida' : 'Punto de recogida definido'}',
-                                      ).of(context),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.copyWith(
-                                            color: colors.textSecondary,
-                                          ),
-                                    ),
-                                    if (isAbsentToday) ...[
-                                      const SizedBox(height: 6),
-                                      StatusBadge(
-                                        tone: StatusTone.warning,
-                                        label: const S(
-                                          'Absent today',
-                                          'غايب النهاردة',
-                                          fr: "Absent aujourd'hui",
-                                          es: 'Ausente hoy',
-                                        ).of(context),
+                            padding: const EdgeInsetsDirectional.fromSTEB(
+                              AppSpacing.lg,
+                              AppSpacing.sm,
+                              AppSpacing.sm,
+                              AppSpacing.sm,
+                            ),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  backgroundColor: colors.surfaceElevated,
+                                  foregroundColor: colors.textSecondary,
+                                  child: const Icon(Icons.person),
+                                ),
+                                const SizedBox(width: AppSpacing.md),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        data['name']?.toString() ?? '',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleSmall,
                                       ),
-                                    ],
-                                    if (hasPendingLocation) ...[
-                                      const SizedBox(height: 6),
-                                      StatusBadge(
-                                        tone: StatusTone.info,
-                                        label: const S(
-                                          'Location suggested by parent',
-                                          'موقع مقترح من ولي الأمر',
-                                          fr: 'Emplacement suggéré par un parent',
-                                          es: 'Ubicación sugerida por un padre',
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        S(
+                                          'Grade: ${data['grade'] ?? '-'} · '
+                                              '${routeId == null || routeId.isEmpty ? 'No route' : 'Route assigned'} · '
+                                              '${parentIds.length} parent(s) linked · '
+                                              '${latitude == null ? 'No pickup point' : 'Pickup point set'}',
+                                          'الصف: ${data['grade'] ?? '-'} · '
+                                              '${routeId == null || routeId.isEmpty ? 'من غير خط' : 'الخط متحدد'} · '
+                                              '${parentIds.length} ولي أمر مرتبط · '
+                                              '${latitude == null ? 'من غير نقطة استلام' : 'نقطة الاستلام متحددة'}',
+                                          fr:
+                                              'Classe : ${data['grade'] ?? '-'} · '
+                                              '${routeId == null || routeId.isEmpty ? "Aucun itinéraire" : "Itinéraire attribué"} · '
+                                              '${parentIds.length} parent(s) lié(s) · '
+                                              '${latitude == null ? "Aucun point de ramassage" : "Point de ramassage défini"}',
+                                          es:
+                                              'Curso: ${data['grade'] ?? '-'} · '
+                                              '${routeId == null || routeId.isEmpty ? 'Sin ruta' : 'Ruta asignada'} · '
+                                              '${parentIds.length} padre(s) vinculado(s) · '
+                                              '${latitude == null ? 'Sin punto de recogida' : 'Punto de recogida definido'}',
                                         ).of(context),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              color: colors.textSecondary,
+                                            ),
                                       ),
+                                      if (isAbsentToday) ...[
+                                        const SizedBox(height: 6),
+                                        StatusBadge(
+                                          tone: StatusTone.warning,
+                                          label: const S(
+                                            'Absent today',
+                                            'غايب النهاردة',
+                                            fr: "Absent aujourd'hui",
+                                            es: 'Ausente hoy',
+                                          ).of(context),
+                                        ),
+                                      ],
+                                      if (hasPendingLocation) ...[
+                                        const SizedBox(height: 6),
+                                        StatusBadge(
+                                          tone: StatusTone.info,
+                                          label: const S(
+                                            'Location suggested by parent',
+                                            'موقع مقترح من ولي الأمر',
+                                            fr: 'Emplacement suggéré par un parent',
+                                            es: 'Ubicación sugerida por un padre',
+                                          ).of(context),
+                                        ),
+                                      ],
                                     ],
-                                  ],
+                                  ),
                                 ),
-                              ),
-                              IconButton(
-                                tooltip: const S(
-                                  'Assign route, pickup point & link parents',
-                                  'تحديد الخط ونقطة الاستلام وربط أولياء الأمور',
-                                  fr: 'Attribuer un itinéraire, un point de '
-                                      'ramassage et lier des parents',
-                                  es: 'Asignar ruta, punto de recogida y '
-                                      'vincular padres',
-                                ).of(context),
-                                icon: Icon(
-                                  Icons.manage_accounts,
-                                  color: hasPendingLocation ? colors.info : null,
+                                IconButton(
+                                  tooltip: const S(
+                                    'Assign route, pickup point & link parents',
+                                    'تحديد الخط ونقطة الاستلام وربط أولياء الأمور',
+                                    fr:
+                                        'Attribuer un itinéraire, un point de '
+                                        'ramassage et lier des parents',
+                                    es:
+                                        'Asignar ruta, punto de recogida y '
+                                        'vincular padres',
+                                  ).of(context),
+                                  icon: Icon(
+                                    Icons.manage_accounts,
+                                    color: hasPendingLocation
+                                        ? colors.info
+                                        : null,
+                                  ),
+                                  onPressed: () => _manageStudent(
+                                    context,
+                                    schoolId: schoolId,
+                                    studentId: doc.id,
+                                    currentRouteId: routeId,
+                                    currentParentIds: parentIds,
+                                    currentLatitude: latitude,
+                                    currentLongitude: longitude,
+                                    pendingLatitude: pendingLatitude,
+                                    pendingLongitude: pendingLongitude,
+                                  ),
                                 ),
-                                onPressed: () => _manageStudent(
-                                  context,
-                                  schoolId: schoolId,
-                                  studentId: doc.id,
-                                  currentRouteId: routeId,
-                                  currentParentIds: parentIds,
-                                  currentLatitude: latitude,
-                                  currentLongitude: longitude,
-                                  pendingLatitude: pendingLatitude,
-                                  pendingLongitude: pendingLongitude,
+                                Switch(
+                                  value: isActive,
+                                  onChanged: (value) {
+                                    context.read<StudentsBloc>().add(
+                                      StudentStatusChanged(
+                                        schoolId: schoolId,
+                                        studentId: doc.id,
+                                        active: value,
+                                      ),
+                                    );
+                                  },
                                 ),
-                              ),
-                              Switch(
-                                value: isActive,
-                                onChanged: (value) {
-                                  context.read<StudentsBloc>().add(
-                                    StudentStatusChanged(
-                                      schoolId: schoolId,
-                                      studentId: doc.id,
-                                      active: value,
-                                    ),
-                                  );
-                                },
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
                         ),
                       );
                     },
@@ -803,12 +978,17 @@ class _StudentsTab extends StatelessWidget {
               heroTag: 'students-add-fab',
               onPressed: () => _createStudent(context),
               icon: const Icon(Icons.add),
-              label: Text(const S('Student', 'طالب', fr: 'Élève', es: 'Estudiante').of(context)),
+              label: Text(
+                const S(
+                  'Student',
+                  'طالب',
+                  fr: 'Élève',
+                  es: 'Estudiante',
+                ).of(context),
+              ),
             ),
             body: AnimatedSwitcher(
-              duration: reduceMotion
-                  ? Duration.zero
-                  : AppDurations.stateSwitch,
+              duration: reduceMotion ? Duration.zero : AppDurations.stateSwitch,
               child: body,
             ),
           );
@@ -825,39 +1005,71 @@ class _StudentsTab extends StatelessWidget {
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(const S('Add student', 'إضافة طالب', fr: 'Ajouter un élève', es: 'Agregar estudiante').of(dialogContext)),
+        title: Text(
+          const S(
+            'Add student',
+            'إضافة طالب',
+            fr: 'Ajouter un élève',
+            es: 'Agregar estudiante',
+          ).of(dialogContext),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: name,
               decoration: InputDecoration(
-                labelText: const S('Name', 'الاسم', fr: 'Nom', es: 'Nombre').of(dialogContext),
+                labelText: const S(
+                  'Name',
+                  'الاسم',
+                  fr: 'Nom',
+                  es: 'Nombre',
+                ).of(dialogContext),
               ),
             ),
             const SizedBox(height: AppSpacing.md),
             TextField(
               controller: grade,
               decoration: InputDecoration(
-                labelText: const S('Grade', 'الصف', fr: 'Classe', es: 'Grado').of(dialogContext),
+                labelText: const S(
+                  'Grade',
+                  'الصف',
+                  fr: 'Classe',
+                  es: 'Grado',
+                ).of(dialogContext),
               ),
             ),
             const SizedBox(height: AppSpacing.md),
             TextField(
               controller: phone,
               decoration: InputDecoration(
-                labelText: const S('Phone', 'التليفون', fr: 'Téléphone', es: 'Teléfono').of(dialogContext),
+                labelText: const S(
+                  'Phone',
+                  'التليفون',
+                  fr: 'Téléphone',
+                  es: 'Teléfono',
+                ).of(dialogContext),
               ),
             ),
           ],
         ),
         actions: [
           AppButton.secondary(
-            label: const S('Cancel', 'إلغاء', fr: 'Annuler', es: 'Cancelar').of(dialogContext),
+            label: const S(
+              'Cancel',
+              'إلغاء',
+              fr: 'Annuler',
+              es: 'Cancelar',
+            ).of(dialogContext),
             onPressed: () => Navigator.pop(dialogContext, false),
           ),
           AppButton.primary(
-            label: const S('Save', 'حفظ', fr: 'Enregistrer', es: 'Guardar').of(dialogContext),
+            label: const S(
+              'Save',
+              'حفظ',
+              fr: 'Enregistrer',
+              es: 'Guardar',
+            ).of(dialogContext),
             onPressed: () => Navigator.pop(dialogContext, true),
           ),
         ],
@@ -934,7 +1146,10 @@ class _StudentsTab extends StatelessWidget {
           ),
         ),
         onLocationRequestRejected: () => bloc.add(
-          StudentLocationRequestRejected(schoolId: schoolId, studentId: studentId),
+          StudentLocationRequestRejected(
+            schoolId: schoolId,
+            studentId: studentId,
+          ),
         ),
         onParentLinked: (parentUid) => bloc.add(
           StudentParentLinked(
@@ -1008,6 +1223,59 @@ class _ManageStudentDialogState extends State<_ManageStudentDialog> {
       widget.pendingLatitude != null && widget.pendingLongitude != null;
   String? _parentToAdd;
 
+  // The two points under review, resolved to real place names so the admin
+  // compares one named place against another rather than two pairs of
+  // decimals. Null until the lookup lands, or when the point has no known
+  // address — the coordinates alone are shown in that case.
+  PlaceResult? _currentPlace;
+  PlaceResult? _requestedPlace;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolvePlaceNames();
+  }
+
+  Future<void> _resolvePlaceNames() async {
+    final language =
+        WidgetsBinding.instance.platformDispatcher.locale.languageCode;
+    Future<PlaceResult?> describe(double? lat, double? lng) async {
+      if (lat == null || lng == null) return null;
+      try {
+        return await PlaceSearchService.describePoint((
+          lat: lat,
+          lng: lng,
+        ), languageCode: language);
+      } catch (_) {
+        // A failed lookup only costs the label — the coordinates still
+        // identify the point, and the approval must stay usable.
+        return null;
+      }
+    }
+
+    final current = await describe(_latitude, _longitude);
+    final requested = await describe(
+      widget.pendingLatitude,
+      widget.pendingLongitude,
+    );
+    if (!mounted) return;
+    setState(() {
+      _currentPlace = current;
+      _requestedPlace = requested;
+    });
+  }
+
+  /// A point as "place name (coordinates)", or just the coordinates when
+  /// the place could not be named.
+  String _describeLocation(PlaceResult? place, double lat, double lng) {
+    final coordinates = '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}';
+    if (place == null) return coordinates;
+    final label = place.address.isEmpty
+        ? place.name
+        : '${place.name}، ${place.address}';
+    return '$label ($coordinates)';
+  }
+
   // The confirm dialog itself is now PendingApprovalCard's job (see the
   // ApprovalAction list below) — this only performs the actual accept/
   // reject once that's already been confirmed.
@@ -1035,16 +1303,22 @@ class _ManageStudentDialogState extends State<_ManageStudentDialog> {
     final colors = context.appColors;
     return Text(
       text.toUpperCase(),
-      style: Theme.of(
-        context,
-      ).textTheme.labelSmall?.copyWith(color: colors.textSecondary),
+      style: Theme.of(context).textTheme.labelSmall
+          ?.copyWith(color: colors.textSecondary),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(const S('Manage student', 'إدارة الطالب', fr: "Gérer l'élève", es: 'Gestionar estudiante').of(context)),
+      title: Text(
+        const S(
+          'Manage student',
+          'إدارة الطالب',
+          fr: "Gérer l'élève",
+          es: 'Gestionar estudiante',
+        ).of(context),
+      ),
       content: SizedBox(
         width: 420,
         child: SingleChildScrollView(
@@ -1052,7 +1326,15 @@ class _ManageStudentDialogState extends State<_ManageStudentDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _sectionLabel(context, const S('Route', 'الخط', fr: 'Itinéraire', es: 'Ruta').of(context)),
+              _sectionLabel(
+                context,
+                const S(
+                  'Route',
+                  'الخط',
+                  fr: 'Itinéraire',
+                  es: 'Ruta',
+                ).of(context),
+              ),
               const SizedBox(height: 8),
               StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                 stream: RoutesRepository().watchRoutes(widget.schoolId),
@@ -1079,6 +1361,11 @@ class _ManageStudentDialogState extends State<_ManageStudentDialog> {
                   final routes = snapshot.data!.docs;
                   final routeIds = routes.map((doc) => doc.id).toSet();
                   return DropdownButtonFormField<String?>(
+                    // Without this the field sizes itself to its widest
+                    // item and overflows a phone-width dialog (seen as a
+                    // "RIGHT OVERFLOWED BY 57 PIXELS" stripe once a route
+                    // had a real, longer Arabic name).
+                    isExpanded: true,
                     // A student's routeId can point at a route that no
                     // longer exists (deleted after assignment) — falling
                     // back to null here is what the same assertion would
@@ -1095,14 +1382,19 @@ class _ManageStudentDialogState extends State<_ManageStudentDialog> {
                     items: [
                       DropdownMenuItem<String?>(
                         value: null,
-                        child: Text(const S('No route', 'من غير خط', fr: "Pas d'itinéraire", es: 'Sin ruta').of(context)),
+                        child: Text(
+                          const S(
+                            'No route',
+                            'من غير خط',
+                            fr: "Pas d'itinéraire",
+                            es: 'Sin ruta',
+                          ).of(context),
+                        ),
                       ),
                       ...routes.map(
                         (doc) => DropdownMenuItem<String?>(
                           value: doc.id,
-                          child: Text(
-                            doc.data()['name']?.toString() ?? doc.id,
-                          ),
+                          child: Text(doc.data()['name']?.toString() ?? doc.id),
                         ),
                       ),
                     ],
@@ -1134,16 +1426,26 @@ class _ManageStudentDialogState extends State<_ManageStudentDialog> {
                     builder: (context) => PendingApprovalCard(
                       icon: Icons.location_on_outlined,
                       title: _latitude == null
-                          ? 'No current pickup point'
-                          : 'Current: ${_latitude!.toStringAsFixed(5)}, '
-                                '${_longitude!.toStringAsFixed(5)}',
-                      subtitle: 'Requested: '
-                          '${widget.pendingLatitude!.toStringAsFixed(5)}, '
-                          '${widget.pendingLongitude!.toStringAsFixed(5)}',
+                          ? const S(
+                              'No current pickup point',
+                              'مفيش نقطة استلام حالية',
+                              fr: 'Aucun point de ramassage actuel',
+                              es: 'Sin punto de recogida actual',
+                            ).of(context)
+                          : '${const S('Current', 'الحالية', fr: 'Actuel', es: 'Actual').of(context)}: '
+                                '${_describeLocation(_currentPlace, _latitude!, _longitude!)}',
+                      subtitle:
+                          '${const S('Requested', 'المطلوبة', fr: 'Demandé', es: 'Solicitado').of(context)}: '
+                          '${_describeLocation(_requestedPlace, widget.pendingLatitude!, widget.pendingLongitude!)}',
                       tone: StatusTone.info,
                       actions: [
                         ApprovalAction(
-                          label: const S('Reject', 'رفض', fr: 'Rejeter', es: 'Rechazar').of(context),
+                          label: const S(
+                            'Reject',
+                            'رفض',
+                            fr: 'Rejeter',
+                            es: 'Rechazar',
+                          ).of(context),
                           icon: Icons.cancel_outlined,
                           destructive: true,
                           confirmTitle: const S(
@@ -1159,17 +1461,25 @@ class _ManageStudentDialogState extends State<_ManageStudentDialog> {
                             'الموقع المقترح من ولي الأمر هيتشال — نقطة '
                                 'الاستلام الرسمية (لو موجودة) هتفضل زي ما '
                                 'هي.',
-                            fr: "L'emplacement suggéré par le parent sera "
+                            fr:
+                                "L'emplacement suggéré par le parent sera "
                                 'écarté — le point de ramassage officiel '
                                 "(s'il existe) reste inchangé.",
-                            es: 'Se descartará la ubicación sugerida por el '
+                            es:
+                                'Se descartará la ubicación sugerida por el '
                                 'padre o madre; el punto de recogida oficial '
                                 '(si existe) permanece sin cambios.',
                           ).of(context),
-                          onConfirmed: (_) => _resolveLocationRequest(accept: false),
+                          onConfirmed: (_) =>
+                              _resolveLocationRequest(accept: false),
                         ),
                         ApprovalAction(
-                          label: const S('Accept', 'قبول', fr: 'Accepter', es: 'Aceptar').of(context),
+                          label: const S(
+                            'Accept',
+                            'قبول',
+                            fr: 'Accepter',
+                            es: 'Aceptar',
+                          ).of(context),
                           icon: Icons.check_circle_outline,
                           confirmTitle: const S(
                             'Accept this location?',
@@ -1181,12 +1491,15 @@ class _ManageStudentDialogState extends State<_ManageStudentDialog> {
                             "This becomes the student's official pickup "
                                 'point.',
                             'ده هيبقى نقطة الاستلام الرسمية للطالب.',
-                            fr: "Cela devient le point de ramassage officiel "
+                            fr:
+                                "Cela devient le point de ramassage officiel "
                                 "de l'élève.",
-                            es: 'Esto se convierte en el punto de recogida '
+                            es:
+                                'Esto se convierte en el punto de recogida '
                                 'oficial del estudiante.',
                           ).of(context),
-                          onConfirmed: (_) => _resolveLocationRequest(accept: true),
+                          onConfirmed: (_) =>
+                              _resolveLocationRequest(accept: true),
                         ),
                       ],
                     ),
@@ -1196,9 +1509,19 @@ class _ManageStudentDialogState extends State<_ManageStudentDialog> {
               const SizedBox(height: AppSpacing.xl),
               _sectionLabel(
                 context,
-                const S('Pickup point', 'نقطة الاستلام', fr: 'Point de ramassage', es: 'Punto de recogida').of(context),
+                const S(
+                  'Pickup point',
+                  'نقطة الاستلام',
+                  fr: 'Point de ramassage',
+                  es: 'Punto de recogida',
+                ).of(context),
               ),
               const SizedBox(height: 8),
+              // The button keeps its own line rather than competing with
+              // the text for a phone-width dialog's row: sharing one Row
+              // left the Expanded text roughly one character wide, which
+              // rendered the Arabic message vertically, one letter per
+              // line.
               Row(
                 children: [
                   Icon(
@@ -1212,55 +1535,89 @@ class _ManageStudentDialogState extends State<_ManageStudentDialog> {
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
-                    child: Text(
-                      _latitude == null || _longitude == null
-                          ? const S(
+                    child: _latitude == null || _longitude == null
+                        ? Text(
+                            const S(
                               "Not set — this student won't appear on the "
                                   "driver's pickup order.",
                               'لسه مش متحدد — الطالب ده مش هيظهر في ترتيب '
                                   'استلام السواق.',
-                              fr: "Non défini — cet élève n'apparaîtra pas "
+                              fr:
+                                  "Non défini — cet élève n'apparaîtra pas "
                                   "dans l'ordre de ramassage du chauffeur.",
-                              es: 'Sin definir; este estudiante no aparecerá '
+                              es:
+                                  'Sin definir; este estudiante no aparecerá '
                                   'en el orden de recogida del conductor.',
-                            ).of(context)
-                          : 'Lat ${_latitude!.toStringAsFixed(5)}, '
-                                'Lng ${_longitude!.toStringAsFixed(5)}',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  AppButton.secondary(
-                    icon: _latitude == null ? Icons.add_location_alt : Icons.edit_location_alt,
-                    label: _latitude == null
-                        ? const S('Set', 'تحديد', fr: 'Définir', es: 'Definir').of(context)
-                        : const S('Edit', 'تعديل', fr: 'Modifier', es: 'Editar').of(context),
-                    onPressed: () async {
-                      final picked = await Navigator.push<LatLng>(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => LocationPickerPage(
-                            title: 'Set pickup point',
-                            initialPosition: _latitude == null || _longitude == null
-                                ? null
-                                : LatLng(_latitude!, _longitude!),
+                            ).of(context),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          )
+                        : PlaceLabel(
+                            latitude: _latitude!,
+                            longitude: _longitude!,
+                            style: Theme.of(context).textTheme.bodySmall,
+                            coordinateStyle: Theme.of(context)
+                                .textTheme
+                                .bodySmall,
                           ),
-                        ),
-                      );
-                      if (picked == null) return;
-                      setState(() {
-                        _latitude = picked.latitude;
-                        _longitude = picked.longitude;
-                      });
-                      widget.onLocationChanged(picked.latitude, picked.longitude);
-                    },
                   ),
                 ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: AppButton.secondary(
+                  icon: _latitude == null
+                      ? Icons.add_location_alt
+                      : Icons.edit_location_alt,
+                  label: _latitude == null
+                      ? const S(
+                          'Set',
+                          'تحديد',
+                          fr: 'Définir',
+                          es: 'Definir',
+                        ).of(context)
+                      : const S(
+                          'Edit',
+                          'تعديل',
+                          fr: 'Modifier',
+                          es: 'Editar',
+                        ).of(context),
+                  onPressed: () async {
+                    final picked = await Navigator.push<LatLng>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => LocationPickerPage(
+                          title: const S(
+                            'Set pickup point',
+                            'تحديد نقطة الاستلام',
+                            fr: 'Définir le point de ramassage',
+                            es: 'Establecer punto de recogida',
+                          ).of(context),
+                          initialPosition:
+                              _latitude == null || _longitude == null
+                              ? null
+                              : LatLng(_latitude!, _longitude!),
+                        ),
+                      ),
+                    );
+                    if (picked == null) return;
+                    setState(() {
+                      _latitude = picked.latitude;
+                      _longitude = picked.longitude;
+                    });
+                    widget.onLocationChanged(picked.latitude, picked.longitude);
+                  },
+                ),
               ),
               const SizedBox(height: AppSpacing.xl),
               _sectionLabel(
                 context,
-                const S('Linked parents', 'أولياء الأمور المرتبطين', fr: 'Parents liés', es: 'Padres vinculados').of(context),
+                const S(
+                  'Linked parents',
+                  'أولياء الأمور المرتبطين',
+                  fr: 'Parents liés',
+                  es: 'Padres vinculados',
+                ).of(context),
               ),
               const SizedBox(height: 8),
               StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -1330,6 +1687,11 @@ class _ManageStudentDialogState extends State<_ManageStudentDialog> {
                         children: [
                           Expanded(
                             child: DropdownButtonFormField<String>(
+                              // Same reason as the route dropdown above: a
+                              // parent name longer than the field made the
+                              // dropdown claim its intrinsic width and
+                              // overflow this row on a phone-width dialog.
+                              isExpanded: true,
                               initialValue: _parentToAdd,
                               decoration: InputDecoration(
                                 labelText: const S(
@@ -1343,7 +1705,9 @@ class _ManageStudentDialogState extends State<_ManageStudentDialog> {
                                   .map(
                                     (doc) => DropdownMenuItem<String>(
                                       value: doc.id,
-                                      child: Text(parentNames[doc.id] ?? doc.id),
+                                      child: Text(
+                                        parentNames[doc.id] ?? doc.id,
+                                      ),
                                     ),
                                   )
                                   .toList(),
@@ -1354,7 +1718,12 @@ class _ManageStudentDialogState extends State<_ManageStudentDialog> {
                           const SizedBox(width: AppSpacing.sm),
                           AppButton.primary(
                             icon: Icons.link,
-                            label: const S('Link', 'ربط', fr: 'Lier', es: 'Vincular').of(context),
+                            label: const S(
+                              'Link',
+                              'ربط',
+                              fr: 'Lier',
+                              es: 'Vincular',
+                            ).of(context),
                             onPressed: _parentToAdd == null
                                 ? null
                                 : () {
@@ -1421,17 +1790,22 @@ class _DriversTab extends StatelessWidget {
                 ? EmptyStateView(
                     key: const ValueKey('empty'),
                     icon: Icons.badge_outlined,
-                    title: const S('No drivers found', 'مفيش سائقين', fr: 'Aucun chauffeur trouvé', es: 'No se encontraron conductores').of(
-                      context,
-                    ),
+                    title: const S(
+                      'No drivers found',
+                      'مفيش سائقين',
+                      fr: 'Aucun chauffeur trouvé',
+                      es: 'No se encontraron conductores',
+                    ).of(context),
                     message: const S(
                       'Drivers appear here once they sign up and request '
                           'to join your school.',
                       'السواقين هيظهروا هنا لما يسجلوا ويطلبوا الانضمام '
                           'لمدرستك.',
-                      fr: "Les chauffeurs apparaissent ici dès qu'ils "
+                      fr:
+                          "Les chauffeurs apparaissent ici dès qu'ils "
                           "s'inscrivent et demandent à rejoindre votre école.",
-                      es: 'Los conductores aparecen aquí cuando se registran '
+                      es:
+                          'Los conductores aparecen aquí cuando se registran '
                           'y solicitan unirse a su escuela.',
                     ).of(context),
                   )
@@ -1448,13 +1822,16 @@ class _DriversTab extends StatelessWidget {
                           ),
                           child: Center(
                             child: AppButton.secondary(
-                              label: const S('Load more', 'حمّل المزيد', fr: 'Charger plus', es: 'Cargar más').of(
-                                context,
-                              ),
+                              label: const S(
+                                'Load more',
+                                'حمّل المزيد',
+                                fr: 'Charger plus',
+                                es: 'Cargar más',
+                              ).of(context),
                               icon: Icons.expand_more,
-                              onPressed: () => context
-                                  .read<DriversBloc>()
-                                  .add(DriversLoadMoreRequested()),
+                              onPressed: () => context.read<DriversBloc>().add(
+                                DriversLoadMoreRequested(),
+                              ),
                             ),
                           ),
                         );
@@ -1462,7 +1839,8 @@ class _DriversTab extends StatelessWidget {
                       final doc = docs[index];
                       final data = doc.data();
                       final status = data['status']?.toString() ?? 'pending';
-                      final name = data['displayName']?.toString() ??
+                      final name =
+                          data['displayName']?.toString() ??
                           data['name']?.toString() ??
                           doc.id;
 
@@ -1483,20 +1861,32 @@ class _DriversTab extends StatelessWidget {
                             subtitle: const S(
                               'Awaiting approval to join as a driver',
                               'في انتظار الموافقة على الانضمام كسائق',
-                              fr: "En attente d'approbation pour rejoindre "
+                              fr:
+                                  "En attente d'approbation pour rejoindre "
                                   'en tant que chauffeur',
-                              es: 'Pendiente de aprobación para unirse como '
+                              es:
+                                  'Pendiente de aprobación para unirse como '
                                   'conductor',
                             ).of(context),
                             actions: [
                               ApprovalAction(
-                                label: const S('Approve', 'موافقة', fr: 'Approuver', es: 'Aprobar').of(context),
+                                label: const S(
+                                  'Approve',
+                                  'موافقة',
+                                  fr: 'Approuver',
+                                  es: 'Aprobar',
+                                ).of(context),
                                 icon: Icons.check_circle_outline,
                                 onConfirmed: (_) async =>
                                     bloc.add(DriverApproved(schoolId, doc.id)),
                               ),
                               ApprovalAction(
-                                label: const S('Reject', 'رفض', fr: 'Rejeter', es: 'Rechazar').of(context),
+                                label: const S(
+                                  'Reject',
+                                  'رفض',
+                                  fr: 'Rejeter',
+                                  es: 'Rechazar',
+                                ).of(context),
                                 icon: Icons.cancel_outlined,
                                 destructive: true,
                                 requiresReason: true,
@@ -1510,13 +1900,19 @@ class _DriversTab extends StatelessWidget {
                                   'They will not be able to sign in as a '
                                       'driver at your school.',
                                   'مش هيقدر يسجل دخول كسائق في مدرستك.',
-                                  fr: 'Il ne pourra pas se connecter en tant '
+                                  fr:
+                                      'Il ne pourra pas se connecter en tant '
                                       'que chauffeur dans votre école.',
-                                  es: 'No podrá iniciar sesión como conductor '
+                                  es:
+                                      'No podrá iniciar sesión como conductor '
                                       'en su escuela.',
                                 ).of(context),
                                 onConfirmed: (reason) async => bloc.add(
-                                  DriverRejected(schoolId, doc.id, reason: reason),
+                                  DriverRejected(
+                                    schoolId,
+                                    doc.id,
+                                    reason: reason,
+                                  ),
                                 ),
                               ),
                             ],
@@ -1558,12 +1954,22 @@ class _DriversTab extends StatelessWidget {
                               context,
                               value: value,
                               name: name,
-                              onSuspend: (reason) => context
-                                  .read<DriversBloc>()
-                                  .add(DriverSuspended(schoolId, doc.id, reason: reason)),
-                              onReject: (reason) => context
-                                  .read<DriversBloc>()
-                                  .add(DriverRejected(schoolId, doc.id, reason: reason)),
+                              onSuspend: (reason) =>
+                                  context.read<DriversBloc>().add(
+                                    DriverSuspended(
+                                      schoolId,
+                                      doc.id,
+                                      reason: reason,
+                                    ),
+                                  ),
+                              onReject: (reason) =>
+                                  context.read<DriversBloc>().add(
+                                    DriverRejected(
+                                      schoolId,
+                                      doc.id,
+                                      reason: reason,
+                                    ),
+                                  ),
                             ),
                             itemBuilder: (menuContext) => [
                               PopupMenuItem(
@@ -1571,9 +1977,12 @@ class _DriversTab extends StatelessWidget {
                                 child: _MemberActionMenuRow(
                                   icon: Icons.pause_circle_outline,
                                   color: menuContext.appColors.warning,
-                                  label: const S('Suspend', 'إيقاف', fr: 'Suspendre', es: 'Suspender').of(
-                                    menuContext,
-                                  ),
+                                  label: const S(
+                                    'Suspend',
+                                    'إيقاف',
+                                    fr: 'Suspendre',
+                                    es: 'Suspender',
+                                  ).of(menuContext),
                                 ),
                               ),
                               PopupMenuItem(
@@ -1581,9 +1990,12 @@ class _DriversTab extends StatelessWidget {
                                 child: _MemberActionMenuRow(
                                   icon: Icons.cancel_outlined,
                                   color: menuContext.appColors.error,
-                                  label: const S('Reject', 'رفض', fr: 'Rejeter', es: 'Rechazar').of(
-                                    menuContext,
-                                  ),
+                                  label: const S(
+                                    'Reject',
+                                    'رفض',
+                                    fr: 'Rejeter',
+                                    es: 'Rechazar',
+                                  ).of(menuContext),
                                 ),
                               ),
                             ],
@@ -1639,17 +2051,22 @@ class _ParentsTab extends StatelessWidget {
                 ? EmptyStateView(
                     key: const ValueKey('empty'),
                     icon: Icons.family_restroom_outlined,
-                    title: const S('No parents found', 'مفيش أولياء أمور', fr: 'Aucun parent trouvé', es: 'No se encontraron padres').of(
-                      context,
-                    ),
+                    title: const S(
+                      'No parents found',
+                      'مفيش أولياء أمور',
+                      fr: 'Aucun parent trouvé',
+                      es: 'No se encontraron padres',
+                    ).of(context),
                     message: const S(
                       'Parents appear here once they sign up and request '
                           'to join your school.',
                       'أولياء الأمور هيظهروا هنا لما يسجلوا ويطلبوا '
                           'الانضمام لمدرستك.',
-                      fr: "Les parents apparaissent ici dès qu'ils "
+                      fr:
+                          "Les parents apparaissent ici dès qu'ils "
                           "s'inscrivent et demandent à rejoindre votre école.",
-                      es: 'Los padres aparecen aquí cuando se registran y '
+                      es:
+                          'Los padres aparecen aquí cuando se registran y '
                           'solicitan unirse a su escuela.',
                     ).of(context),
                   )
@@ -1666,13 +2083,16 @@ class _ParentsTab extends StatelessWidget {
                           ),
                           child: Center(
                             child: AppButton.secondary(
-                              label: const S('Load more', 'حمّل المزيد', fr: 'Charger plus', es: 'Cargar más').of(
-                                context,
-                              ),
+                              label: const S(
+                                'Load more',
+                                'حمّل المزيد',
+                                fr: 'Charger plus',
+                                es: 'Cargar más',
+                              ).of(context),
                               icon: Icons.expand_more,
-                              onPressed: () => context
-                                  .read<ParentsBloc>()
-                                  .add(ParentsLoadMoreRequested()),
+                              onPressed: () => context.read<ParentsBloc>().add(
+                                ParentsLoadMoreRequested(),
+                              ),
                             ),
                           ),
                         );
@@ -1680,7 +2100,8 @@ class _ParentsTab extends StatelessWidget {
                       final doc = docs[index];
                       final data = doc.data();
                       final status = data['status']?.toString() ?? 'pending';
-                      final name = data['displayName']?.toString() ??
+                      final name =
+                          data['displayName']?.toString() ??
                           data['name']?.toString() ??
                           doc.id;
 
@@ -1697,20 +2118,32 @@ class _ParentsTab extends StatelessWidget {
                             subtitle: const S(
                               'Awaiting approval to join as a parent',
                               'في انتظار الموافقة على الانضمام كولي أمر',
-                              fr: "En attente d'approbation pour rejoindre "
+                              fr:
+                                  "En attente d'approbation pour rejoindre "
                                   'en tant que parent',
-                              es: 'Pendiente de aprobación para unirse como '
+                              es:
+                                  'Pendiente de aprobación para unirse como '
                                   'padre',
                             ).of(context),
                             actions: [
                               ApprovalAction(
-                                label: const S('Approve', 'موافقة', fr: 'Approuver', es: 'Aprobar').of(context),
+                                label: const S(
+                                  'Approve',
+                                  'موافقة',
+                                  fr: 'Approuver',
+                                  es: 'Aprobar',
+                                ).of(context),
                                 icon: Icons.check_circle_outline,
                                 onConfirmed: (_) async =>
                                     bloc.add(ParentApproved(schoolId, doc.id)),
                               ),
                               ApprovalAction(
-                                label: const S('Reject', 'رفض', fr: 'Rejeter', es: 'Rechazar').of(context),
+                                label: const S(
+                                  'Reject',
+                                  'رفض',
+                                  fr: 'Rejeter',
+                                  es: 'Rechazar',
+                                ).of(context),
                                 icon: Icons.cancel_outlined,
                                 destructive: true,
                                 requiresReason: true,
@@ -1724,12 +2157,17 @@ class _ParentsTab extends StatelessWidget {
                                   'They will not be able to sign in at your '
                                       'school.',
                                   'مش هيقدر يسجل دخول في مدرستك.',
-                                  fr: 'Il ou elle ne pourra pas se connecter '
+                                  fr:
+                                      'Il ou elle ne pourra pas se connecter '
                                       'à votre école.',
                                   es: 'No podrá iniciar sesión en su escuela.',
                                 ).of(context),
                                 onConfirmed: (reason) async => bloc.add(
-                                  ParentRejected(schoolId, doc.id, reason: reason),
+                                  ParentRejected(
+                                    schoolId,
+                                    doc.id,
+                                    reason: reason,
+                                  ),
                                 ),
                               ),
                             ],
@@ -1750,7 +2188,9 @@ class _ParentsTab extends StatelessWidget {
                               ),
                             ),
                           ),
-                          leading: const CircleAvatar(child: Icon(Icons.person)),
+                          leading: const CircleAvatar(
+                            child: Icon(Icons.person),
+                          ),
                           title: Text(name),
                           subtitle: Padding(
                             padding: const EdgeInsets.only(top: 4),
@@ -1770,12 +2210,22 @@ class _ParentsTab extends StatelessWidget {
                               context,
                               value: value,
                               name: name,
-                              onSuspend: (reason) => context
-                                  .read<ParentsBloc>()
-                                  .add(ParentSuspended(schoolId, doc.id, reason: reason)),
-                              onReject: (reason) => context
-                                  .read<ParentsBloc>()
-                                  .add(ParentRejected(schoolId, doc.id, reason: reason)),
+                              onSuspend: (reason) =>
+                                  context.read<ParentsBloc>().add(
+                                    ParentSuspended(
+                                      schoolId,
+                                      doc.id,
+                                      reason: reason,
+                                    ),
+                                  ),
+                              onReject: (reason) =>
+                                  context.read<ParentsBloc>().add(
+                                    ParentRejected(
+                                      schoolId,
+                                      doc.id,
+                                      reason: reason,
+                                    ),
+                                  ),
                             ),
                             itemBuilder: (menuContext) => [
                               PopupMenuItem(
@@ -1783,9 +2233,12 @@ class _ParentsTab extends StatelessWidget {
                                 child: _MemberActionMenuRow(
                                   icon: Icons.pause_circle_outline,
                                   color: menuContext.appColors.warning,
-                                  label: const S('Suspend', 'إيقاف', fr: 'Suspendre', es: 'Suspender').of(
-                                    menuContext,
-                                  ),
+                                  label: const S(
+                                    'Suspend',
+                                    'إيقاف',
+                                    fr: 'Suspendre',
+                                    es: 'Suspender',
+                                  ).of(menuContext),
                                 ),
                               ),
                               PopupMenuItem(
@@ -1793,9 +2246,12 @@ class _ParentsTab extends StatelessWidget {
                                 child: _MemberActionMenuRow(
                                   icon: Icons.cancel_outlined,
                                   color: menuContext.appColors.error,
-                                  label: const S('Reject', 'رفض', fr: 'Rejeter', es: 'Rechazar').of(
-                                    menuContext,
-                                  ),
+                                  label: const S(
+                                    'Reject',
+                                    'رفض',
+                                    fr: 'Rejeter',
+                                    es: 'Rechazar',
+                                  ).of(menuContext),
                                 ),
                               ),
                             ],
@@ -1860,7 +2316,8 @@ class _RoutesTab extends StatelessWidget {
       stream: SchoolsRepository().watchSchool(schoolId),
       builder: (context, schoolSnapshot) {
         final data = schoolSnapshot.data?.data();
-        final hasLocation = data != null &&
+        final hasLocation =
+            data != null &&
             School.fromMap(schoolSnapshot.data!.id, data).hasLocation;
         if (schoolSnapshot.hasData && !hasLocation) {
           return _SchoolLocationRequiredGate(schoolId: schoolId);
@@ -1893,10 +2350,12 @@ class _SchoolLocationRequiredGate extends StatelessWidget {
             "pickup points can't be created until it's set.",
         'كل رحلة بتنتهي عند موقع مدرستك، فمينفعش تضيف خطوط سير أو نقاط '
             'استلام قبل ما تحدده.',
-        fr: "Chaque trajet se termine à l'emplacement de votre école ; les "
+        fr:
+            "Chaque trajet se termine à l'emplacement de votre école ; les "
             "itinéraires et points de ramassage ne peuvent donc pas être "
             "créés tant qu'il n'est pas défini.",
-        es: 'Cada viaje termina en la ubicación de su escuela, por lo que '
+        es:
+            'Cada viaje termina en la ubicación de su escuela, por lo que '
             'las rutas y los puntos de recogida no se pueden crear hasta '
             'que se defina.',
       ).of(context),
@@ -1969,7 +2428,14 @@ class _RoutesTabContent extends StatelessWidget {
               heroTag: 'routes-add-fab',
               onPressed: () => _createRoute(context),
               icon: const Icon(Icons.add),
-              label: Text(const S('Route', 'خط سير', fr: 'Itinéraire', es: 'Ruta').of(context)),
+              label: Text(
+                const S(
+                  'Route',
+                  'خط سير',
+                  fr: 'Itinéraire',
+                  es: 'Ruta',
+                ).of(context),
+              ),
             ),
             body: docs.isEmpty
                 ? EmptyStateView(
@@ -1984,9 +2450,11 @@ class _RoutesTabContent extends StatelessWidget {
                       'Add your first route so it can be picked when you '
                           'schedule a trip.',
                       'ضيف أول خط سير عشان تقدر تختاره لما تجدول رحلة.',
-                      fr: 'Ajoutez votre premier itinéraire pour pouvoir le '
+                      fr:
+                          'Ajoutez votre premier itinéraire pour pouvoir le '
                           "choisir lors de la planification d'un trajet.",
-                      es: 'Agregue su primera ruta para poder elegirla al '
+                      es:
+                          'Agregue su primera ruta para poder elegirla al '
                           'programar un viaje.',
                     ).of(context),
                     actionLabel: const S(
@@ -2025,7 +2493,9 @@ class _RoutesTabContent extends StatelessWidget {
                               height: 44,
                               decoration: BoxDecoration(
                                 color: colors.info.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(AppRadius.md),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.md,
+                                ),
                               ),
                               child: Icon(
                                 Icons.route,
@@ -2040,7 +2510,9 @@ class _RoutesTabContent extends StatelessWidget {
                                 children: [
                                   Text(
                                     route.name,
-                                    style: Theme.of(context).textTheme.titleSmall
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall
                                         ?.copyWith(color: colors.textPrimary),
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -2054,9 +2526,7 @@ class _RoutesTabContent extends StatelessWidget {
                                             es: 'Sin descripción',
                                           ).of(context)
                                         : description,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall
+                                    style: Theme.of(context).textTheme.bodySmall
                                         ?.copyWith(color: colors.textMuted),
                                     overflow: TextOverflow.ellipsis,
                                     maxLines: 2,
@@ -2079,9 +2549,11 @@ class _RoutesTabContent extends StatelessWidget {
                                                 '${route.deviationToleranceMeters.round()} m',
                                             'حد الخروج عن المسار '
                                                 '${route.deviationToleranceMeters.round()} متر',
-                                            fr: "Tolérance d'écart "
+                                            fr:
+                                                "Tolérance d'écart "
                                                 '${route.deviationToleranceMeters.round()} m',
-                                            es: 'Tolerancia de desviación '
+                                            es:
+                                                'Tolerancia de desviación '
                                                 '${route.deviationToleranceMeters.round()} m',
                                           ).of(context),
                                           style: Theme.of(context)
@@ -2104,7 +2576,12 @@ class _RoutesTabContent extends StatelessWidget {
                               children: [
                                 StatusBadge(
                                   label: route.isActive
-                                      ? const S('Active', 'نشطة', fr: 'Actif', es: 'Activo').of(context)
+                                      ? const S(
+                                          'Active',
+                                          'نشطة',
+                                          fr: 'Actif',
+                                          es: 'Activo',
+                                        ).of(context)
                                       : const S(
                                           'Inactive',
                                           'غير نشطة',
@@ -2135,9 +2612,8 @@ class _RoutesTabContent extends StatelessWidget {
                                     ),
                                     Switch(
                                       value: route.isActive,
-                                      onChanged: (value) => context
-                                          .read<RoutesBloc>()
-                                          .add(
+                                      onChanged: (value) =>
+                                          context.read<RoutesBloc>().add(
                                             RouteStatusChanged(
                                               schoolId: schoolId,
                                               routeId: route.id,
@@ -2247,14 +2723,15 @@ class _RouteDialogState extends State<_RouteDialog> {
     text: widget.description ?? '',
   );
   late double _tolerance =
-      widget.route?.deviationToleranceMeters ??
-      defaultDeviationToleranceMeters;
+      widget.route?.deviationToleranceMeters ?? defaultDeviationToleranceMeters;
 
   // Feature: two daily trips. Held as a local wall-clock TimeOfDay for
   // editing; converted to/from the stored UTC-minutes value (see
   // localTimeToUtcMinutes/utcMinutesToLocalTime) only at the model
   // boundary. Null means that direction isn't run on this route.
-  late TimeOfDay? _outbound = _fromStored(widget.route?.outboundScheduledMinutes);
+  late TimeOfDay? _outbound = _fromStored(
+    widget.route?.outboundScheduledMinutes,
+  );
   late TimeOfDay? _return = _fromStored(widget.route?.returnScheduledMinutes);
 
   static TimeOfDay? _fromStored(int? utcMinutes) {
@@ -2280,8 +2757,18 @@ class _RouteDialogState extends State<_RouteDialog> {
     return AlertDialog(
       title: Text(
         widget.route == null
-            ? const S('Add route', 'إضافة خط سير', fr: 'Ajouter un itinéraire', es: 'Agregar ruta').of(context)
-            : const S('Edit route', 'تعديل الخط', fr: "Modifier l'itinéraire", es: 'Editar ruta').of(context),
+            ? const S(
+                'Add route',
+                'إضافة خط سير',
+                fr: 'Ajouter un itinéraire',
+                es: 'Agregar ruta',
+              ).of(context)
+            : const S(
+                'Edit route',
+                'تعديل الخط',
+                fr: "Modifier l'itinéraire",
+                es: 'Editar ruta',
+              ).of(context),
       ),
       content: SizedBox(
         width: 460,
@@ -2295,14 +2782,24 @@ class _RouteDialogState extends State<_RouteDialog> {
                 autofocus: true,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
-                  labelText: const S('Name', 'الاسم', fr: 'Nom', es: 'Nombre').of(context),
+                  labelText: const S(
+                    'Name',
+                    'الاسم',
+                    fr: 'Nom',
+                    es: 'Nombre',
+                  ).of(context),
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
               TextField(
                 controller: _description,
                 decoration: InputDecoration(
-                  labelText: const S('Description', 'الوصف', fr: 'Description', es: 'Descripción').of(context),
+                  labelText: const S(
+                    'Description',
+                    'الوصف',
+                    fr: 'Description',
+                    es: 'Descripción',
+                  ).of(context),
                 ),
               ),
               const SizedBox(height: AppSpacing.xl),
@@ -2313,9 +2810,8 @@ class _RouteDialogState extends State<_RouteDialog> {
                   fr: "Tolérance d'écart",
                   es: 'Tolerancia de desviación',
                 ).of(context).toUpperCase(),
-                style: Theme.of(
-                  context,
-                ).textTheme.labelSmall?.copyWith(color: colors.textSecondary),
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: colors.textSecondary),
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
@@ -2324,16 +2820,17 @@ class _RouteDialogState extends State<_RouteDialog> {
                       'stop-to-stop path before it is flagged as off route.',
                   'قد إيه الأتوبيس على الخط ده ينفع يبعد عن مساره المتوقع '
                       'قبل ما يتحسب خارج المسار.',
-                  fr: "À quelle distance un bus sur cet itinéraire peut "
+                  fr:
+                      "À quelle distance un bus sur cet itinéraire peut "
                       "s'écarter de son trajet prévu arrêt par arrêt avant "
                       "d'être signalé comme hors itinéraire.",
-                  es: 'A qué distancia puede alejarse un autobús de esta '
+                  es:
+                      'A qué distancia puede alejarse un autobús de esta '
                       'ruta de su trayecto esperado parada a parada antes '
                       'de marcarse como desviado.',
                 ).of(context),
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: colors.textMuted),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: colors.textMuted),
               ),
               Row(
                 children: [
@@ -2371,9 +2868,8 @@ class _RouteDialogState extends State<_RouteDialog> {
                   fr: 'Horaire quotidien',
                   es: 'Horario diario',
                 ).of(context).toUpperCase(),
-                style: Theme.of(
-                  context,
-                ).textTheme.labelSmall?.copyWith(color: colors.textSecondary),
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: colors.textSecondary),
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
@@ -2385,19 +2881,20 @@ class _RouteDialogState extends State<_RouteDialog> {
                   'الميعاد الثابت للخط في كل اتجاه — بيتحسب عليه رحلات '
                       'الذهاب/العودة اليومية وموعد قفل الغياب. سيب الاتجاه '
                       'فاضي لو الخط ده مش بيعمله.',
-                  fr: "L'heure fixe à laquelle cet itinéraire circule dans "
+                  fr:
+                      "L'heure fixe à laquelle cet itinéraire circule dans "
                       "chaque sens — utilisée pour générer les trajets aller/"
                       "retour du jour et pour l'heure limite d'absence. "
                       "Laissez un sens vide si cet itinéraire ne l'effectue "
                       "pas.",
-                  es: 'La hora fija en que esta ruta circula en cada '
+                  es:
+                      'La hora fija en que esta ruta circula en cada '
                       'dirección; se usa para generar los viajes de ida/'
                       'vuelta del día y para el límite de ausencia. Deje una '
                       'dirección en blanco si esta ruta no la realiza.',
                 ).of(context),
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: colors.textMuted),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: colors.textMuted),
               ),
               const SizedBox(height: AppSpacing.sm),
               _DirectionTimeRow(
@@ -2412,7 +2909,12 @@ class _RouteDialogState extends State<_RouteDialog> {
               ),
               const SizedBox(height: AppSpacing.xs),
               _DirectionTimeRow(
-                label: const S('Return (home)', 'العودة للمنزل', fr: 'Retour (à la maison)', es: 'Vuelta (a casa)').of(context),
+                label: const S(
+                  'Return (home)',
+                  'العودة للمنزل',
+                  fr: 'Retour (à la maison)',
+                  es: 'Vuelta (a casa)',
+                ).of(context),
                 time: _return,
                 onChanged: (time) => setState(() => _return = time),
               ),
@@ -2422,11 +2924,21 @@ class _RouteDialogState extends State<_RouteDialog> {
       ),
       actions: [
         AppButton.secondary(
-          label: const S('Cancel', 'إلغاء', fr: 'Annuler', es: 'Cancelar').of(context),
+          label: const S(
+            'Cancel',
+            'إلغاء',
+            fr: 'Annuler',
+            es: 'Cancelar',
+          ).of(context),
           onPressed: () => Navigator.pop(context),
         ),
         AppButton.primary(
-          label: const S('Save', 'حفظ', fr: 'Enregistrer', es: 'Guardar').of(context),
+          label: const S(
+            'Save',
+            'حفظ',
+            fr: 'Enregistrer',
+            es: 'Guardar',
+          ).of(context),
           onPressed: _name.text.trim().isEmpty
               ? null
               : () => Navigator.pop(
@@ -2484,7 +2996,12 @@ class _DirectionTimeRow extends StatelessWidget {
           title: Text(label),
           subtitle: time == null
               ? Text(
-                  const S("Not run", 'مش بيعمله', fr: 'Non exécuté', es: 'No se ejecuta').of(context),
+                  const S(
+                    "Not run",
+                    'مش بيعمله',
+                    fr: 'Non exécuté',
+                    es: 'No se ejecuta',
+                  ).of(context),
                   style: TextStyle(color: colors.textMuted),
                 )
               : Text(time!.format(context)),
@@ -2492,7 +3009,12 @@ class _DirectionTimeRow extends StatelessWidget {
               ? null
               : IconButton(
                   icon: const Icon(Icons.close, size: 18),
-                  tooltip: const S('Clear', 'مسح', fr: 'Effacer', es: 'Borrar').of(context),
+                  tooltip: const S(
+                    'Clear',
+                    'مسح',
+                    fr: 'Effacer',
+                    es: 'Borrar',
+                  ).of(context),
                   onPressed: () => onChanged(null),
                 ),
         ),
@@ -2520,13 +3042,48 @@ StatusTone _tripStatusTone(TripStatus status) => switch (status) {
 
 String _tripStatusLabel(TripStatus status, BuildContext context) =>
     switch (status) {
-      TripStatus.scheduled => const S('Scheduled', 'مجدولة', fr: 'Planifié', es: 'Programado').of(context),
-      TripStatus.starting => const S('Starting', 'جاري البدء', fr: 'Démarrage', es: 'Iniciando').of(context),
-      TripStatus.active => const S('En route', 'في الطريق', fr: 'En route', es: 'En camino').of(context),
-      TripStatus.paused => const S('Paused', 'متوقفة مؤقتاً', fr: 'En pause', es: 'En pausa').of(context),
-      TripStatus.completed => const S('Completed', 'مكتملة', fr: 'Terminé', es: 'Completado').of(context),
-      TripStatus.cancelled => const S('Cancelled', 'ملغاة', fr: 'Annulé', es: 'Cancelado').of(context),
-      TripStatus.emergency => const S('Emergency', 'حالة طوارئ', fr: 'Urgence', es: 'Emergencia').of(context),
+      TripStatus.scheduled => const S(
+        'Scheduled',
+        'مجدولة',
+        fr: 'Planifié',
+        es: 'Programado',
+      ).of(context),
+      TripStatus.starting => const S(
+        'Starting',
+        'جاري البدء',
+        fr: 'Démarrage',
+        es: 'Iniciando',
+      ).of(context),
+      TripStatus.active => const S(
+        'En route',
+        'في الطريق',
+        fr: 'En route',
+        es: 'En camino',
+      ).of(context),
+      TripStatus.paused => const S(
+        'Paused',
+        'متوقفة مؤقتاً',
+        fr: 'En pause',
+        es: 'En pausa',
+      ).of(context),
+      TripStatus.completed => const S(
+        'Completed',
+        'مكتملة',
+        fr: 'Terminé',
+        es: 'Completado',
+      ).of(context),
+      TripStatus.cancelled => const S(
+        'Cancelled',
+        'ملغاة',
+        fr: 'Annulé',
+        es: 'Cancelado',
+      ).of(context),
+      TripStatus.emergency => const S(
+        'Emergency',
+        'حالة طوارئ',
+        fr: 'Urgence',
+        es: 'Emergencia',
+      ).of(context),
     };
 
 /// Maps a [StatusTone] onto its token color — used to tint a trip's leading
@@ -2581,27 +3138,26 @@ class _TripsTab extends StatelessWidget {
             };
             AppSnackbar.error(context, localized ?? state.message);
           } else if (state is TripsActionSucceeded) {
-            AppSnackbar.success(
-              context,
-              switch (state.kind) {
-                TripActionKind.reassigned => const S(
-                  'Trip reassigned. Affected parents and the new driver have '
-                      'been notified.',
-                  'تم تغيير تخصيص الرحلة. أولياء الأمور المعنيين والسائق '
-                      'الجديد اتبلغوا.',
-                  fr: 'Trajet réattribué. Les parents concernés et le '
-                      'nouveau chauffeur ont été informés.',
-                  es: 'Viaje reasignado. Se notificó a los padres afectados '
-                      'y al nuevo conductor.',
-                ).of(context),
-                TripActionKind.cancelled => const S(
-                  'Trip cancelled.',
-                  'تم إلغاء الرحلة.',
-                  fr: 'Trajet annulé.',
-                  es: 'Viaje cancelado.',
-                ).of(context),
-              },
-            );
+            AppSnackbar.success(context, switch (state.kind) {
+              TripActionKind.reassigned => const S(
+                'Trip reassigned. Affected parents and the new driver have '
+                    'been notified.',
+                'تم تغيير تخصيص الرحلة. أولياء الأمور المعنيين والسائق '
+                    'الجديد اتبلغوا.',
+                fr:
+                    'Trajet réattribué. Les parents concernés et le '
+                    'nouveau chauffeur ont été informés.',
+                es:
+                    'Viaje reasignado. Se notificó a los padres afectados '
+                    'y al nuevo conductor.',
+              ).of(context),
+              TripActionKind.cancelled => const S(
+                'Trip cancelled.',
+                'تم إلغاء الرحلة.',
+                fr: 'Trajet annulé.',
+                es: 'Viaje cancelado.',
+              ).of(context),
+            });
           }
         },
         builder: (context, state) {
@@ -2635,7 +3191,9 @@ class _TripsTab extends StatelessWidget {
               heroTag: 'trips-add-fab',
               onPressed: () => _createTrip(context),
               icon: const Icon(Icons.add),
-              label: Text(const S('Trip', 'رحلة', fr: 'Trajet', es: 'Viaje').of(context)),
+              label: Text(
+                const S('Trip', 'رحلة', fr: 'Trajet', es: 'Viaje').of(context),
+              ),
             ),
             body: docs.isEmpty
                 ? EmptyStateView(
@@ -2650,12 +3208,19 @@ class _TripsTab extends StatelessWidget {
                       'Schedule your first trip by picking a route, a bus '
                           'and a driver.',
                       'جدول أول رحلة باختيار خط وأتوبيس وسائق.',
-                      fr: 'Planifiez votre premier trajet en choisissant un '
+                      fr:
+                          'Planifiez votre premier trajet en choisissant un '
                           'itinéraire, un bus et un chauffeur.',
-                      es: 'Programe su primer viaje eligiendo una ruta, un '
+                      es:
+                          'Programe su primer viaje eligiendo una ruta, un '
                           'autobús y un conductor.',
                     ).of(context),
-                    actionLabel: const S('Add trip', 'إضافة رحلة', fr: 'Ajouter un trajet', es: 'Agregar viaje').of(context),
+                    actionLabel: const S(
+                      'Add trip',
+                      'إضافة رحلة',
+                      fr: 'Ajouter un trajet',
+                      es: 'Agregar viaje',
+                    ).of(context),
                     onAction: () => _createTrip(context),
                   )
                 : ListView.separated(
@@ -2678,16 +3243,17 @@ class _TripsTab extends StatelessWidget {
                                 es: 'Cargar más',
                               ).of(context),
                               icon: Icons.expand_more,
-                              onPressed: () => context
-                                  .read<TripsBloc>()
-                                  .add(TripsLoadMoreRequested()),
+                              onPressed: () => context.read<TripsBloc>().add(
+                                TripsLoadMoreRequested(),
+                              ),
                             ),
                           ),
                         );
                       }
                       final doc = docs[index];
                       final trip = SchoolTrip.fromMap(doc.id, doc.data());
-                      final canCancel = trip.status == TripStatus.scheduled ||
+                      final canCancel =
+                          trip.status == TripStatus.scheduled ||
                           trip.status == TripStatus.starting ||
                           trip.status == TripStatus.paused;
                       final canReassign =
@@ -2713,7 +3279,9 @@ class _TripsTab extends StatelessWidget {
                               height: 44,
                               decoration: BoxDecoration(
                                 color: toneColor.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(AppRadius.md),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.md,
+                                ),
                               ),
                               child: Icon(
                                 _tripStatusIcon(trip.status),
@@ -2748,12 +3316,14 @@ class _TripsTab extends StatelessWidget {
                                         ),
                                       ),
                                       const SizedBox(width: AppSpacing.sm),
-                                      StatusBadge(
-                                        label: _tripStatusLabel(
-                                          trip.status,
-                                          context,
+                                      Flexible(
+                                        child: StatusBadge(
+                                          label: _tripStatusLabel(
+                                            trip.status,
+                                            context,
+                                          ),
+                                          tone: tone,
                                         ),
-                                        tone: tone,
                                       ),
                                     ],
                                   ),
@@ -2793,9 +3363,9 @@ class _TripsTab extends StatelessWidget {
                                       const SizedBox(width: 4),
                                       Flexible(
                                         child: Text(
-                                          DateFormat.yMMMd()
-                                              .add_jm()
-                                              .format(trip.scheduledAt),
+                                          DateFormat.yMMMd().add_jm().format(
+                                            trip.scheduledAt,
+                                          ),
                                           style: Theme.of(context)
                                               .textTheme
                                               .bodySmall
@@ -2828,8 +3398,7 @@ class _TripsTab extends StatelessWidget {
                                   Icons.swap_horiz,
                                   color: colors.info,
                                 ),
-                                onPressed: () =>
-                                    _reassign(context, trip: trip),
+                                onPressed: () => _reassign(context, trip: trip),
                               ),
                             ],
                             IconButton(
@@ -2899,18 +3468,30 @@ class _TripsTab extends StatelessWidget {
     final bloc = context.read<TripsBloc>();
     final confirmed = await showAppConfirmDialog(
       context,
-      title: const S('Cancel this trip?', 'تلغي الرحلة دي؟', fr: 'Annuler ce trajet ?', es: '¿Cancelar este viaje?').of(context),
+      title: const S(
+        'Cancel this trip?',
+        'تلغي الرحلة دي؟',
+        fr: 'Annuler ce trajet ?',
+        es: '¿Cancelar este viaje?',
+      ).of(context),
       message: const S(
         'The driver and any linked parents will see this trip as '
             'cancelled. This cannot be undone.',
         'السائق وأولياء الأمور المرتبطين هيشوفوا الرحلة دي ملغاة. '
             'الإجراء ده مينفعش يتراجع فيه.',
-        fr: 'Le chauffeur et les parents liés verront ce trajet comme '
+        fr:
+            'Le chauffeur et les parents liés verront ce trajet comme '
             'annulé. Cette action est irréversible.',
-        es: 'El conductor y los padres vinculados verán este viaje como '
+        es:
+            'El conductor y los padres vinculados verán este viaje como '
             'cancelado. Esto no se puede deshacer.',
       ).of(context),
-      confirmLabel: const S('Cancel trip', 'إلغاء الرحلة', fr: 'Annuler le trajet', es: 'Cancelar viaje').of(context),
+      confirmLabel: const S(
+        'Cancel trip',
+        'إلغاء الرحلة',
+        fr: 'Annuler le trajet',
+        es: 'Cancelar viaje',
+      ).of(context),
       destructive: true,
     );
     if (confirmed != true) return;
@@ -3047,9 +3628,19 @@ class _CreateTripDialogState extends State<_CreateTripDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(const S('Add trip', 'إضافة رحلة', fr: 'Ajouter un trajet', es: 'Agregar viaje').of(context)),
+      title: Text(
+        const S(
+          'Add trip',
+          'إضافة رحلة',
+          fr: 'Ajouter un trajet',
+          es: 'Agregar viaje',
+        ).of(context),
+      ),
       content: SizedBox(
-        width: 420,
+        // A flat 420 overflowed this dialog on a phone-width screen (a
+        // visible "RIGHT OVERFLOWED" stripe); 420 is now a maximum, not a
+        // demand.
+        width: math.min(420, MediaQuery.sizeOf(context).width - 112),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -3065,15 +3656,23 @@ class _CreateTripDialogState extends State<_CreateTripDialog> {
                       .where((doc) => doc.data()['isActive'] == true)
                       .toList();
                   return DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: _routeId,
                     decoration: InputDecoration(
-                      labelText: const S('Route', 'الخط', fr: 'Itinéraire', es: 'Ruta').of(context),
+                      labelText: const S(
+                        'Route',
+                        'الخط',
+                        fr: 'Itinéraire',
+                        es: 'Ruta',
+                      ).of(context),
                     ),
                     items: routes
                         .map(
                           (doc) => DropdownMenuItem(
                             value: doc.id,
-                            child: Text(doc.data()['name']?.toString() ?? doc.id),
+                            child: Text(
+                              doc.data()['name']?.toString() ?? doc.id,
+                            ),
                           ),
                         )
                         .toList(),
@@ -3088,10 +3687,10 @@ class _CreateTripDialogState extends State<_CreateTripDialog> {
                       StudentsRepository()
                           .countRouteStudents(widget.schoolId, id)
                           .then((studentCount) {
-                        if (mounted && _routeId == id) {
-                          setState(() => _routeStudentCount = studentCount);
-                        }
-                      });
+                            if (mounted && _routeId == id) {
+                              setState(() => _routeStudentCount = studentCount);
+                            }
+                          });
                     },
                   );
                 },
@@ -3107,9 +3706,15 @@ class _CreateTripDialogState extends State<_CreateTripDialog> {
                       .where((doc) => doc.data()['isActive'] == true)
                       .toList();
                   return DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: _busId,
                     decoration: InputDecoration(
-                      labelText: const S('Bus', 'الأتوبيس', fr: 'Bus', es: 'Autobús').of(context),
+                      labelText: const S(
+                        'Bus',
+                        'الأتوبيس',
+                        fr: 'Bus',
+                        es: 'Autobús',
+                      ).of(context),
                     ),
                     items: buses
                         .map(
@@ -3129,7 +3734,8 @@ class _CreateTripDialogState extends State<_CreateTripDialog> {
                         _busName = doc.data()['name']?.toString() ?? '';
                         _busPlateNumber =
                             doc.data()['plateNumber']?.toString() ?? '';
-                        _busCapacity = (doc.data()['capacity'] as num?)?.toInt();
+                        _busCapacity = (doc.data()['capacity'] as num?)
+                            ?.toInt();
                       });
                     },
                   );
@@ -3147,7 +3753,11 @@ class _CreateTripDialogState extends State<_CreateTripDialog> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.error_outline, size: 18, color: context.appColors.error),
+                      Icon(
+                        Icons.error_outline,
+                        size: 18,
+                        color: context.appColors.error,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -3159,18 +3769,19 @@ class _CreateTripDialogState extends State<_CreateTripDialog> {
                             'الأتوبيس ده سعته $_busCapacity راكب، لكن '
                                 '$_routeStudentCount طالب متحددين على الخط ده. '
                                 'اختار أتوبيس أكبر أو انقل بعض الطلاب الأول.',
-                            fr: 'Ce bus a $_busCapacity places, mais '
+                            fr:
+                                'Ce bus a $_busCapacity places, mais '
                                 '$_routeStudentCount élèves sont affectés à '
                                 'cet itinéraire. Choisissez un bus plus grand '
                                 "ou déplacez d'abord des élèves.",
-                            es: 'Este autobús tiene $_busCapacity asientos, '
+                            es:
+                                'Este autobús tiene $_busCapacity asientos, '
                                 'pero $_routeStudentCount estudiantes están '
                                 'asignados a esta ruta. Elija un autobús más '
                                 'grande o mueva algunos estudiantes primero.',
                           ).of(context),
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: context.appColors.error,
-                          ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: context.appColors.error),
                         ),
                       ),
                     ],
@@ -3187,9 +3798,15 @@ class _CreateTripDialogState extends State<_CreateTripDialog> {
                       .where((doc) => doc.data()['status'] == 'approved')
                       .toList();
                   return DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: _driverId,
                     decoration: InputDecoration(
-                      labelText: const S('Driver', 'السائق', fr: 'Chauffeur', es: 'Conductor').of(context),
+                      labelText: const S(
+                        'Driver',
+                        'السائق',
+                        fr: 'Chauffeur',
+                        es: 'Conductor',
+                      ).of(context),
                     ),
                     items: drivers
                         .map(
@@ -3205,7 +3822,8 @@ class _CreateTripDialogState extends State<_CreateTripDialog> {
                       final doc = drivers.firstWhere((doc) => doc.id == id);
                       setState(() {
                         _driverId = id;
-                        _driverName = doc.data()['displayName']?.toString() ?? '';
+                        _driverName =
+                            doc.data()['displayName']?.toString() ?? '';
                       });
                     },
                   );
@@ -3220,12 +3838,26 @@ class _CreateTripDialogState extends State<_CreateTripDialog> {
                 segments: [
                   ButtonSegment(
                     value: TripDirection.outbound,
-                    label: Text(const S('Outbound', 'ذهاب', fr: 'Aller', es: 'Ida').of(context)),
+                    label: Text(
+                      const S(
+                        'Outbound',
+                        'ذهاب',
+                        fr: 'Aller',
+                        es: 'Ida',
+                      ).of(context),
+                    ),
                     icon: const Icon(Icons.north_east),
                   ),
                   ButtonSegment(
                     value: TripDirection.returnTrip,
-                    label: Text(const S('Return', 'عودة', fr: 'Retour', es: 'Vuelta').of(context)),
+                    label: Text(
+                      const S(
+                        'Return',
+                        'عودة',
+                        fr: 'Retour',
+                        es: 'Vuelta',
+                      ).of(context),
+                    ),
                     icon: const Icon(Icons.south_west),
                   ),
                 ],
@@ -3255,15 +3887,13 @@ class _CreateTripDialogState extends State<_CreateTripDialog> {
                         fr: 'Heure prévue',
                         es: 'Hora programada',
                       ).of(context),
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: context.appColors.textMuted,
-                      ),
+                      style: Theme.of(context).textTheme.labelMedium
+                          ?.copyWith(color: context.appColors.textMuted),
                     ),
                     subtitle: Text(
                       DateFormat.yMMMd().add_jm().format(_scheduledAt),
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: context.appColors.textPrimary,
-                      ),
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: context.appColors.textPrimary),
                     ),
                     trailing: const Icon(Icons.edit_outlined),
                   ),
@@ -3279,7 +3909,12 @@ class _CreateTripDialogState extends State<_CreateTripDialog> {
                   _repeatUntil ??= _scheduledAt.add(const Duration(days: 6));
                 }),
                 title: Text(
-                  const S('Repeat every day', 'تكرار كل يوم', fr: 'Répéter chaque jour', es: 'Repetir todos los días').of(context),
+                  const S(
+                    'Repeat every day',
+                    'تكرار كل يوم',
+                    fr: 'Répéter chaque jour',
+                    es: 'Repetir todos los días',
+                  ).of(context),
                 ),
                 subtitle: Text(
                   const S(
@@ -3287,9 +3922,11 @@ class _CreateTripDialogState extends State<_CreateTripDialog> {
                         'end date below.',
                     'بينشئ رحلة كل يوم في نفس الميعاد، لحد تاريخ النهاية '
                         'تحت.',
-                    fr: "Crée un trajet par jour à la même heure, jusqu'à "
+                    fr:
+                        "Crée un trajet par jour à la même heure, jusqu'à "
                         'la date de fin ci-dessous.',
-                    es: 'Crea un viaje por día a la misma hora, hasta la '
+                    es:
+                        'Crea un viaje por día a la misma hora, hasta la '
                         'fecha de finalización a continuación.',
                   ).of(context),
                 ),
@@ -3310,18 +3947,19 @@ class _CreateTripDialogState extends State<_CreateTripDialog> {
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.event_repeat_outlined),
                       title: Text(
-                        const S('Repeat until', 'يتكرر لحد', fr: "Répéter jusqu'au", es: 'Repetir hasta').of(context),
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: context.appColors.textMuted,
-                        ),
+                        const S(
+                          'Repeat until',
+                          'يتكرر لحد',
+                          fr: "Répéter jusqu'au",
+                          es: 'Repetir hasta',
+                        ).of(context),
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(color: context.appColors.textMuted),
                       ),
                       subtitle: Text(
-                        DateFormat.yMMMd().format(
-                          _repeatUntil ?? _scheduledAt,
-                        ),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: context.appColors.textPrimary,
-                        ),
+                        DateFormat.yMMMd().format(_repeatUntil ?? _scheduledAt),
+                        style: Theme.of(context).textTheme.bodyMedium
+                            ?.copyWith(color: context.appColors.textPrimary),
                       ),
                       trailing: Text(
                         S(
@@ -3330,9 +3968,8 @@ class _CreateTripDialogState extends State<_CreateTripDialog> {
                           fr: '${_dayCount()} trajets',
                           es: '${_dayCount()} viajes',
                         ).of(context),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: context.appColors.textMuted,
-                        ),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: context.appColors.textMuted),
                       ),
                     ),
                   ),
@@ -3344,11 +3981,21 @@ class _CreateTripDialogState extends State<_CreateTripDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text(const S('Cancel', 'إلغاء', fr: 'Annuler', es: 'Cancelar').of(context)),
+          child: Text(
+            const S(
+              'Cancel',
+              'إلغاء',
+              fr: 'Annuler',
+              es: 'Cancelar',
+            ).of(context),
+          ),
         ),
         FilledButton(
           onPressed:
-              _routeId == null || _busId == null || _driverId == null || _isOverCapacity
+              _routeId == null ||
+                  _busId == null ||
+                  _driverId == null ||
+                  _isOverCapacity
               ? null
               : () {
                   for (final date in _scheduledDates()) {
@@ -3369,7 +4016,14 @@ class _CreateTripDialogState extends State<_CreateTripDialog> {
                   }
                   Navigator.pop(context);
                 },
-          child: Text(const S('Save', 'حفظ', fr: 'Enregistrer', es: 'Guardar').of(context)),
+          child: Text(
+            const S(
+              'Save',
+              'حفظ',
+              fr: 'Enregistrer',
+              es: 'Guardar',
+            ).of(context),
+          ),
         ),
       ],
     );
@@ -3387,13 +4041,16 @@ class _CreateTripDialogState extends State<_CreateTripDialog> {
     if (!_repeatDaily) return [_scheduledAt];
     final until = _repeatUntil ?? _scheduledAt;
     final days = until
-        .difference(DateTime(_scheduledAt.year, _scheduledAt.month, _scheduledAt.day))
+        .difference(
+          DateTime(_scheduledAt.year, _scheduledAt.month, _scheduledAt.day),
+        )
         .inDays;
     if (days <= 0) return [_scheduledAt];
     final school = _school;
     return [
       for (var i = 0; i <= days; i++)
-        if (school == null || !school.isHoliday(_scheduledAt.add(Duration(days: i))))
+        if (school == null ||
+            !school.isHoliday(_scheduledAt.add(Duration(days: i))))
           _scheduledAt.add(Duration(days: i)),
     ];
   }

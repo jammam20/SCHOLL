@@ -11,9 +11,11 @@ class SchoolLocationException implements Exception {
 }
 
 class SchoolsRepository {
-  SchoolsRepository({FirebaseFirestore? firestore, AuditLogRepository? auditLog})
-    : _firestore = firestore ?? FirebaseFirestore.instance,
-      _auditLog = auditLog ?? AuditLogRepository();
+  SchoolsRepository({
+    FirebaseFirestore? firestore,
+    AuditLogRepository? auditLog,
+  }) : _firestore = firestore ?? FirebaseFirestore.instance,
+       _auditLog = auditLog ?? AuditLogRepository();
 
   final FirebaseFirestore _firestore;
   final AuditLogRepository _auditLog;
@@ -22,14 +24,10 @@ class SchoolsRepository {
       _firestore.collection('schools');
 
   Stream<QuerySnapshot<Map<String, dynamic>>> watchSchools() {
-    return _schools
-        .orderBy('name')
-        .snapshots();
+    return _schools.orderBy('name').snapshots();
   }
 
-  Stream<DocumentSnapshot<Map<String, dynamic>>> watchSchool(
-      String schoolId,
-      ) {
+  Stream<DocumentSnapshot<Map<String, dynamic>>> watchSchool(String schoolId) {
     return _schools.doc(schoolId).snapshots();
   }
 
@@ -55,10 +53,7 @@ class SchoolsRepository {
     return ref.id;
   }
 
-  Future<void> setSchoolActive(
-      String schoolId,
-      bool active,
-      ) {
+  Future<void> setSchoolActive(String schoolId, bool active) {
     return _schools.doc(schoolId).update({
       'isActive': active,
       'updatedAt': FieldValue.serverTimestamp(),

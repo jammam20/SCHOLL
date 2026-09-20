@@ -24,38 +24,41 @@ class LegalPage extends StatelessWidget {
           ).of(context),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xl,
-          AppSpacing.lg,
-          AppSpacing.xl,
-          AppSpacing.xl3,
-        ),
-        children: [
-          InfoNotice(
-            icon: Icons.shield_outlined,
-            message: const S(
-              'Your school runs this service and owns the data in it. '
-                  "Anything you want reviewed, corrected or deleted goes "
-                  "through your school's administrator.",
-              'مدرستك هي اللي بتشغّل الخدمة دي وهي مالكة البيانات. أي حاجة '
-                  'عايز تراجعها أو تصححها أو تمسحها بتتم عن طريق أدمن '
-                  'مدرستك.',
-              fr:
-                  "Votre école gère ce service et possède les données "
-                  "qu'il contient. Toute demande de révision, correction "
-                  "ou suppression passe par l'administrateur de votre "
-                  "école.",
-              es:
-                  'Su escuela gestiona este servicio y es propietaria de '
-                  'los datos que contiene. Cualquier solicitud de '
-                  'revisión, corrección o eliminación se tramita a través '
-                  'del administrador de su escuela.',
-            ).of(context),
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.lg,
+            AppSpacing.xl,
+            AppSpacing.xl3,
           ),
-          const SizedBox(height: AppSpacing.xl2),
-          ..._sections(context),
-        ],
+          children: [
+            InfoNotice(
+              icon: Icons.shield_outlined,
+              message: const S(
+                'Your school runs this service and owns the data in it. '
+                    "Anything you want reviewed, corrected or deleted goes "
+                    "through your school's administrator.",
+                'مدرستك هي اللي بتشغّل الخدمة دي وهي مالكة البيانات. أي حاجة '
+                    'عايز تراجعها أو تصححها أو تمسحها بتتم عن طريق أدمن '
+                    'مدرستك.',
+                fr:
+                    "Votre école gère ce service et possède les données "
+                    "qu'il contient. Toute demande de révision, correction "
+                    "ou suppression passe par l'administrateur de votre "
+                    "école.",
+                es:
+                    'Su escuela gestiona este servicio y es propietaria de '
+                    'los datos que contiene. Cualquier solicitud de '
+                    'revisión, corrección o eliminación se tramita a través '
+                    'del administrador de su escuela.',
+              ).of(context),
+            ),
+            const SizedBox(height: AppSpacing.xl2),
+            ..._sections(context),
+          ],
+        ),
       ),
     );
   }

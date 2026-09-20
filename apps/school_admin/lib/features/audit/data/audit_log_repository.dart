@@ -20,7 +20,10 @@ class AuditLogRepository {
   final FirebaseAuth _auth;
 
   CollectionReference<Map<String, dynamic>> _auditLog(String schoolId) {
-    return _firestore.collection('schools').doc(schoolId).collection('auditLog');
+    return _firestore
+        .collection('schools')
+        .doc(schoolId)
+        .collection('auditLog');
   }
 
   /// Newest-first, matching the (schoolId ASC, timestamp DESC) composite

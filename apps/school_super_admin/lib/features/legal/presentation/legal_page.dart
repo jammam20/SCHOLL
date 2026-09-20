@@ -21,9 +21,12 @@ class LegalPage extends StatelessWidget {
           ).of(context),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        children: _sections(context),
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          children: _sections(context),
+        ),
       ),
     );
   }

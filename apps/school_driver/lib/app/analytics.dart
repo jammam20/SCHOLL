@@ -10,8 +10,8 @@ class AppAnalytics {
 
   static Future<void> logLoginSuccess() => _analytics.logLogin();
 
-  static Future<void> logTripStarted({required String tripId}) =>
-      _analytics.logEvent(name: 'trip_started', parameters: {'trip_id': tripId});
+  static Future<void> logTripStarted({required String tripId}) => _analytics
+      .logEvent(name: 'trip_started', parameters: {'trip_id': tripId});
 
   static Future<void> logTripCompleted({required String tripId}) => _analytics
       .logEvent(name: 'trip_completed', parameters: {'trip_id': tripId});
@@ -33,9 +33,15 @@ class AppAnalytics {
     parameters: {'trip_id': tripId, 'emergency_type': emergencyType},
   );
 
-  static Future<void> logEmergencyResolved({required String tripId}) => _analytics
-      .logEvent(name: 'emergency_resolved', parameters: {'trip_id': tripId});
+  static Future<void> logEmergencyResolved({required String tripId}) =>
+      _analytics.logEvent(
+        name: 'emergency_resolved',
+        parameters: {'trip_id': tripId},
+      );
 
-  static Future<void> logNotificationOpened({required String type}) => _analytics
-      .logEvent(name: 'notification_opened', parameters: {'type': type});
+  static Future<void> logNotificationOpened({required String type}) =>
+      _analytics.logEvent(
+        name: 'notification_opened',
+        parameters: {'type': type},
+      );
 }

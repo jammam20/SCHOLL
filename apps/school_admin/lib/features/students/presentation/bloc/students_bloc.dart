@@ -233,7 +233,10 @@ class StudentsBloc extends Bloc<StudentsEvent, StudentsState> {
     Emitter<StudentsState> emit,
   ) {
     emit(
-      StudentsLoaded(event.snapshot, hasMore: event.snapshot.docs.length >= _limit),
+      StudentsLoaded(
+        event.snapshot,
+        hasMore: event.snapshot.docs.length >= _limit,
+      ),
     );
   }
 

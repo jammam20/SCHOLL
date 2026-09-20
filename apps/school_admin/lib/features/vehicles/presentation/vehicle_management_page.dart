@@ -42,10 +42,12 @@ class VehicleManagementPage extends StatelessWidget {
       providers: [
         BlocProvider(
           create: (_) =>
-              VehiclesBloc(VehiclesRepository())..add(VehiclesStarted(schoolId)),
+              VehiclesBloc(VehiclesRepository())
+                ..add(VehiclesStarted(schoolId)),
         ),
         BlocProvider(
-          create: (_) => BusesBloc(BusesRepository())..add(BusesStarted(schoolId)),
+          create: (_) =>
+              BusesBloc(BusesRepository())..add(BusesStarted(schoolId)),
         ),
       ],
       child: _VehicleManagementView(
@@ -338,7 +340,9 @@ class _FleetList extends StatelessWidget {
                   ),
                   MetricStatCard(
                     icon: Icons.warning_amber_rounded,
-                    tone: needingAttention > 0 ? colors.warning : colors.success,
+                    tone: needingAttention > 0
+                        ? colors.warning
+                        : colors.success,
                     label: const S(
                       'Documents expiring or overdue',
                       'أوراق قربت تنتهي أو متأخرة',

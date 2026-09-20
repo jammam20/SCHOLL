@@ -136,24 +136,14 @@ S notificationTypeLabel(String type) => switch (type) {
     fr: 'Trajet annulé',
     es: 'Viaje cancelado',
   ),
-  'emergency' => const S(
-    'Emergency',
-    'طوارئ',
-    fr: 'Urgence',
-    es: 'Emergencia',
-  ),
+  'emergency' => const S('Emergency', 'طوارئ', fr: 'Urgence', es: 'Emergencia'),
   'student_not_at_stop' => const S(
     'Not at stop',
     'مكانش في المحطة',
     fr: "Absent à l'arrêt",
     es: 'No estaba',
   ),
-  'student_boarded' => const S(
-    'Boarded',
-    'ركب',
-    fr: 'Monté',
-    es: 'Subió',
-  ),
+  'student_boarded' => const S('Boarded', 'ركب', fr: 'Monté', es: 'Subió'),
   'student_dropped_off' => const S(
     'Dropped off',
     'نزل',

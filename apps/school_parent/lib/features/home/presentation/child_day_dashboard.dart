@@ -164,10 +164,7 @@ class _TodayPanel extends StatelessWidget {
                 ),
               ),
               if (tone != null)
-                StatusBadge(
-                  label: _toneLabel(tone).of(context),
-                  tone: tone,
-                ),
+                StatusBadge(label: _toneLabel(tone).of(context), tone: tone),
             ],
           ),
           if (detail != null) ...[
@@ -256,9 +253,11 @@ class _TodayPanel extends StatelessWidget {
               '${DateFormat.MMMEd().format(trip.scheduledAt)}.',
           'آخر رحلة على الخط ده كانت يوم '
               '${DateFormat.MMMEd().format(trip.scheduledAt)}.',
-          fr: 'Le dernier trajet sur cet itinéraire a eu lieu le '
+          fr:
+              'Le dernier trajet sur cet itinéraire a eu lieu le '
               '${DateFormat.MMMEd().format(trip.scheduledAt)}.',
-          es: 'El último viaje de esta ruta fue el '
+          es:
+              'El último viaje de esta ruta fue el '
               '${DateFormat.MMMEd().format(trip.scheduledAt)}.',
         ).of(context),
         null,
@@ -268,7 +267,8 @@ class _TodayPanel extends StatelessWidget {
     switch (trip.status) {
       case TripStatus.scheduled:
         final scheduled = DateFormat.jm().format(trip.scheduledAt);
-        final late = DateTime.now().difference(trip.scheduledAt) >
+        final late =
+            DateTime.now().difference(trip.scheduledAt) >
             const Duration(minutes: 10);
         return (
           S(
@@ -285,16 +285,19 @@ class _TodayPanel extends StatelessWidget {
                   fr:
                       "Il n'a pas encore commencé — vous le verrez ici dès "
                       'que le chauffeur démarre.',
-                  es: 'Aún no ha comenzado. Lo verás aquí en cuanto el '
+                  es:
+                      'Aún no ha comenzado. Lo verás aquí en cuanto el '
                       'conductor empiece.',
                 ).of(context)
               : const S(
                   "You'll see the bus here live as soon as the driver "
                       'starts.',
                   'هتشوف الأتوبيس هنا مباشر أول ما السواق يبدأ.',
-                  fr: 'Vous verrez le bus ici en direct dès que le '
+                  fr:
+                      'Vous verrez le bus ici en direct dès que le '
                       'chauffeur démarre.',
-                  es: 'Verás el autobús aquí en directo en cuanto el '
+                  es:
+                      'Verás el autobús aquí en directo en cuanto el '
                       'conductor salga.',
                 ).of(context),
           late ? StatusTone.warning : StatusTone.info,
@@ -314,7 +317,8 @@ class _TodayPanel extends StatelessWidget {
                   'Completed at ${DateFormat.jm().format(finishedAt)}.',
                   'اكتملت الساعة ${DateFormat.jm().format(finishedAt)}.',
                   fr: 'Terminé à ${DateFormat.jm().format(finishedAt)}.',
-                  es: 'Completado a las '
+                  es:
+                      'Completado a las '
                       '${DateFormat.jm().format(finishedAt)}.',
                 ).of(context),
           StatusTone.success,
@@ -336,7 +340,8 @@ class _TodayPanel extends StatelessWidget {
                   fr:
                       "Votre école l'a annulé. Contactez-la si vous avez "
                       'besoin de plus de détails.',
-                  es: 'Tu escuela lo canceló. Contáctala si necesitas más '
+                  es:
+                      'Tu escuela lo canceló. Contáctala si necesitas más '
                       'información.',
                 ).of(context)
               : reason,
@@ -396,7 +401,8 @@ class _AbsencePanel extends StatelessWidget {
                 fr:
                     "Marqué(e) absent(e) aujourd'hui — le bus sautera "
                     "l'arrêt de cet enfant.",
-                es: 'Marcado como ausente hoy: el autobús se saltará la '
+                es:
+                    'Marcado como ausente hoy: el autobús se saltará la '
                     'parada de este niño/a.',
               ).of(context),
               style: theme.textTheme.bodyMedium?.copyWith(
@@ -477,7 +483,8 @@ class _PickupPointPanel extends StatelessWidget {
                 "Votre école n'a pas encore défini de point de ramassage "
                 "pour cet enfant. Le suivi en direct s'activera dès que ce "
                 'sera fait.',
-            es: 'Tu escuela aún no ha definido un punto de recogida para '
+            es:
+                'Tu escuela aún no ha definido un punto de recogida para '
                 'este niño/a. El seguimiento en vivo se activará en '
                 'cuanto lo haga.',
           ).of(context),
@@ -508,16 +515,19 @@ class _PickupPointPanel extends StatelessWidget {
                     'Your school assigned a shared pickup point for this '
                         'child.',
                     'المدرسة حددت نقطة استلام مشتركة للطفل ده.',
-                    fr: 'Votre école a assigné un point de ramassage '
+                    fr:
+                        'Votre école a assigné un point de ramassage '
                         'partagé pour cet enfant.',
-                    es: 'Tu escuela asignó un punto de recogida compartido '
+                    es:
+                        'Tu escuela asignó un punto de recogida compartido '
                         'para este niño/a.',
                   ).of(context)
                 : const S(
                     'Door-to-door pickup, set by your school.',
                     'استلام من باب البيت، محدد من المدرسة.',
                     fr: 'Ramassage porte-à-porte, défini par votre école.',
-                    es: 'Recogida puerta a puerta, definida por tu '
+                    es:
+                        'Recogida puerta a puerta, definida por tu '
                         'escuela.',
                   ).of(context),
             style: theme.textTheme.bodyMedium?.copyWith(
@@ -536,10 +546,7 @@ class _PickupPointPanel extends StatelessWidget {
                     zoom: 15.5,
                   ),
                   markers: {
-                    Marker(
-                      markerId: const MarkerId('pickup'),
-                      position: point,
-                    ),
+                    Marker(markerId: const MarkerId('pickup'), position: point),
                   },
                   circles: {
                     Circle(

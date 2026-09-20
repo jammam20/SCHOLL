@@ -93,18 +93,30 @@ class CommunityCategoryUi {
 /// a status word (the parent feed only ever shows `active` posts at all).
 String communityStatusLabel(BuildContext context, CommunityPostStatus status) {
   return switch (status) {
-    CommunityPostStatus.active =>
-      const S('Active', 'نشط', fr: 'Actif', es: 'Activo').of(context),
-    CommunityPostStatus.hidden =>
-      const S('Hidden', 'مخفي', fr: 'Masqué', es: 'Oculto').of(context),
+    CommunityPostStatus.active => const S(
+      'Active',
+      'نشط',
+      fr: 'Actif',
+      es: 'Activo',
+    ).of(context),
+    CommunityPostStatus.hidden => const S(
+      'Hidden',
+      'مخفي',
+      fr: 'Masqué',
+      es: 'Oculto',
+    ).of(context),
     CommunityPostStatus.archived => const S(
       'Archived',
       'مؤرشف',
       fr: 'Archivé',
       es: 'Archivado',
     ).of(context),
-    CommunityPostStatus.deleted =>
-      const S('Deleted', 'محذوف', fr: 'Supprimé', es: 'Eliminado').of(context),
+    CommunityPostStatus.deleted => const S(
+      'Deleted',
+      'محذوف',
+      fr: 'Supprimé',
+      es: 'Eliminado',
+    ).of(context),
   };
 }
 

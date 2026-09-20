@@ -55,9 +55,11 @@ void main() {
         );
 
         // Only this child's stop and the school carry coordinates a parent
-        // may read, so those are the only two points the engine sees.
+        // may read, so those are the only two points the engine sees — and
+        // of those two only the child is a stop the bus services, since
+        // the school is a destination and is never counted.
         expect(result.eta.nextStopId, 'student-1');
-        expect(result.eta.stopsRemaining, 2);
+        expect(result.eta.stopsRemaining, 1);
         expect(result.eta.hasEta, isTrue);
         expect(result.eta.unavailableReason, isNull);
 
@@ -84,7 +86,10 @@ void main() {
 
       expect(result.eta.nextStopId, schoolStopId);
       expect(result.eta.stopsCompleted, 1);
-      expect(result.eta.stopsRemaining, 1);
+      // The bus is still driving to the school, but the school is not a
+      // stop being counted: this child's own stop is the last one there
+      // was, and it is done.
+      expect(result.eta.stopsRemaining, 0);
       expect(result.eta.hasEta, isTrue);
     });
 
@@ -108,9 +113,11 @@ void main() {
         );
 
         // The school must already read as behind us — the next (and only
-        // remaining) stop is the child's own drop-off point.
+        // remaining) stop is the child's own drop-off point. Nothing shows
+        // as completed yet, because the only thing behind the bus is the
+        // school, which is not counted.
         expect(result.eta.nextStopId, 'student-1');
-        expect(result.eta.stopsCompleted, 1);
+        expect(result.eta.stopsCompleted, 0);
         expect(result.eta.stopsRemaining, 1);
       },
     );
@@ -243,7 +250,8 @@ void main() {
       );
 
       expect(result.eta.nextStopId, schoolStopId);
-      expect(result.eta.stopsRemaining, 1);
+      // Only the school is left, and the school is never counted.
+      expect(result.eta.stopsRemaining, 0);
       // The full order still knows where this child sits in the run.
       expect(result.stopNumber, 1);
       expect(result.totalStops, 2);

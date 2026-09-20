@@ -112,7 +112,10 @@ class DriversBloc extends Bloc<DriversEvent, DriversState> {
 
   void _onSnapshot(_DriversSnapshotReceived event, Emitter<DriversState> emit) {
     emit(
-      DriversLoaded(event.snapshot, hasMore: event.snapshot.docs.length >= _limit),
+      DriversLoaded(
+        event.snapshot,
+        hasMore: event.snapshot.docs.length >= _limit,
+      ),
     );
   }
 

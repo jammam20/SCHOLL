@@ -75,13 +75,18 @@ class _NotificationsInboxPageState extends State<NotificationsInboxPage> {
 
         return Scaffold(
           appBar: AppBar(
-            title: Text(const S('Notifications', 'الإشعارات', fr: 'Notifications', es: 'Notificaciones').of(context)),
+            title: Text(
+              const S(
+                'Notifications',
+                'الإشعارات',
+                fr: 'Notifications',
+                es: 'Notificaciones',
+              ).of(context),
+            ),
             actions: [
               if (unread.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    end: AppSpacing.sm,
-                  ),
+                  padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
                   child: TextButton.icon(
                     onPressed: () => _markAllRead(unread),
                     icon: const Icon(Icons.done_all_rounded, size: 18),
@@ -127,9 +132,11 @@ class _NotificationsInboxPageState extends State<NotificationsInboxPage> {
           "Couldn't load your notifications — check your connection and "
               'try again.',
           'معرفناش نحمّل إشعاراتك — اتأكد من الاتصال وجرب تاني.',
-          fr: "Impossible de charger vos notifications — vérifiez votre "
+          fr:
+              "Impossible de charger vos notifications — vérifiez votre "
               "connexion et réessayez.",
-          es: 'No se pudieron cargar sus notificaciones — revise su conexión '
+          es:
+              'No se pudieron cargar sus notificaciones — revise su conexión '
               'e inténtelo de nuevo.',
         ).of(context),
       );
@@ -148,9 +155,11 @@ class _NotificationsInboxPageState extends State<NotificationsInboxPage> {
           "Trip updates and school messages will show up here as they "
               'happen.',
           'تحديثات الرحلة ورسايل المدرسة هتظهر هنا أول ما تحصل.',
-          fr: "Les mises à jour de trajet et les messages de l'école "
+          fr:
+              "Les mises à jour de trajet et les messages de l'école "
               "apparaîtront ici au fur et à mesure.",
-          es: 'Las actualizaciones de viaje y los mensajes de la escuela '
+          es:
+              'Las actualizaciones de viaje y los mensajes de la escuela '
               'aparecerán aquí a medida que ocurran.',
         ).of(context),
       );
@@ -204,11 +213,7 @@ class _UnreadSummary extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Row(
         children: [
-          Icon(
-            Icons.mark_email_unread_outlined,
-            size: 18,
-            color: colors.info,
-          ),
+          Icon(Icons.mark_email_unread_outlined, size: 18, color: colors.info),
           const SizedBox(width: AppSpacing.sm),
           Text(
             count == 1
@@ -224,10 +229,8 @@ class _UnreadSummary extends StatelessWidget {
                     fr: '$count non lues',
                     es: '$count sin leer',
                   ).of(context),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: colors.info,
-              fontWeight: FontWeight.w700,
-            ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: colors.info, fontWeight: FontWeight.w700),
           ),
         ],
       ),
@@ -243,10 +246,7 @@ class _DayHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(
-        top: AppSpacing.md,
-        bottom: AppSpacing.sm,
-      ),
+      padding: const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.sm),
       child: Text(
         friendlyDay(context, date),
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -281,7 +281,11 @@ class _NotificationCard extends StatelessWidget {
         color: accent.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(AppRadius.md - 2),
       ),
-      child: Icon(notificationTypeIcon(notification.type), color: accent, size: 19),
+      child: Icon(
+        notificationTypeIcon(notification.type),
+        color: accent,
+        size: 19,
+      ),
     );
 
     final titleRow = Row(

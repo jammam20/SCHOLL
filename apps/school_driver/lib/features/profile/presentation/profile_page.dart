@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:school_shared/school_shared.dart';
 
 import '../../../app/language_sync.dart';
+import '../../../design/driver_design.dart';
 
 import '../../legal/presentation/legal_page.dart';
 import '../data/profile_repository.dart';
@@ -37,7 +38,9 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final appColors = context.appColors;
 
     return Scaffold(
       appBar: AppBar(
@@ -51,14 +54,28 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+        // No bottom bar on this page to already clear the gesture-nav
+        // inset for it (contrast DriverActionBar's own screens, which add
+        // it themselves) — the sign-out button at the end of this list is
+        // otherwise the one control on this app most likely to end up
+        // sitting under a gesture pill.
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.xl2 + MediaQuery.viewPaddingOf(context).bottom,
+        ),
         children: [
-          Center(
-            child: Column(
+          // Identity in a card rather than floating on the page, so this
+          // screen is built from the same surface as every other screen in
+          // the app instead of being the one page with a bare header.
+          DriverSurface(
+            elevated: true,
+            child: Row(
               children: [
                 Container(
-                  width: 84,
-                  height: 84,
+                  width: 72,
+                  height: 72,
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [colors.primary, colors.tertiary],
@@ -72,63 +89,69 @@ class _ProfilePageState extends State<ProfilePage> {
                     _displayName.isEmpty ? '?' : _displayName[0].toUpperCase(),
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 32,
+                      fontSize: 30,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
-                const SizedBox(height: 14),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      _displayName,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      tooltip: const S(
-                        'Edit name',
-                        'تعديل الاسم',
-                        fr: 'Modifier le nom',
-                        es: 'Editar nombre',
-                      ).of(context),
-                      onPressed: () => _editName(context),
-                    ),
-                  ],
-                ),
-                if (user.email.isNotEmpty)
-                  Text(user.email, style: TextStyle(color: colors.onSurfaceVariant)),
-                const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: colors.primaryContainer,
-                    borderRadius: BorderRadius.circular(20),
+                      if (user.email.isNotEmpty)
+                        Text(
+                          user.email,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: appColors.textSecondary,
+                          ),
+                        ),
+                      const SizedBox(height: AppSpacing.sm),
+                      DriverStatusPill(
+                        label: const S(
+                          'Driver',
+                          'سائق',
+                          fr: 'Chauffeur',
+                          es: 'Conductor',
+                        ).of(context),
+                        tone: StatusTone.info,
+                        icon: Icons.badge_outlined,
+                      ),
+                    ],
                   ),
-                  child: Text(
-                    const S(
-                      'Driver',
-                      'سائق',
-                      fr: 'Chauffeur',
-                      es: 'Conductor',
+                ),
+                // A full tap target rather than a 18dp pencil tucked beside
+                // the name — this is the only editable thing on the screen.
+                SizedBox(
+                  width: DriverSizes.tapTarget,
+                  height: DriverSizes.tapTarget,
+                  child: IconButton(
+                    icon: const Icon(Icons.edit_outlined),
+                    tooltip: const S(
+                      'Edit name',
+                      'تعديل الاسم',
+                      fr: 'Modifier le nom',
+                      es: 'Editar nombre',
                     ).of(context),
-                    style: TextStyle(
-                      color: colors.onPrimaryContainer,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12.5,
-                    ),
+                    onPressed: () => _editName(context),
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: AppSpacing.xl3),
-          SectionHeader(
+          const SizedBox(height: AppSpacing.xl),
+          DriverSection(
             title: const S(
               'Preferences',
               'التفضيلات',
@@ -136,32 +159,42 @@ class _ProfilePageState extends State<ProfilePage> {
               es: 'Preferencias',
             ).of(context),
           ),
-          Card(
+          const SizedBox(height: AppSpacing.sm),
+          DriverSurface(
+            padding: EdgeInsets.zero,
             child: Column(
               children: [
-                ListTile(
-                  leading: const Icon(Icons.translate),
-                  title: Text(const S('Language', 'اللغة', fr: 'Langue', es: 'Idioma').of(context)),
-                  subtitle: ValueListenableBuilder<Locale>(
+                _SettingRow(
+                  icon: Icons.translate_rounded,
+                  label: const S(
+                    'Language',
+                    'اللغة',
+                    fr: 'Langue',
+                    es: 'Idioma',
+                  ).of(context),
+                  value: ValueListenableBuilder<Locale>(
                     valueListenable: AppSettings.locale,
-                    builder: (context, locale, _) =>
-                        Text(AppLanguage.fromCode(locale.languageCode).nativeName),
+                    builder: (context, locale, _) => Text(
+                      AppLanguage.fromCode(locale.languageCode).nativeName,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: appColors.textSecondary,
+                      ),
+                    ),
                   ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () =>
-                      showLanguagePickerSheet(context, onChanged: LanguageSync.save),
+                  onTap: () => showLanguagePickerSheet(
+                    context,
+                    onChanged: LanguageSync.save,
+                  ),
                 ),
                 const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.dark_mode_outlined),
-                  title: Text(
-                    const S(
-                      'Dark mode',
-                      'الوضع الليلي',
-                      fr: 'Mode sombre',
-                      es: 'Modo oscuro',
-                    ).of(context),
-                  ),
+                _SettingRow(
+                  icon: Icons.dark_mode_outlined,
+                  label: const S(
+                    'Dark mode',
+                    'الوضع الليلي',
+                    fr: 'Mode sombre',
+                    es: 'Modo oscuro',
+                  ).of(context),
                   trailing: ValueListenableBuilder<ThemeMode>(
                     valueListenable: AppSettings.themeMode,
                     builder: (context, mode, _) => Switch(
@@ -169,19 +202,17 @@ class _ProfilePageState extends State<ProfilePage> {
                       onChanged: (_) => AppSettings.toggleTheme(),
                     ),
                   ),
+                  onTap: AppSettings.toggleTheme,
                 ),
                 const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.privacy_tip_outlined),
-                  title: Text(
-                    const S(
-                      'Privacy & Terms',
-                      'الخصوصية والشروط',
-                      fr: 'Confidentialité et conditions',
-                      es: 'Privacidad y términos',
-                    ).of(context),
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
+                _SettingRow(
+                  icon: Icons.privacy_tip_outlined,
+                  label: const S(
+                    'Privacy & Terms',
+                    'الخصوصية والشروط',
+                    fr: 'Confidentialité et conditions',
+                    es: 'Privacidad y términos',
+                  ).of(context),
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(builder: (_) => const LegalPage()),
@@ -190,16 +221,23 @@ class _ProfilePageState extends State<ProfilePage> {
               ],
             ),
           ),
-          const SizedBox(height: AppSpacing.xl3),
-          AppButton.destructive(
-            label: const S(
-              'Sign out',
-              'تسجيل الخروج',
-              fr: 'Se déconnecter',
-              es: 'Cerrar sesión',
-            ).of(context),
-            icon: Icons.logout,
-            onPressed: onSignOut,
+          const SizedBox(height: AppSpacing.xl),
+          // Signing out ends live tracking for whoever is on the bus, so it
+          // is deliberately the quietest control here rather than a filled
+          // red slab competing with the trip actions on the other tab.
+          SizedBox(
+            width: double.infinity,
+            child: DriverSecondaryAction(
+              label: const S(
+                'Sign out',
+                'تسجيل الخروج',
+                fr: 'Se déconnecter',
+                es: 'Cerrar sesión',
+              ).of(context),
+              icon: Icons.logout_rounded,
+              tone: appColors.error,
+              onPressed: onSignOut,
+            ),
           ),
         ],
       ),
@@ -270,9 +308,11 @@ class _ProfilePageState extends State<ProfilePage> {
                       const S(
                         "Couldn't save your name — try again.",
                         'تعذّر حفظ اسمك — حاول مرة أخرى.',
-                        fr: "Impossible d'enregistrer votre nom — "
+                        fr:
+                            "Impossible d'enregistrer votre nom — "
                             'réessayez.',
-                        es: 'No se pudo guardar tu nombre — inténtalo '
+                        es:
+                            'No se pudo guardar tu nombre — inténtalo '
                             'de nuevo.',
                       ).of(dialogContext),
                     );
@@ -299,5 +339,72 @@ class _ProfilePageState extends State<ProfilePage> {
         ).of(context),
       );
     }
+  }
+}
+
+/// One settings row, at the height every other list row in this app uses.
+///
+/// Replaces `ListTile`, whose default height is tuned for a phone held
+/// still: [DriverSizes.listRow] is the floor used across the driver app so
+/// a row is hittable from the driver's seat.
+class _SettingRow extends StatelessWidget {
+  const _SettingRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.value,
+    this.trailing,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  /// The current setting, shown under the label.
+  final Widget? value;
+
+  /// Replaces the default chevron — a switch, for a row that toggles.
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = context.appColors;
+
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: DriverSizes.listRow),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              Icon(icon, color: colors.textSecondary),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    ?value,
+                  ],
+                ),
+              ),
+              trailing ??
+                  Icon(Icons.chevron_right_rounded, color: colors.textMuted),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

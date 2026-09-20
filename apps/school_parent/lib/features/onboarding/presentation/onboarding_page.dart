@@ -63,9 +63,11 @@ const _slides = [
       'See exactly where the bus is and how many minutes until it reaches '
           "your child's pickup point.",
       'شوف بالظبط الأتوبيس فين وهيوصل نقطة استلام ابنك بعد كام دقيقة.',
-      fr: "Voyez exactement où se trouve le bus et dans combien de minutes "
+      fr:
+          "Voyez exactement où se trouve le bus et dans combien de minutes "
           "il atteindra le point de ramassage de votre enfant.",
-      es: 'Vea exactamente dónde está el autobús y en cuántos minutos '
+      es:
+          'Vea exactamente dónde está el autobús y en cuántos minutos '
           'llegará al punto de recogida de su hijo.',
     ),
   ),
@@ -82,10 +84,12 @@ const _slides = [
           'to call the driver or wait and wonder.',
       'التطبيق بيقولك أول ما ابنك يركب الأتوبيس — من غير ما تكلم السواق '
           'أو تستنى قلقان.',
-      fr: "L'application vous prévient dès que votre enfant monte dans le "
+      fr:
+          "L'application vous prévient dès que votre enfant monte dans le "
           "bus — plus besoin d'appeler le chauffeur ou d'attendre en vous "
           "demandant.",
-      es: 'La aplicación le avisa en el instante en que su hijo sube al '
+      es:
+          'La aplicación le avisa en el instante en que su hijo sube al '
           'autobús — sin necesidad de llamar al conductor ni esperar con '
           'incertidumbre.',
     ),
@@ -103,10 +107,12 @@ const _slides = [
           'automatically — no wasted trip to an empty house.',
       'حدد إن ابنك غايب وخط سير السواق هيتخطى محطته تلقائي — من غير لف '
           'على بيت فاضي.',
-      fr: "Signalez l'absence de votre enfant et l'itinéraire du chauffeur "
+      fr:
+          "Signalez l'absence de votre enfant et l'itinéraire du chauffeur "
           "saute automatiquement son arrêt — plus de détour inutile devant "
           "une maison vide.",
-      es: 'Marque a su hijo como ausente y la ruta del conductor se salta su '
+      es:
+          'Marque a su hijo como ausente y la ruta del conductor se salta su '
           'parada automáticamente — sin viajes innecesarios a una casa '
           'vacía.',
     ),
@@ -157,14 +163,26 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton.filledTonal(
-                      tooltip: const S('Language', 'اللغة', fr: 'Langue', es: 'Idioma').of(context),
+                      tooltip: const S(
+                        'Language',
+                        'اللغة',
+                        fr: 'Langue',
+                        es: 'Idioma',
+                      ).of(context),
                       onPressed: () => showLanguagePickerSheet(context),
                       icon: const Icon(Icons.translate),
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     TextButton(
                       onPressed: _finish,
-                      child: Text(const S('Skip', 'تخطي', fr: 'Passer', es: 'Omitir').of(context)),
+                      child: Text(
+                        const S(
+                          'Skip',
+                          'تخطي',
+                          fr: 'Passer',
+                          es: 'Omitir',
+                        ).of(context),
+                      ),
                     ),
                   ],
                 ),
@@ -195,7 +213,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
                             ),
                             borderRadius: BorderRadius.circular(AppRadius.xl),
                           ),
-                          child: Icon(slide.icon, color: Colors.white, size: 44),
+                          child: Icon(
+                            slide.icon,
+                            color: Colors.white,
+                            size: 44,
+                          ),
                         ),
                         const SizedBox(height: AppSpacing.xl3),
                         Text(
@@ -257,7 +279,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
                           fr: 'Commencer',
                           es: 'Empezar',
                         ).of(context)
-                      : const S('Next', 'التالي', fr: 'Suivant', es: 'Siguiente').of(context),
+                      : const S(
+                          'Next',
+                          'التالي',
+                          fr: 'Suivant',
+                          es: 'Siguiente',
+                        ).of(context),
                 ),
               ),
             ),

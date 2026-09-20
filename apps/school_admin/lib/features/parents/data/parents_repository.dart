@@ -4,9 +4,11 @@ import 'package:school_shared/school_shared.dart';
 import '../../audit/data/audit_log_repository.dart';
 
 class ParentsRepository {
-  ParentsRepository({FirebaseFirestore? firestore, AuditLogRepository? auditLog})
-    : _firestore = firestore ?? FirebaseFirestore.instance,
-      _auditLog = auditLog ?? AuditLogRepository();
+  ParentsRepository({
+    FirebaseFirestore? firestore,
+    AuditLogRepository? auditLog,
+  }) : _firestore = firestore ?? FirebaseFirestore.instance,
+       _auditLog = auditLog ?? AuditLogRepository();
 
   final FirebaseFirestore _firestore;
   final AuditLogRepository _auditLog;

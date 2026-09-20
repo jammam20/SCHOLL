@@ -46,7 +46,14 @@ class _ProfilePageState extends State<ProfilePage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(const S('Profile', 'الملف الشخصي', fr: 'Profil', es: 'Perfil').of(context)),
+        title: Text(
+          const S(
+            'Profile',
+            'الملف الشخصي',
+            fr: 'Profil',
+            es: 'Perfil',
+          ).of(context),
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
@@ -64,7 +71,12 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: AppSpacing.xl3),
 
           SectionHeader(
-            title: const S('Your school', 'مدرستك', fr: 'Votre école', es: 'Su escuela').of(context),
+            title: const S(
+              'Your school',
+              'مدرستك',
+              fr: 'Votre école',
+              es: 'Su escuela',
+            ).of(context),
           ),
           AppListCard(
             children: [
@@ -81,10 +93,12 @@ class _ProfilePageState extends State<ProfilePage> {
                       'anything the driver needs on to them.',
                   'اسأل عن رحلة أو تغيير في الاستلام — المدرسة بتبلغ السواق '
                       'باللي يهمه.',
-                  fr: "Posez une question sur un trajet ou un changement de "
+                  fr:
+                      "Posez une question sur un trajet ou un changement de "
                       "récupération — l'école transmet au chauffeur ce qu'il "
                       "doit savoir.",
-                  es: 'Pregunte sobre un viaje o un cambio de recogida — la '
+                  es:
+                      'Pregunte sobre un viaje o un cambio de recogida — la '
                       'escuela le comunica al conductor lo que necesite saber.',
                 ).of(context),
                 trailing: Icon(
@@ -127,10 +141,13 @@ class _ProfilePageState extends State<ProfilePage> {
                   // the language a tap would switch *to* — meaningful when
                   // there were exactly two, meaningless now that a tap
                   // opens a list of four.
-                  subtitle: AppLanguage.fromCode(locale.languageCode).nativeName,
+                  subtitle: AppLanguage.fromCode(locale.languageCode)
+                      .nativeName,
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () =>
-                      showLanguagePickerSheet(context, onChanged: LanguageSync.save),
+                  onTap: () => showLanguagePickerSheet(
+                    context,
+                    onChanged: LanguageSync.save,
+                  ),
                 ),
               ),
               ValueListenableBuilder<ThemeMode>(
@@ -149,8 +166,18 @@ class _ProfilePageState extends State<ProfilePage> {
                       es: 'Modo oscuro',
                     ).of(context),
                     subtitle: isDark
-                        ? const S('On', 'مفعّل', fr: 'Activé', es: 'Activado').of(context)
-                        : const S('Off', 'متوقف', fr: 'Désactivé', es: 'Desactivado').of(context),
+                        ? const S(
+                            'On',
+                            'مفعّل',
+                            fr: 'Activé',
+                            es: 'Activado',
+                          ).of(context)
+                        : const S(
+                            'Off',
+                            'متوقف',
+                            fr: 'Désactivé',
+                            es: 'Desactivado',
+                          ).of(context),
                     trailing: Switch(
                       value: isDark,
                       onChanged: (_) => AppSettings.toggleTheme(),
@@ -213,7 +240,14 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
           const SizedBox(height: AppSpacing.xl3),
 
-          SectionHeader(title: const S('Account', 'الحساب', fr: 'Compte', es: 'Cuenta').of(context)),
+          SectionHeader(
+            title: const S(
+              'Account',
+              'الحساب',
+              fr: 'Compte',
+              es: 'Cuenta',
+            ).of(context),
+          ),
           AppButton.secondary(
             label: const S(
               'Sign out',
@@ -234,24 +268,50 @@ class _ProfilePageState extends State<ProfilePage> {
     final name = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(const S('Edit name', 'تعديل الاسم', fr: 'Modifier le nom', es: 'Editar nombre').of(dialogContext)),
+        title: Text(
+          const S(
+            'Edit name',
+            'تعديل الاسم',
+            fr: 'Modifier le nom',
+            es: 'Editar nombre',
+          ).of(dialogContext),
+        ),
         content: TextField(
           controller: controller,
           autofocus: true,
           textCapitalization: TextCapitalization.words,
           decoration: InputDecoration(
-            labelText: const S('Your name', 'اسمك', fr: 'Votre nom', es: 'Su nombre').of(dialogContext),
+            labelText: const S(
+              'Your name',
+              'اسمك',
+              fr: 'Votre nom',
+              es: 'Su nombre',
+            ).of(dialogContext),
           ),
           onSubmitted: (value) => Navigator.pop(dialogContext, value),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: Text(const S('Cancel', 'إلغاء', fr: 'Annuler', es: 'Cancelar').of(dialogContext)),
+            child: Text(
+              const S(
+                'Cancel',
+                'إلغاء',
+                fr: 'Annuler',
+                es: 'Cancelar',
+              ).of(dialogContext),
+            ),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, controller.text),
-            child: Text(const S('Save', 'حفظ', fr: 'Enregistrer', es: 'Guardar').of(dialogContext)),
+            child: Text(
+              const S(
+                'Save',
+                'حفظ',
+                fr: 'Enregistrer',
+                es: 'Guardar',
+              ).of(dialogContext),
+            ),
           ),
         ],
       ),
@@ -266,7 +326,10 @@ class _ProfilePageState extends State<ProfilePage> {
     // explanation. Surface it the same way every other in-app save failure
     // is surfaced.
     try {
-      await ProfileRepository().updateName(schoolId: user.schoolId, name: trimmed);
+      await ProfileRepository().updateName(
+        schoolId: user.schoolId,
+        name: trimmed,
+      );
       // Update this screen's own display immediately rather than waiting
       // for widget.user to catch up via the auth stream + a rebuild from
       // above — see _displayName's doc comment.
@@ -319,10 +382,7 @@ class _ProfileHeader extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [
-                  theme.colorScheme.primary,
-                  theme.colorScheme.tertiary,
-                ],
+                colors: [theme.colorScheme.primary, theme.colorScheme.tertiary],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -358,7 +418,12 @@ class _ProfileHeader extends StatelessWidget {
               IconButton(
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.edit_outlined, size: 18),
-                tooltip: const S('Edit name', 'تعديل الاسم', fr: 'Modifier le nom', es: 'Editar nombre').of(context),
+                tooltip: const S(
+                  'Edit name',
+                  'تعديل الاسم',
+                  fr: 'Modifier le nom',
+                  es: 'Editar nombre',
+                ).of(context),
                 onPressed: onEdit,
               ),
             ],
@@ -382,7 +447,12 @@ class _ProfileHeader extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppRadius.pill),
             ),
             child: Text(
-              const S('Parent', 'ولي أمر', fr: 'Parent', es: 'Padre/Madre').of(context),
+              const S(
+                'Parent',
+                'ولي أمر',
+                fr: 'Parent',
+                es: 'Padre/Madre',
+              ).of(context),
               style: TextStyle(
                 color: theme.colorScheme.onPrimaryContainer,
                 fontWeight: FontWeight.w700,

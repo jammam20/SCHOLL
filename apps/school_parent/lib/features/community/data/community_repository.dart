@@ -38,9 +38,8 @@ class CommunityRepository {
     required String schoolId,
     CommunityPostCategory? category,
   }) {
-    Query<Map<String, dynamic>> query = _posts(
-      schoolId,
-    ).where('status', isEqualTo: CommunityPostStatus.active.value);
+    Query<Map<String, dynamic>> query = _posts(schoolId)
+        .where('status', isEqualTo: CommunityPostStatus.active.value);
     if (category != null) {
       query = query.where('category', isEqualTo: category.value);
     }

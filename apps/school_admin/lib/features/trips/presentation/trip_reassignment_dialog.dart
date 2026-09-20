@@ -149,9 +149,11 @@ class _TripReassignmentDialogState extends State<TripReassignmentDialog> {
                               'Changed — parents on this route will be '
                                   'notified.',
                               'اتغيّر — أولياء الأمور على الخط ده هيتبلغوا.',
-                              fr: 'Modifié — les parents sur cet itinéraire '
+                              fr:
+                                  'Modifié — les parents sur cet itinéraire '
                                   'seront informés.',
-                              es: 'Modificado — se avisará a las familias '
+                              es:
+                                  'Modificado — se avisará a las familias '
                                   'de esta ruta.',
                             ).of(context)
                           : null,
@@ -206,9 +208,11 @@ class _TripReassignmentDialogState extends State<TripReassignmentDialog> {
                           ? const S(
                               'Changed — the new driver will be notified.',
                               'اتغيّر — السائق الجديد هيتبلغ.',
-                              fr: 'Modifié — le nouveau chauffeur sera '
+                              fr:
+                                  'Modifié — le nouveau chauffeur sera '
                                   'informé.',
-                              es: 'Modificado — se avisará al nuevo '
+                              es:
+                                  'Modificado — se avisará al nuevo '
                                   'conductor.',
                             ).of(context)
                           : null,

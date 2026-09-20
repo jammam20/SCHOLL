@@ -44,149 +44,152 @@ class _RouteDeviationsPageState extends State<RouteDeviationsPage> {
           ).of(context),
         ),
       ),
-      body: SchoolDirectoryBuilder(
-        schoolId: widget.schoolId,
-        builder: (context, directory) =>
-            StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: DeviationsRepository().watchDeviationHistory(
-                widget.schoolId,
-                limit: _limit,
-              ),
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return ErrorStateView(onRetry: () => setState(() {}));
-                }
-                if (!snapshot.hasData) {
-                  return ListView.builder(
-                    padding: const EdgeInsets.all(AppSpacing.lg),
-                    itemCount: 6,
-                    itemBuilder: (_, _) => const AppSkeletonListTile(),
-                  );
-                }
+      body: SafeArea(
+        top: false,
+        child: SchoolDirectoryBuilder(
+          schoolId: widget.schoolId,
+          builder: (context, directory) =>
+              StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: DeviationsRepository().watchDeviationHistory(
+                  widget.schoolId,
+                  limit: _limit,
+                ),
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return ErrorStateView(onRetry: () => setState(() {}));
+                  }
+                  if (!snapshot.hasData) {
+                    return ListView.builder(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      itemCount: 6,
+                      itemBuilder: (_, _) => const AppSkeletonListTile(),
+                    );
+                  }
 
-                final all = snapshot.data!.docs
-                    .map((doc) => DeviationRecord.fromMap(doc.id, doc.data()))
-                    .toList();
+                  final all = snapshot.data!.docs
+                      .map((doc) => DeviationRecord.fromMap(doc.id, doc.data()))
+                      .toList();
 
-                if (all.isEmpty) {
-                  return EmptyStateView(
-                    icon: Icons.route_outlined,
-                    title: const S(
-                      'No route deviations recorded',
-                      'مفيش خروج عن المسار متسجل',
-                      fr: "Aucun écart d'itinéraire enregistré",
-                      es: 'Sin desvíos de ruta registrados',
-                    ).of(context),
-                    message: const S(
-                      'A record appears here each time a bus goes further '
-                          'from its expected path than its route’s tolerance '
-                          'allows, and then returns to it.',
-                      'بيتسجل هنا كل مرة أتوبيس يبعد عن مساره المتوقع أكتر '
-                          'من حد السماح بتاع الخط وبعدين يرجع تاني.',
-                      fr:
-                          "Un enregistrement apparaît ici chaque fois qu'un "
-                          "bus s'éloigne de son trajet prévu au-delà de la "
-                          "tolérance de son itinéraire, puis y revient.",
-                      es:
-                          'Aparece un registro aquí cada vez que un autobús '
-                          'se aleja de su ruta prevista más de lo que '
-                          'permite la tolerancia de la ruta, y luego '
-                          'regresa a ella.',
-                    ).of(context),
-                  );
-                }
+                  if (all.isEmpty) {
+                    return EmptyStateView(
+                      icon: Icons.route_outlined,
+                      title: const S(
+                        'No route deviations recorded',
+                        'مفيش خروج عن المسار متسجل',
+                        fr: "Aucun écart d'itinéraire enregistré",
+                        es: 'Sin desvíos de ruta registrados',
+                      ).of(context),
+                      message: const S(
+                        'A record appears here each time a bus goes further '
+                            'from its expected path than its route’s tolerance '
+                            'allows, and then returns to it.',
+                        'بيتسجل هنا كل مرة أتوبيس يبعد عن مساره المتوقع أكتر '
+                            'من حد السماح بتاع الخط وبعدين يرجع تاني.',
+                        fr:
+                            "Un enregistrement apparaît ici chaque fois qu'un "
+                            "bus s'éloigne de son trajet prévu au-delà de la "
+                            "tolérance de son itinéraire, puis y revient.",
+                        es:
+                            'Aparece un registro aquí cada vez que un autobús '
+                            'se aleja de su ruta prevista más de lo que '
+                            'permite la tolerancia de la ruta, y luego '
+                            'regresa a ella.',
+                      ).of(context),
+                    );
+                  }
 
-                final visible = all.where(_matches).toList();
-                final hasMore = all.length >= _limit;
+                  final visible = all.where(_matches).toList();
+                  final hasMore = all.length >= _limit;
 
-                return Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1400),
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.xl,
-                        AppSpacing.lg,
-                        AppSpacing.xl,
-                        AppSpacing.xl3,
-                      ),
-                      children: [
-                        _DeviationSummary(records: visible),
-                        const SizedBox(height: AppSpacing.xl2),
-                        SectionHeader(
-                          title: const S(
-                            'Deviation history',
-                            'سجل الخروج عن المسار',
-                            fr: "Historique des écarts",
-                            es: 'Historial de desvíos',
-                          ).of(context),
-                          subtitle: S(
-                            'Showing ${visible.length} of ${all.length}',
-                            'بيتعرض ${visible.length} من ${all.length}',
-                            fr: '${visible.length} sur ${all.length} affichés',
-                            es: 'Mostrando ${visible.length} de ${all.length}',
-                          ).of(context),
+                  return Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1400),
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.xl,
+                          AppSpacing.lg,
+                          AppSpacing.xl,
+                          AppSpacing.xl3,
                         ),
-                        _DeviationFilters(
-                          directory: directory,
-                          routeIds: all
-                              .map((record) => record.routeId)
-                              .whereType<String>()
-                              .toSet()
-                              .toList(),
-                          busIds: all
-                              .map((record) => record.busId)
-                              .where((id) => id.isNotEmpty)
-                              .toSet()
-                              .toList(),
-                          routeFilter: _routeFilter,
-                          busFilter: _busFilter,
-                          dateRange: _dateRange,
-                          onRouteChanged: (value) =>
-                              setState(() => _routeFilter = value),
-                          onBusChanged: (value) =>
-                              setState(() => _busFilter = value),
-                          onDateRangeChanged: (value) =>
-                              setState(() => _dateRange = value),
-                        ),
-                        const SizedBox(height: AppSpacing.lg),
-                        if (visible.isEmpty)
-                          EmptyStateView(
-                            compact: true,
-                            icon: Icons.filter_alt_off_outlined,
+                        children: [
+                          _DeviationSummary(records: visible),
+                          const SizedBox(height: AppSpacing.xl2),
+                          SectionHeader(
                             title: const S(
-                              'No deviations match these filters.',
-                              'مفيش سجلات مطابقة للفلاتر دي.',
-                              fr: 'Aucun écart ne correspond à ces filtres.',
-                              es: 'Ningún desvío coincide con estos filtros.',
+                              'Deviation history',
+                              'سجل الخروج عن المسار',
+                              fr: "Historique des écarts",
+                              es: 'Historial de desvíos',
                             ).of(context),
-                          )
-                        else
-                          _DeviationTable(
-                            records: visible,
+                            subtitle: S(
+                              'Showing ${visible.length} of ${all.length}',
+                              'بيتعرض ${visible.length} من ${all.length}',
+                              fr: '${visible.length} sur ${all.length} affichés',
+                              es: 'Mostrando ${visible.length} de ${all.length}',
+                            ).of(context),
+                          ),
+                          _DeviationFilters(
                             directory: directory,
+                            routeIds: all
+                                .map((record) => record.routeId)
+                                .whereType<String>()
+                                .toSet()
+                                .toList(),
+                            busIds: all
+                                .map((record) => record.busId)
+                                .where((id) => id.isNotEmpty)
+                                .toSet()
+                                .toList(),
+                            routeFilter: _routeFilter,
+                            busFilter: _busFilter,
+                            dateRange: _dateRange,
+                            onRouteChanged: (value) =>
+                                setState(() => _routeFilter = value),
+                            onBusChanged: (value) =>
+                                setState(() => _busFilter = value),
+                            onDateRangeChanged: (value) =>
+                                setState(() => _dateRange = value),
                           ),
-                        if (hasMore) ...[
                           const SizedBox(height: AppSpacing.lg),
-                          Center(
-                            child: AppButton.secondary(
-                              label: const S(
-                                'Load more',
-                                'حمّل المزيد',
-                                fr: 'Charger plus',
-                                es: 'Cargar más',
+                          if (visible.isEmpty)
+                            EmptyStateView(
+                              compact: true,
+                              icon: Icons.filter_alt_off_outlined,
+                              title: const S(
+                                'No deviations match these filters.',
+                                'مفيش سجلات مطابقة للفلاتر دي.',
+                                fr: 'Aucun écart ne correspond à ces filtres.',
+                                es: 'Ningún desvío coincide con estos filtros.',
                               ).of(context),
-                              icon: Icons.expand_more,
-                              onPressed: () =>
-                                  setState(() => _limit += _pageSize),
+                            )
+                          else
+                            _DeviationTable(
+                              records: visible,
+                              directory: directory,
                             ),
-                          ),
+                          if (hasMore) ...[
+                            const SizedBox(height: AppSpacing.lg),
+                            Center(
+                              child: AppButton.secondary(
+                                label: const S(
+                                  'Load more',
+                                  'حمّل المزيد',
+                                  fr: 'Charger plus',
+                                  es: 'Cargar más',
+                                ).of(context),
+                                icon: Icons.expand_more,
+                                onPressed: () =>
+                                    setState(() => _limit += _pageSize),
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                );
-              },
-            ),
+                  );
+                },
+              ),
+        ),
       ),
     );
   }
@@ -480,12 +483,13 @@ class _DeviationTableHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final style = Theme.of(
-      context,
-    ).textTheme.labelSmall?.copyWith(color: colors.textSecondary);
+    final style = Theme.of(context).textTheme.labelSmall
+        ?.copyWith(color: colors.textSecondary);
 
-    Widget cell(int flex, String text) =>
-        Expanded(flex: flex, child: Text(text.toUpperCase(), style: style));
+    Widget cell(int flex, String text) => Expanded(
+      flex: flex,
+      child: Text(text.toUpperCase(), style: style),
+    );
 
     return Container(
       padding: const EdgeInsets.symmetric(

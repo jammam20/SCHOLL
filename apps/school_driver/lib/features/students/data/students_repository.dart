@@ -95,9 +95,9 @@ class StudentsRepository {
     // (or a driver reporting one the same day a parent later un-marks)
     // settles on one final state instead of double-counting.
     batch.set(
-      schoolRef.collection('attendanceRecords').doc(
-        AttendanceRecord.idFor(studentId: studentId, date: date),
-      ),
+      schoolRef
+          .collection('attendanceRecords')
+          .doc(AttendanceRecord.idFor(studentId: studentId, date: date)),
       AttendanceRecord(
         studentId: studentId,
         schoolId: schoolId,

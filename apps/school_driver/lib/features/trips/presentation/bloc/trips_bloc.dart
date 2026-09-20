@@ -93,6 +93,24 @@ class TripStudentDroppedOff extends TripsEvent {
   final String studentId;
 }
 
+/// "Drop off all" as a single event rather than one event per student.
+///
+/// Each drop-off is a Firestore transaction on the *same* trip document, so
+/// dispatching one event per student let them all run concurrently (bloc's
+/// default transformer) and contend for that document. Observed on a real
+/// run: seven students confirmed, six recorded, one silently left on board.
+/// Handled one at a time, each transaction sees the previous one's commit.
+class TripStudentsDroppedOff extends TripsEvent {
+  TripStudentsDroppedOff({
+    required this.schoolId,
+    required this.tripId,
+    required this.studentIds,
+  });
+  final String schoolId;
+  final String tripId;
+  final List<String> studentIds;
+}
+
 class TripPauseRequested extends TripsEvent {
   TripPauseRequested({required this.schoolId, required this.tripId});
   final String schoolId;
@@ -138,7 +156,11 @@ class TripEmergencyResolveRequested extends TripsEvent {
 }
 
 class TripCancelRequested extends TripsEvent {
-  TripCancelRequested({required this.schoolId, required this.tripId, this.reason});
+  TripCancelRequested({
+    required this.schoolId,
+    required this.tripId,
+    this.reason,
+  });
   final String schoolId;
   final String tripId;
   // Optional — no UI currently collects this, but the trip document and
@@ -219,6 +241,7 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
     on<TripStopOrderRecomputeRequested>(_onStopOrderRecomputeRequested);
     on<TripStudentBoarded>(_onStudentBoarded);
     on<TripStudentDroppedOff>(_onStudentDroppedOff);
+    on<TripStudentsDroppedOff>(_onStudentsDroppedOff);
     on<TripPauseRequested>(_onPauseRequested);
     on<TripResumeRequested>(_onResumeRequested);
     on<TripCompleteRequested>(_onCompleteRequested);
@@ -358,7 +381,13 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
         ),
       );
     } catch (e) {
-      emit(TripsLoaded(snapshot, actionError: e.toString(), trackingStatus: _lastTrackingStatus));
+      emit(
+        TripsLoaded(
+          snapshot,
+          actionError: e.toString(),
+          trackingStatus: _lastTrackingStatus,
+        ),
+      );
     }
   }
 
@@ -496,6 +525,42 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
       tripId: event.tripId,
       studentId: event.studentId,
     );
+  });
+
+  Future<void> _onStudentsDroppedOff(
+    TripStudentsDroppedOff event,
+    Emitter<TripsState> emit,
+  ) => _runAction(emit, () async {
+    // Sequential on purpose — see [TripStudentsDroppedOff]. A student whose
+    // drop-off genuinely fails must not silently take the rest of the batch
+    // down with it, so each one is attempted and the first failure is
+    // rethrown only after the others have had their turn.
+    Object? firstError;
+    StackTrace? firstStackTrace;
+    for (final studentId in event.studentIds) {
+      try {
+        await _stopOrder.markDroppedOff(
+          schoolId: event.schoolId,
+          tripId: event.tripId,
+          studentId: studentId,
+        );
+        AppAnalytics.logStudentDroppedOff(tripId: event.tripId);
+        await _auditLog.recordSafely(
+          schoolId: event.schoolId,
+          action: AuditActions.studentDroppedOff,
+          entityType: 'trip',
+          entityId: event.tripId,
+          tripId: event.tripId,
+          studentId: studentId,
+        );
+      } catch (error, stackTrace) {
+        firstError ??= error;
+        firstStackTrace ??= stackTrace;
+      }
+    }
+    if (firstError != null) {
+      Error.throwWithStackTrace(firstError, firstStackTrace!);
+    }
   });
 
   Future<void> _onPauseRequested(

@@ -90,8 +90,7 @@ class DriverManagementBloc
   final DriversRepository _drivers;
   final DriverProfilesRepository _profiles;
 
-  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>?
-  _membersSubscription;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _membersSubscription;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>?
   _profilesSubscription;
 

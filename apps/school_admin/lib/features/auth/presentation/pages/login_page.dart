@@ -250,7 +250,12 @@ class _TopControls extends StatelessWidget {
         ValueListenableBuilder<ThemeMode>(
           valueListenable: AppSettings.themeMode,
           builder: (context, mode, _) => IconButton.filledTonal(
-            tooltip: 'Theme',
+            tooltip: const S(
+              'Theme',
+              'المظهر',
+              fr: 'Thème',
+              es: 'Tema',
+            ).of(context),
             onPressed: AppSettings.toggleTheme,
             icon: Icon(
               mode == ThemeMode.dark ? Icons.light_mode : Icons.dark_mode,
@@ -513,7 +518,7 @@ class _SignInForm extends StatelessWidget {
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
-                        (state as AuthSignedOut).message!,
+                        (state as AuthSignedOut).message!.of(context),
                         style: TextStyle(color: appColors.error),
                       ),
                     ),
@@ -692,9 +697,11 @@ Future<void> _showForgotPasswordDialog(
       S(
         "If $email has an account, we've sent a reset link.",
         'لو $email ليه حساب، بعتنالك لينك استعادة كلمة السر.',
-        fr: "Si $email correspond à un compte, nous avons envoyé un lien de "
+        fr:
+            "Si $email correspond à un compte, nous avons envoyé un lien de "
             "réinitialisation.",
-        es: 'Si $email tiene una cuenta, le hemos enviado un enlace de '
+        es:
+            'Si $email tiene una cuenta, le hemos enviado un enlace de '
             'restablecimiento.',
       ).of(context),
     );
@@ -706,7 +713,8 @@ Future<void> _showForgotPasswordDialog(
         "Couldn't send the reset email — try again.",
         'معرفناش نبعت إيميل الاستعادة — جرب تاني.',
         fr: "Impossible d'envoyer l'e-mail de réinitialisation — réessayez.",
-        es: 'No se pudo enviar el correo de restablecimiento: inténtelo de '
+        es:
+            'No se pudo enviar el correo de restablecimiento: inténtelo de '
             'nuevo.',
       ).of(context),
     );

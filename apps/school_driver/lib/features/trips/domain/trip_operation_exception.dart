@@ -1,5 +1,7 @@
 import 'package:school_shared/school_shared.dart';
 
+import 'trip_completion_guard.dart' show schoolArrivalRadiusMetres;
+
 /// Why a trip/boarding operation was refused — a stable, checkable
 /// identity for callers (the bloc, tests) rather than string-matching a
 /// message. [message] is a plain, driver-facing sentence (this app has no
@@ -27,6 +29,16 @@ enum TripOperationError {
   // behavior makes two simultaneous boarding requests resolve one-at-a-time
   // rather than racing past each other.
   busCapacityExceeded,
+  // Business rule: a student may only be recorded as dropped off once the
+  // bus is actually close to the school — see [checkDropOffEligibility] and
+  // [schoolArrivalRadiusMetres]. Also covers "can't tell" (the school has no
+  // location set, or the bus has no live fix yet): either way closeness
+  // can't be verified, so the action is refused rather than waved through.
+  notNearSchool,
+  // Business rule: the mirror of [notNearSchool] for the half of a trip
+  // that happens at the child's own door — an outbound pickup or a return
+  // drop-off. Also covers "can't tell" for the same reason.
+  notNearPickupPoint,
 }
 
 class TripOperationException implements Exception {
@@ -58,7 +70,10 @@ void assertCanTransition(TripStatus current, TripStatus next) {
 /// firestore.rules — this is a third, cheap check at the point of write,
 /// for defense in depth against a stale/tampered client reference rather
 /// than a gap either of those leaves open in normal use.
-void assertOwnership({required String tripDriverId, required String currentUserId}) {
+void assertOwnership({
+  required String tripDriverId,
+  required String currentUserId,
+}) {
   if (tripDriverId != currentUserId) {
     throw const TripOperationException(
       TripOperationError.unauthorized,
@@ -71,6 +86,25 @@ void assertOwnership({required String tripDriverId, required String currentUserI
 /// [BoardingEligibility.alreadyBoarded] is not an error — the caller
 /// treats it as a no-op success, which is what makes a repeated tap/retry
 /// idempotent instead of failing on the second attempt.
+/// Where the bus has to actually be for a boarding or a drop-off to be a
+/// truthful record of what happened.
+///
+/// Which one applies is a function of the trip's direction, not of the
+/// action: an outbound trip collects each child at their own door and hands
+/// them all over at the school gate, and a return trip does exactly the
+/// mirror image. So the gate is
+///
+/// * outbound: board at [ProximityTarget.pickupPoint], drop off at
+///   [ProximityTarget.school]
+/// * return:   board at [ProximityTarget.school], drop off at
+///   [ProximityTarget.pickupPoint]
+///
+/// The school's radius is the fixed [schoolArrivalRadiusMetres]; a pickup
+/// point's is the parent's own [Student.pickupRadiusMetres], because it is
+/// their doorstep and only they know how far from it still counts as "at
+/// our place".
+enum ProximityTarget { school, pickupPoint }
+
 enum BoardingEligibility {
   eligible,
   alreadyBoarded,
@@ -79,6 +113,11 @@ enum BoardingEligibility {
   studentNotOnTrip,
   // Production hardening: bus capacity server enforcement.
   busAtCapacity,
+  // Business rule: a student may only be recorded as boarded while the bus
+  // is actually where that boarding is supposed to happen — see
+  // [checkBoardingEligibility]'s [enforceProximityTo].
+  notNearPickupPoint,
+  notNearSchool,
 }
 
 /// [busCapacity] and [droppedOffStudents] back the bus-capacity check
@@ -96,6 +135,24 @@ enum BoardingEligibility {
 /// can't be dropped off without having boarded first), so this is exactly
 /// "how many students are physically on the bus right now", recomputed
 /// fresh from the trip document on every single boarding attempt.
+/// Business rule (a boarding is only real where it actually happened):
+/// [enforceProximityTo] is the caller's decision, not something this
+/// function infers — StopOrderRepository.markBoarded derives it from the
+/// trip's direction (see [ProximityTarget]).
+///
+/// [radiusMetres] is the radius of whichever target is being enforced: the
+/// parent's own [Student.pickupRadiusMetres] for a pickup point, or
+/// [schoolArrivalRadiusMetres] for the school.
+///
+/// A target with no coordinates is treated differently per target, because
+/// the two cases mean opposite things. A school with no location is a
+/// misconfigured school and is refused — the same stance
+/// [checkTripCompletion] takes. A student with no pickup point has no door
+/// to be near at all, so the rule simply cannot apply to them and the
+/// action goes through; refusing would make that student impossible to
+/// handle rather than safer. Once a pickup point *does* exist, an
+/// unverifiable position (no live GPS fix) is refused exactly like being
+/// too far away.
 BoardingEligibility checkBoardingEligibility({
   required TripStatus tripStatus,
   required List<String> stopOrder,
@@ -104,16 +161,53 @@ BoardingEligibility checkBoardingEligibility({
   required String studentId,
   required bool studentIsAbsentToday,
   int? busCapacity,
+  ProximityTarget? enforceProximityTo,
+  bool targetHasLocation = true,
+  double? metresFromTarget,
+  double radiusMetres = defaultPickupRadiusMetres,
 }) {
-  if (tripStatus != TripStatus.active) return BoardingEligibility.tripNotActive;
-  if (!stopOrder.contains(studentId)) return BoardingEligibility.studentNotOnTrip;
-  if (boardedStudents.contains(studentId)) return BoardingEligibility.alreadyBoarded;
+  if (tripStatus != TripStatus.active) {
+    return BoardingEligibility.tripNotActive;
+  }
+  if (!stopOrder.contains(studentId)) {
+    return BoardingEligibility.studentNotOnTrip;
+  }
+  if (boardedStudents.contains(studentId)) {
+    return BoardingEligibility.alreadyBoarded;
+  }
   if (studentIsAbsentToday) return BoardingEligibility.absent;
   if (busCapacity != null) {
     final onboardNow = boardedStudents.length - droppedOffStudents.length;
     if (onboardNow >= busCapacity) return BoardingEligibility.busAtCapacity;
   }
+  if (enforceProximityTo != null) {
+    final unverifiable = !targetHasLocation || metresFromTarget == null;
+    final tooFar = metresFromTarget != null && metresFromTarget > radiusMetres;
+    final blocked = switch (enforceProximityTo) {
+      ProximityTarget.school => unverifiable || tooFar,
+      ProximityTarget.pickupPoint =>
+        targetHasLocation && (unverifiable || tooFar),
+    };
+    if (blocked) {
+      return switch (enforceProximityTo) {
+        ProximityTarget.pickupPoint => BoardingEligibility.notNearPickupPoint,
+        ProximityTarget.school => BoardingEligibility.notNearSchool,
+      };
+    }
+  }
   return BoardingEligibility.eligible;
+}
+
+enum DropOffEligibility {
+  eligible,
+  alreadyDroppedOff,
+  notBoarded,
+  tripNotActive,
+  studentNotOnTrip,
+  // Business rule: dropping a student off must happen where that hand-over
+  // actually is — see [checkDropOffEligibility]'s [enforceProximityTo].
+  notNearSchool,
+  notNearPickupPoint,
 }
 
 /// Whether marking [studentId] dropped off should actually happen right
@@ -128,27 +222,69 @@ BoardingEligibility checkBoardingEligibility({
 /// out from under an already-recorded drop-off — the drop-off already
 /// happened, and re-reporting it as "not boarded" would be a lie about a
 /// fact this trip already recorded.
-enum DropOffEligibility {
-  eligible,
-  alreadyDroppedOff,
-  notBoarded,
-  tripNotActive,
-  studentNotOnTrip,
-}
-
+///
+/// Business rule (a hand-over is only real where it actually happened):
+/// [enforceProximityTo] is the caller's own decision, not something this
+/// function infers from [stopOrder] — StopOrderRepository.markDroppedOff
+/// derives it from the trip's direction, which is what decides where a
+/// drop-off physically happens: an outbound trip hands every student over
+/// together at the school gate, a return trip hands each one over at their
+/// own door (see [ProximityTarget]).
+///
+/// [radiusMetres] is whichever target's radius applies —
+/// [schoolArrivalRadiusMetres] for the school, or the parent's own
+/// [Student.pickupRadiusMetres] for that child's pickup point. Null
+/// ([enforceProximityTo] omitted) keeps every pre-existing caller — this
+/// app's own test suite included — exercising exactly the behavior they
+/// always had.
+///
+/// A target with no coordinates is treated differently per target, because
+/// the two cases mean opposite things. A school with no location is a
+/// misconfigured school and is refused — the same stance
+/// [checkTripCompletion] takes. A student with no pickup point has no door
+/// to be near at all, so the rule simply cannot apply to them and the
+/// action goes through; refusing would make that student impossible to
+/// handle rather than safer. Once a pickup point *does* exist, an
+/// unverifiable position (no live GPS fix) is refused exactly like being
+/// too far away.
 DropOffEligibility checkDropOffEligibility({
   required TripStatus tripStatus,
   required List<String> stopOrder,
   required Set<String> boardedStudents,
   required Set<String> droppedOffStudents,
   required String studentId,
+  ProximityTarget? enforceProximityTo,
+  bool targetHasLocation = true,
+  double? metresFromTarget,
+  double radiusMetres = schoolArrivalRadiusMetres,
 }) {
-  if (tripStatus != TripStatus.active) return DropOffEligibility.tripNotActive;
-  if (!stopOrder.contains(studentId)) return DropOffEligibility.studentNotOnTrip;
+  if (tripStatus != TripStatus.active) {
+    return DropOffEligibility.tripNotActive;
+  }
+  if (!stopOrder.contains(studentId)) {
+    return DropOffEligibility.studentNotOnTrip;
+  }
   if (droppedOffStudents.contains(studentId)) {
     return DropOffEligibility.alreadyDroppedOff;
   }
-  if (!boardedStudents.contains(studentId)) return DropOffEligibility.notBoarded;
+  if (!boardedStudents.contains(studentId)) {
+    return DropOffEligibility.notBoarded;
+  }
+  if (enforceProximityTo != null) {
+    final unverifiable = !targetHasLocation || metresFromTarget == null;
+    final tooFar = metresFromTarget != null && metresFromTarget > radiusMetres;
+    final blocked = switch (enforceProximityTo) {
+      ProximityTarget.school => unverifiable || tooFar,
+      ProximityTarget.pickupPoint =>
+        targetHasLocation && (unverifiable || tooFar),
+    };
+    if (blocked) {
+      return switch (enforceProximityTo) {
+        ProximityTarget.school => DropOffEligibility.notNearSchool,
+        ProximityTarget.pickupPoint => DropOffEligibility.notNearPickupPoint,
+      };
+    }
+  }
   return DropOffEligibility.eligible;
 }
 
@@ -180,7 +316,8 @@ bool isValidStopReorder({
 /// found wins rather than tracking none.
 SchoolTrip? tripNeedingTracking(List<SchoolTrip> trips) {
   for (final trip in trips) {
-    if (trip.status == TripStatus.active || trip.status == TripStatus.emergency) {
+    if (trip.status == TripStatus.active ||
+        trip.status == TripStatus.emergency) {
       return trip;
     }
   }

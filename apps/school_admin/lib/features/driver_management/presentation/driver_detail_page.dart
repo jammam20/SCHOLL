@@ -250,9 +250,7 @@ class _DriverProfileCardState extends State<_DriverProfileCard> {
   late DateTime? _licenseExpiry = widget.driver.profile?.licenseExpiry;
   late DateTime? _trainingCompletedAt =
       widget.driver.profile?.trainingCompletedAt;
-  late final Set<String> _busIds = {
-    ...?widget.driver.profile?.assignedBusIds,
-  };
+  late final Set<String> _busIds = {...?widget.driver.profile?.assignedBusIds};
   late final Set<String> _routeIds = {
     ...?widget.driver.profile?.assignedRouteIds,
   };
@@ -351,9 +349,8 @@ class _DriverProfileCardState extends State<_DriverProfileCard> {
               fr: 'Bus assignés',
               es: 'Autobuses asignados',
             ).of(context).toUpperCase(),
-            style: Theme.of(
-              context,
-            ).textTheme.labelSmall?.copyWith(color: colors.textSecondary),
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: colors.textSecondary),
           ),
           const SizedBox(height: AppSpacing.sm),
           StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -371,9 +368,8 @@ class _DriverProfileCardState extends State<_DriverProfileCard> {
                     fr: "Aucun bus à assigner pour l'instant.",
                     es: 'Aún no hay autobuses para asignar.',
                   ).of(context),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colors.textMuted,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colors.textMuted),
                 );
               }
               return Wrap(
@@ -407,9 +403,8 @@ class _DriverProfileCardState extends State<_DriverProfileCard> {
               fr: 'Itinéraires assignés',
               es: 'Rutas asignadas',
             ).of(context).toUpperCase(),
-            style: Theme.of(
-              context,
-            ).textTheme.labelSmall?.copyWith(color: colors.textSecondary),
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: colors.textSecondary),
           ),
           const SizedBox(height: AppSpacing.sm),
           StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -427,9 +422,8 @@ class _DriverProfileCardState extends State<_DriverProfileCard> {
                     fr: "Aucun itinéraire à assigner pour l'instant.",
                     es: 'Aún no hay rutas para asignar.',
                   ).of(context),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colors.textMuted,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colors.textMuted),
                 );
               }
               return Wrap(
@@ -481,9 +475,11 @@ class _LicenseAlertBanner extends StatelessWidget {
     final expired = driver.licenseExpired;
     final accent = expired ? colors.error : colors.warning;
     final expiry = driver.profile!.licenseExpiry!;
-    final days = DateTime(expiry.year, expiry.month, expiry.day)
-        .difference(DateTime(now.year, now.month, now.day))
-        .inDays;
+    final days = DateTime(
+      expiry.year,
+      expiry.month,
+      expiry.day,
+    ).difference(DateTime(now.year, now.month, now.day)).inDays;
 
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.lg),
@@ -524,9 +520,8 @@ class _LicenseAlertBanner extends StatelessWidget {
                       fr: 'Ce permis expire dans $days jour(s).',
                       es: 'Esta licencia vence en $days día(s).',
                     ).of(context),
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: accent),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: accent),
             ),
           ),
         ],
@@ -593,10 +588,7 @@ class _DriverPerformanceCard extends StatelessWidget {
                   }
                   if (!tripsSnapshot.hasData) {
                     return const Column(
-                      children: [
-                        AppSkeletonListTile(),
-                        AppSkeletonListTile(),
-                      ],
+                      children: [AppSkeletonListTile(), AppSkeletonListTile()],
                     );
                   }
 

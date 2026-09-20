@@ -47,19 +47,17 @@ class ActivityTimeline extends StatelessWidget {
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
             child: Column(
-              children: [
-                AppSkeletonListTile(),
-                AppSkeletonListTile(),
-              ],
+              children: [AppSkeletonListTile(), AppSkeletonListTile()],
             ),
           );
         }
 
-        final entries = snapshot.data!.docs
-            .map((doc) => AuditLogEntry.fromMap(doc.id, doc.data()))
-            .where(matches)
-            .toList()
-          ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+        final entries =
+            snapshot.data!.docs
+                .map((doc) => AuditLogEntry.fromMap(doc.id, doc.data()))
+                .where(matches)
+                .toList()
+              ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
 
         if (entries.isEmpty) {
           return EmptyStateView(
@@ -80,10 +78,7 @@ class ActivityTimeline extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (var i = 0; i < visible.length; i++)
-              _TimelineRow(
-                entry: visible[i],
-                isLast: i == visible.length - 1,
-              ),
+              _TimelineRow(entry: visible[i], isLast: i == visible.length - 1),
             if (showViewAllLink && entries.length > visible.length) ...[
               const SizedBox(height: AppSpacing.xs),
               TextButton(

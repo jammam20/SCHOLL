@@ -125,7 +125,8 @@ class _ThreadTile extends StatelessWidget {
         onTap: () => Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => AdminThreadPage(schoolId: schoolId, request: request),
+            builder: (_) =>
+                AdminThreadPage(schoolId: schoolId, request: request),
           ),
         ),
         leading: CircleAvatar(
@@ -146,7 +147,9 @@ class _ThreadTile extends StatelessWidget {
                   es: 'Pregunta general',
                 ).of(context)
               : request.subject,
-          style: TextStyle(fontWeight: unread ? FontWeight.w800 : FontWeight.w600),
+          style: TextStyle(
+            fontWeight: unread ? FontWeight.w800 : FontWeight.w600,
+          ),
         ),
         subtitle: Text(
           request.lastMessagePreview ?? request.message,
@@ -163,16 +166,18 @@ class _ThreadTile extends StatelessWidget {
           children: [
             Text(
               DateFormat.MMMd().format(lastActivity),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: colors.textMuted,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: colors.textMuted),
             ),
             if (unread) ...[
               const SizedBox(height: 4),
               Container(
                 width: 8,
                 height: 8,
-                decoration: BoxDecoration(color: colors.info, shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                  color: colors.info,
+                  shape: BoxShape.circle,
+                ),
               ),
             ],
           ],

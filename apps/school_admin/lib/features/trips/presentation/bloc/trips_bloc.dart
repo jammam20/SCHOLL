@@ -104,7 +104,12 @@ class TripsFailure extends TripsState {
 /// alongside the last good snapshot so a failed action shows as a snackbar
 /// without blanking the trips list an admin is working in.
 class TripsActionFailure extends TripsState {
-  TripsActionFailure(this.message, this.snapshot, {required this.hasMore, this.reason});
+  TripsActionFailure(
+    this.message,
+    this.snapshot, {
+    required this.hasMore,
+    this.reason,
+  });
   final String message;
   final QuerySnapshot<Map<String, dynamic>>? snapshot;
   final bool hasMore;
@@ -185,7 +190,10 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
   void _onSnapshot(_TripsSnapshotReceived event, Emitter<TripsState> emit) {
     _lastSnapshot = event.snapshot;
     emit(
-      TripsLoaded(event.snapshot, hasMore: event.snapshot.docs.length >= _limit),
+      TripsLoaded(
+        event.snapshot,
+        hasMore: event.snapshot.docs.length >= _limit,
+      ),
     );
   }
 

@@ -25,10 +25,10 @@ void main() {
         tripStatus: TripStatus.active,
         stopOrder: [student('s1', 30.0, 31.0, completed: true), school],
       );
-      // school stop itself is never "completed" until trip finishes, so
-      // this case actually has 1 remaining (the school) — verify that
-      // instead of asserting allStopsCompleted here.
-      expect(eta.stopsRemaining, 1);
+      // The school is still where the bus drives next, but it is not a
+      // stop the driver services, so it is not in the count a human reads:
+      // every child on this run is done.
+      expect(eta.stopsRemaining, 0);
       expect(eta.nextStopId, '__school__');
     });
 
@@ -115,7 +115,7 @@ void main() {
       expect(eta.unavailableReason, isNotNull);
     });
 
-    test('route progress fraction reflects completed vs total stops', () {
+    test('route progress counts children, not the school gate', () {
       final eta = computeTripEta(
         tripStatus: TripStatus.completed,
         stopOrder: [
@@ -125,7 +125,56 @@ void main() {
         ],
       );
       expect(eta.stopsCompleted, 2);
-      expect(eta.routeProgressFraction, closeTo(2 / 3, 0.001));
+      // Both children are accounted for, so the run reads as finished. The
+      // school used to sit in the denominator and hold this at 2/3 for the
+      // whole drive back to the gate.
+      expect(eta.routeProgressFraction, closeTo(1.0, 0.001));
+    });
+
+    group('the school is never counted as a stop', () {
+      test('one child aboard out of eight leaves seven, not eight', () {
+        final eta = computeTripEta(
+          tripStatus: TripStatus.active,
+          stopOrder: [
+            student('s1', 30.00, 31.00, completed: true),
+            for (var i = 2; i <= 8; i++) student('s$i', 30.0 + i / 100, 31.0),
+            school,
+          ],
+          busLatitude: 30.0,
+          busLongitude: 31.0,
+        );
+        expect(eta.stopsCompleted, 1);
+        expect(eta.stopsRemaining, 7);
+      });
+
+      test('a run with nothing but the school has no stops at all', () {
+        final eta = computeTripEta(
+          tripStatus: TripStatus.active,
+          stopOrder: [school],
+          busLatitude: 30.0,
+          busLongitude: 31.0,
+        );
+        expect(eta.stopsCompleted, 0);
+        expect(eta.stopsRemaining, 0);
+        expect(eta.routeProgressFraction, 0);
+        // …but the bus is still driving there, so an ETA is still given.
+        expect(eta.nextStopId, '__school__');
+      });
+
+      test('completed and remaining always add up to the children', () {
+        final eta = computeTripEta(
+          tripStatus: TripStatus.active,
+          stopOrder: [
+            student('s1', 30.01, 31.0, completed: true),
+            student('s2', 30.02, 31.0, completed: true),
+            student('s3', 30.03, 31.0),
+            school,
+          ],
+          busLatitude: 30.0,
+          busLongitude: 31.0,
+        );
+        expect(eta.stopsCompleted + eta.stopsRemaining, 3);
+      });
     });
   });
 }

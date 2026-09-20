@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:school_shared/school_shared.dart';
 
+import '../../../design/driver_design.dart';
+
 import '../data/incidents_repository.dart';
 
 String incidentTypeLabel(IncidentType type, BuildContext context) {
@@ -115,9 +117,16 @@ class _IncidentDialogState extends State<_IncidentDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final colors = context.appColors;
 
     return AlertDialog(
+      // Insets rather than the dialog default, so the type list has room to
+      // be a list of real targets instead of a dropdown.
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.xl,
+      ),
       title: Row(
         children: [
           Icon(Icons.assignment_late_outlined, color: colors.info),
@@ -135,62 +144,59 @@ class _IncidentDialogState extends State<_IncidentDialog> {
         ],
       ),
       content: SizedBox(
-        width: 360,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              const S(
-                'For operational issues that are not an emergency. Your trip '
-                    'keeps running and parents are not alerted.',
-                'للمشكلات التشغيلية غير الطارئة. رحلتك تكمل عادي ومش هيتم '
-                    'تنبيه أولياء الأمور.',
-                fr: 'Pour les problèmes opérationnels qui ne sont pas une '
-                    'urgence. Votre trajet continue et les parents ne sont '
-                    'pas alertés.',
-                es: 'Para problemas operativos que no son una emergencia. '
-                    'Tu viaje continúa y no se avisa a los padres.',
-              ).of(context),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: colors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            DropdownButtonFormField<IncidentType>(
-              initialValue: _type,
-              decoration: InputDecoration(
-                labelText: const S(
-                  'Type',
-                  'النوع',
-                  fr: 'Type',
-                  es: 'Tipo',
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                const S(
+                  'For operational issues that are not an emergency. Your trip '
+                      'keeps running and parents are not alerted.',
+                  'للمشكلات التشغيلية غير الطارئة. رحلتك تكمل عادي ومش هيتم '
+                      'تنبيه أولياء الأمور.',
+                  fr:
+                      'Pour les problèmes opérationnels qui ne sont pas une '
+                      'urgence. Votre trajet continue et les parents ne sont '
+                      'pas alertés.',
+                  es:
+                      'Para problemas operativos que no son una emergencia. '
+                      'Tu viaje continúa y no se avisa a los padres.',
                 ).of(context),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.textSecondary,
+                ),
               ),
-              items: IncidentType.values
-                  .map(
-                    (type) => DropdownMenuItem(
-                      value: type,
-                      child: Text(incidentTypeLabel(type, context)),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (value) => setState(() => _type = value ?? _type),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            TextField(
-              controller: _notes,
-              maxLines: 3,
-              decoration: InputDecoration(
-                labelText: const S(
-                  'Notes (optional)',
-                  'ملاحظات (اختياري)',
-                  fr: 'Notes (facultatif)',
-                  es: 'Notas (opcional)',
-                ).of(context),
+              const SizedBox(height: AppSpacing.md),
+              // Every type visible at once, each its own target. The
+              // dropdown this replaces hid six of the seven behind a tap
+              // and put the whole list inside a menu the driver had to
+              // read while the bus was stopped in traffic. The value
+              // written to Firestore is unchanged.
+              for (final type in IncidentType.values) ...[
+                DriverChoiceRow(
+                  label: incidentTypeLabel(type, context),
+                  selected: _type == type,
+                  onTap: () => setState(() => _type = type),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+              ],
+              const SizedBox(height: AppSpacing.sm),
+              TextField(
+                controller: _notes,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: const S(
+                    'Notes (optional)',
+                    'ملاحظات (اختياري)',
+                    fr: 'Notes (facultatif)',
+                    es: 'Notas (opcional)',
+                  ).of(context),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
       actions: [

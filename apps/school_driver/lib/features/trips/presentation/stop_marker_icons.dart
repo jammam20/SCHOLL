@@ -22,8 +22,12 @@ class DriverStopMarkerIcons {
   static final Map<String, BitmapDescriptor> _cache = {};
   static final Set<String> _pending = {};
 
-  static String _key(int number, DriverStopMarkerState state, Color color, double ratio) =>
-      '$number:${state.name}:${color.toARGB32()}:${ratio.toStringAsFixed(2)}';
+  static String _key(
+    int number,
+    DriverStopMarkerState state,
+    Color color,
+    double ratio,
+  ) => '$number:${state.name}:${color.toARGB32()}:${ratio.toStringAsFixed(2)}';
 
   static BitmapDescriptor? cached({
     required int number,
@@ -92,9 +96,18 @@ class DriverStopMarkerIcons {
     switch (state) {
       case DriverStopMarkerState.boarded:
         final check = Path()
-          ..moveTo(center.dx - 6 * devicePixelRatio, center.dy + 0.3 * devicePixelRatio)
-          ..lineTo(center.dx - 1.8 * devicePixelRatio, center.dy + 4.8 * devicePixelRatio)
-          ..lineTo(center.dx + 6.5 * devicePixelRatio, center.dy - 4.6 * devicePixelRatio);
+          ..moveTo(
+            center.dx - 6 * devicePixelRatio,
+            center.dy + 0.3 * devicePixelRatio,
+          )
+          ..lineTo(
+            center.dx - 1.8 * devicePixelRatio,
+            center.dy + 4.8 * devicePixelRatio,
+          )
+          ..lineTo(
+            center.dx + 6.5 * devicePixelRatio,
+            center.dy - 4.6 * devicePixelRatio,
+          );
         canvas.drawPath(
           check,
           Paint()
@@ -112,7 +125,13 @@ class DriverStopMarkerIcons {
         final ink = state == DriverStopMarkerState.droppedOff
             ? color
             : Colors.white;
-        _drawCenteredText(canvas, '$number', center, ink, 15 * devicePixelRatio);
+        _drawCenteredText(
+          canvas,
+          '$number',
+          center,
+          ink,
+          15 * devicePixelRatio,
+        );
     }
 
     final image = await recorder.endRecording().toImage(

@@ -45,159 +45,162 @@ class _AuditTrailPageState extends State<AuditTrailPage> {
           ).of(context),
         ),
       ),
-      body: SchoolDirectoryBuilder(
-        schoolId: widget.schoolId,
-        builder: (context, directory) =>
-            StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: AuditLogRepository().watchAuditLog(
-                widget.schoolId,
-                limit: _limit,
-              ),
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return ErrorStateView(onRetry: () => setState(() {}));
-                }
-                if (!snapshot.hasData) {
-                  return ListView.builder(
-                    padding: const EdgeInsets.all(AppSpacing.lg),
-                    itemCount: 8,
-                    itemBuilder: (_, _) => const AppSkeletonListTile(),
-                  );
-                }
+      body: SafeArea(
+        top: false,
+        child: SchoolDirectoryBuilder(
+          schoolId: widget.schoolId,
+          builder: (context, directory) =>
+              StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: AuditLogRepository().watchAuditLog(
+                  widget.schoolId,
+                  limit: _limit,
+                ),
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return ErrorStateView(onRetry: () => setState(() {}));
+                  }
+                  if (!snapshot.hasData) {
+                    return ListView.builder(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      itemCount: 8,
+                      itemBuilder: (_, _) => const AppSkeletonListTile(),
+                    );
+                  }
 
-                final all = snapshot.data!.docs
-                    .map((doc) => AuditLogEntry.fromMap(doc.id, doc.data()))
-                    .toList();
+                  final all = snapshot.data!.docs
+                      .map((doc) => AuditLogEntry.fromMap(doc.id, doc.data()))
+                      .toList();
 
-                if (all.isEmpty) {
-                  return EmptyStateView(
-                    icon: Icons.receipt_long_outlined,
-                    title: const S(
-                      'No audit entries yet',
-                      'مفيش سجلات تدقيق لسه',
-                      fr: "Pas encore d'entrées d'audit",
-                      es: 'Aún no hay entradas de auditoría',
-                    ).of(context),
-                    message: const S(
-                      'Every admin and driver action that changes an '
-                          'incident, emergency, trip assignment or boarding '
-                          'record is recorded here permanently.',
-                      'كل إجراء من الأدمن أو السواق بيغيّر بلاغ أو حالة '
-                          'طوارئ أو تخصيص رحلة أو ركوب طالب بيتسجل هنا '
-                          'بشكل دائم.',
-                      fr:
-                          "Chaque action d'un administrateur ou d'un "
-                          "chauffeur qui modifie un incident, une urgence, "
-                          "une assignation de trajet ou un enregistrement "
-                          "d'embarquement est enregistrée ici de façon "
-                          "permanente.",
-                      es:
-                          'Cada acción de un administrador o conductor que '
-                          'modifica un incidente, emergencia, asignación de '
-                          'viaje o registro de abordaje se registra aquí de '
-                          'forma permanente.',
-                    ).of(context),
-                  );
-                }
+                  if (all.isEmpty) {
+                    return EmptyStateView(
+                      icon: Icons.receipt_long_outlined,
+                      title: const S(
+                        'No audit entries yet',
+                        'مفيش سجلات تدقيق لسه',
+                        fr: "Pas encore d'entrées d'audit",
+                        es: 'Aún no hay entradas de auditoría',
+                      ).of(context),
+                      message: const S(
+                        'Every admin and driver action that changes an '
+                            'incident, emergency, trip assignment or boarding '
+                            'record is recorded here permanently.',
+                        'كل إجراء من الأدمن أو السواق بيغيّر بلاغ أو حالة '
+                            'طوارئ أو تخصيص رحلة أو ركوب طالب بيتسجل هنا '
+                            'بشكل دائم.',
+                        fr:
+                            "Chaque action d'un administrateur ou d'un "
+                            "chauffeur qui modifie un incident, une urgence, "
+                            "une assignation de trajet ou un enregistrement "
+                            "d'embarquement est enregistrée ici de façon "
+                            "permanente.",
+                        es:
+                            'Cada acción de un administrador o conductor que '
+                            'modifica un incidente, emergencia, asignación de '
+                            'viaje o registro de abordaje se registra aquí de '
+                            'forma permanente.',
+                      ).of(context),
+                    );
+                  }
 
-                final availableActions =
-                    all.map((entry) => entry.action).toSet().toList()..sort();
-                final availableEntityTypes =
-                    all
-                        .map((entry) => entry.entityType)
-                        .whereType<String>()
-                        .where((type) => type.isNotEmpty)
-                        .toSet()
-                        .toList()
-                      ..sort();
+                  final availableActions =
+                      all.map((entry) => entry.action).toSet().toList()..sort();
+                  final availableEntityTypes =
+                      all
+                          .map((entry) => entry.entityType)
+                          .whereType<String>()
+                          .where((type) => type.isNotEmpty)
+                          .toSet()
+                          .toList()
+                        ..sort();
 
-                final visible = all.where(_matchesFilters).toList();
-                final hasMore = all.length >= _limit;
+                  final visible = all.where(_matchesFilters).toList();
+                  final hasMore = all.length >= _limit;
 
-                return Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1400),
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.xl,
-                        AppSpacing.lg,
-                        AppSpacing.xl,
-                        AppSpacing.xl3,
-                      ),
-                      children: [
-                        SectionHeader(
-                          title: const S(
-                            'Recorded actions',
-                            'الإجراءات المسجلة',
-                            fr: 'Actions enregistrées',
-                            es: 'Acciones registradas',
-                          ).of(context),
-                          subtitle: S(
-                            'Showing ${visible.length} of ${all.length} '
-                                'entries. Audit records can never be edited '
-                                'or deleted.',
-                            'بيتعرض ${visible.length} من ${all.length} سجل. '
-                                'سجلات التدقيق مينفعش تتعدل أو تتمسح أبداً.',
-                            fr:
-                                '${visible.length} sur ${all.length} entrées '
-                                "affichées. Les enregistrements d'audit ne "
-                                'peuvent jamais être modifiés ni supprimés.',
-                            es:
-                                'Mostrando ${visible.length} de '
-                                '${all.length} entradas. Los registros de '
-                                'auditoría nunca pueden editarse ni '
-                                'eliminarse.',
-                          ).of(context),
+                  return Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1400),
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.xl,
+                          AppSpacing.lg,
+                          AppSpacing.xl,
+                          AppSpacing.xl3,
                         ),
-                        _AuditFilters(
-                          actions: availableActions,
-                          entityTypes: availableEntityTypes,
-                          actionFilter: _actionFilter,
-                          entityTypeFilter: _entityTypeFilter,
-                          dateRange: _dateRange,
-                          onActionChanged: (value) =>
-                              setState(() => _actionFilter = value),
-                          onEntityTypeChanged: (value) =>
-                              setState(() => _entityTypeFilter = value),
-                          onDateRangeChanged: (value) =>
-                              setState(() => _dateRange = value),
-                        ),
-                        const SizedBox(height: AppSpacing.lg),
-                        if (visible.isEmpty)
-                          EmptyStateView(
-                            compact: true,
-                            icon: Icons.filter_alt_off_outlined,
+                        children: [
+                          SectionHeader(
                             title: const S(
-                              'No entries match these filters.',
-                              'مفيش سجلات مطابقة للفلاتر دي.',
-                              fr: 'Aucune entrée ne correspond à ces filtres.',
-                              es: 'Ninguna entrada coincide con estos filtros.',
+                              'Recorded actions',
+                              'الإجراءات المسجلة',
+                              fr: 'Actions enregistrées',
+                              es: 'Acciones registradas',
                             ).of(context),
-                          )
-                        else
-                          _AuditTable(entries: visible, directory: directory),
-                        if (hasMore) ...[
-                          const SizedBox(height: AppSpacing.lg),
-                          Center(
-                            child: AppButton.secondary(
-                              label: const S(
-                                'Load more',
-                                'حمّل المزيد',
-                                fr: 'Charger plus',
-                                es: 'Cargar más',
-                              ).of(context),
-                              icon: Icons.expand_more,
-                              onPressed: () =>
-                                  setState(() => _limit += _pageSize),
-                            ),
+                            subtitle: S(
+                              'Showing ${visible.length} of ${all.length} '
+                                  'entries. Audit records can never be edited '
+                                  'or deleted.',
+                              'بيتعرض ${visible.length} من ${all.length} سجل. '
+                                  'سجلات التدقيق مينفعش تتعدل أو تتمسح أبداً.',
+                              fr:
+                                  '${visible.length} sur ${all.length} entrées '
+                                  "affichées. Les enregistrements d'audit ne "
+                                  'peuvent jamais être modifiés ni supprimés.',
+                              es:
+                                  'Mostrando ${visible.length} de '
+                                  '${all.length} entradas. Los registros de '
+                                  'auditoría nunca pueden editarse ni '
+                                  'eliminarse.',
+                            ).of(context),
                           ),
+                          _AuditFilters(
+                            actions: availableActions,
+                            entityTypes: availableEntityTypes,
+                            actionFilter: _actionFilter,
+                            entityTypeFilter: _entityTypeFilter,
+                            dateRange: _dateRange,
+                            onActionChanged: (value) =>
+                                setState(() => _actionFilter = value),
+                            onEntityTypeChanged: (value) =>
+                                setState(() => _entityTypeFilter = value),
+                            onDateRangeChanged: (value) =>
+                                setState(() => _dateRange = value),
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                          if (visible.isEmpty)
+                            EmptyStateView(
+                              compact: true,
+                              icon: Icons.filter_alt_off_outlined,
+                              title: const S(
+                                'No entries match these filters.',
+                                'مفيش سجلات مطابقة للفلاتر دي.',
+                                fr: 'Aucune entrée ne correspond à ces filtres.',
+                                es: 'Ninguna entrada coincide con estos filtros.',
+                              ).of(context),
+                            )
+                          else
+                            _AuditTable(entries: visible, directory: directory),
+                          if (hasMore) ...[
+                            const SizedBox(height: AppSpacing.lg),
+                            Center(
+                              child: AppButton.secondary(
+                                label: const S(
+                                  'Load more',
+                                  'حمّل المزيد',
+                                  fr: 'Charger plus',
+                                  es: 'Cargar más',
+                                ).of(context),
+                                icon: Icons.expand_more,
+                                onPressed: () =>
+                                    setState(() => _limit += _pageSize),
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                );
-              },
-            ),
+                  );
+                },
+              ),
+        ),
       ),
     );
   }
@@ -427,12 +430,13 @@ class _AuditTableHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final style = Theme.of(
-      context,
-    ).textTheme.labelSmall?.copyWith(color: colors.textSecondary);
+    final style = Theme.of(context).textTheme.labelSmall
+        ?.copyWith(color: colors.textSecondary);
 
-    Widget cell(int flex, String text) =>
-        Expanded(flex: flex, child: Text(text.toUpperCase(), style: style));
+    Widget cell(int flex, String text) => Expanded(
+      flex: flex,
+      child: Text(text.toUpperCase(), style: style),
+    );
 
     return Container(
       padding: const EdgeInsets.symmetric(
@@ -451,12 +455,7 @@ class _AuditTableHeader extends StatelessWidget {
           ),
           cell(
             _flexActor,
-            const S(
-              'Actor',
-              'المستخدم',
-              fr: 'Acteur',
-              es: 'Actor',
-            ).of(context),
+            const S('Actor', 'المستخدم', fr: 'Acteur', es: 'Actor').of(context),
           ),
           cell(
             _flexAction,
@@ -553,7 +552,8 @@ class _AuditRowState extends State<_AuditRow> {
         if (entry.entityType != null)
           DirectoryMetaLine(
             icon: Icons.data_object_outlined,
-            text: '${entry.entityType}'
+            text:
+                '${entry.entityType}'
                 '${entry.entityId == null ? '' : ' · ${entry.entityId}'}',
           ),
         if (entry.busId != null)

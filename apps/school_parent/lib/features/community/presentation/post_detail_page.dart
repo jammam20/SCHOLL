@@ -109,10 +109,22 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(const S('Post', 'المنشور', fr: 'Publication', es: 'Publicación').of(context)),
+        title: Text(
+          const S(
+            'Post',
+            'المنشور',
+            fr: 'Publication',
+            es: 'Publicación',
+          ).of(context),
+        ),
         actions: [
           IconButton(
-            tooltip: const S('Report', 'إبلاغ', fr: 'Signaler', es: 'Reportar').of(context),
+            tooltip: const S(
+              'Report',
+              'إبلاغ',
+              fr: 'Signaler',
+              es: 'Reportar',
+            ).of(context),
             icon: const Icon(Icons.flag_outlined),
             onPressed: _report,
           ),
@@ -138,7 +150,12 @@ class _PostDetailPageState extends State<PostDetailPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            const S('Parent', 'ولي أمر', fr: 'Parent', es: 'Padre/Madre').of(context),
+                            const S(
+                              'Parent',
+                              'ولي أمر',
+                              fr: 'Parent',
+                              es: 'Padre/Madre',
+                            ).of(context),
                             style: theme.textTheme.titleSmall,
                           ),
                           Text(
@@ -164,6 +181,11 @@ class _PostDetailPageState extends State<PostDetailPage> {
                   decoration: BoxDecoration(
                     color: colors.surfaceElevated,
                     borderRadius: BorderRadius.circular(999),
+                    // Same fix as CommunityPostCard's category pill: in
+                    // light mode `surfaceElevated` is pure white, identical
+                    // to the page around it, so the pill needs a visible
+                    // edge — the same `border` token the outer cards use.
+                    border: Border.all(color: colors.border),
                   ),
                   child: Text(
                     '${category.emoji} ${category.label(context)}',
@@ -184,7 +206,12 @@ class _PostDetailPageState extends State<PostDetailPage> {
                 ),
                 const Divider(height: AppSpacing.xl2),
                 Text(
-                  const S('Comments', 'التعليقات', fr: 'Commentaires', es: 'Comentarios').of(context),
+                  const S(
+                    'Comments',
+                    'التعليقات',
+                    fr: 'Commentaires',
+                    es: 'Comentarios',
+                  ).of(context),
                   style: theme.textTheme.titleSmall,
                 ),
                 const SizedBox(height: AppSpacing.sm),
@@ -196,9 +223,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting) {
                       return const Padding(
-                        padding: EdgeInsets.symmetric(
-                          vertical: AppSpacing.md,
-                        ),
+                        padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
                         child: AppSkeletonListTile(),
                       );
                     }
@@ -410,7 +435,9 @@ class _ReactionRow extends StatelessWidget {
             size: 18,
             color: reacted ? Theme.of(context).colorScheme.primary : null,
           ),
-          label: Text(const S('Helpful', 'مفيد', fr: 'Utile', es: 'Útil').of(context)),
+          label: Text(
+            const S('Helpful', 'مفيد', fr: 'Utile', es: 'Útil').of(context),
+          ),
         );
       },
     );

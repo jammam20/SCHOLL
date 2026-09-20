@@ -7,11 +7,7 @@ import 'community_category_ui.dart';
 /// (Feature: Parent Community). Never reads or renders any author field,
 /// because [CommunityPost] never carries one in the first place.
 class CommunityPostCard extends StatelessWidget {
-  const CommunityPostCard({
-    super.key,
-    required this.post,
-    required this.onTap,
-  });
+  const CommunityPostCard({super.key, required this.post, required this.onTap});
 
   final CommunityPost post;
   final VoidCallback onTap;
@@ -45,7 +41,12 @@ class CommunityPostCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          const S('Parent', 'ولي أمر', fr: 'Parent', es: 'Padre/Madre').of(context),
+                          const S(
+                            'Parent',
+                            'ولي أمر',
+                            fr: 'Parent',
+                            es: 'Padre/Madre',
+                          ).of(context),
                           style: theme.textTheme.labelLarge?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -70,6 +71,15 @@ class CommunityPostCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: colors.surfaceElevated,
                   borderRadius: BorderRadius.circular(999),
+                  // In light mode `surfaceElevated` is pure white — identical
+                  // to the card it sits on — so the pill was invisible with
+                  // nothing but its (also-light) text to see. A `border`
+                  // token border is the same treatment the outer Card
+                  // already gets (see AppTheme.cardTheme) and is defined to
+                  // read clearly against both `surface` and `background` in
+                  // both themes, so this reuses an existing token rather
+                  // than inventing a new color.
+                  border: Border.all(color: colors.border),
                 ),
                 child: Text(
                   '${category.emoji} ${category.label(context)}',

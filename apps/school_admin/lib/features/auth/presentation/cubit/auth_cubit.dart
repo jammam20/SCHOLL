@@ -18,7 +18,11 @@ final class AuthLoading extends AuthState {
 final class AuthSignedOut extends AuthState {
   const AuthSignedOut({this.message});
 
-  final String? message;
+  /// Kept as an [S] rather than a resolved `String`: a Cubit has no
+  /// `BuildContext` to localize against, so resolving here would pin every
+  /// sign-in failure to English no matter what language the admin picked.
+  /// The UI calls `.of(context)` when it renders.
+  final S? message;
 }
 
 final class AuthSignedIn extends AuthState {
@@ -62,7 +66,16 @@ AuthState resolveAuthState(AppUser user) {
   // folding it into isSchoolAdmin.
   if (user.role != UserRole.admin && user.role != UserRole.staff) {
     return const AuthSignedOut(
-      message: 'This account is not an administrator or school staff account.',
+      message: S(
+        'This account is not an administrator or school staff account.',
+        'الحساب ده مش حساب مدير ولا موظف مدرسة.',
+        fr:
+            "Ce compte n'est pas un compte d'administrateur ou de personnel "
+            'scolaire.',
+        es:
+            'Esta cuenta no es una cuenta de administrador o de personal '
+            'escolar.',
+      ),
     );
   }
 
@@ -78,7 +91,14 @@ AuthState resolveAuthState(AppUser user) {
   if (user.isDisabled) return AuthDisabled(user);
 
   if (!user.canAccessApp) {
-    return const AuthSignedOut(message: 'Your account is not active.');
+    return const AuthSignedOut(
+      message: S(
+        'Your account is not active.',
+        'حسابك مش نشط.',
+        fr: "Votre compte n'est pas actif.",
+        es: 'Su cuenta no está activa.',
+      ),
+    );
   }
 
   return AuthSignedIn(user);
@@ -95,7 +115,16 @@ class AuthCubit extends Cubit<AuthState> with WidgetsBindingObserver {
     _subscription ??= _repository.watchUser().listen(
       _handleUser,
       onError: (error, stackTrace) {
-        emit(const AuthSignedOut(message: 'Unable to load your account.'));
+        emit(
+          const AuthSignedOut(
+            message: S(
+              'Unable to load your account.',
+              'معرفناش نحمّل حسابك.',
+              fr: 'Impossible de charger votre compte.',
+              es: 'No se pudo cargar su cuenta.',
+            ),
+          ),
+        );
       },
     );
     WidgetsBinding.instance.addObserver(this);
@@ -144,7 +173,16 @@ class AuthCubit extends Cubit<AuthState> with WidgetsBindingObserver {
       // background session-restore path in _handleUser/start().
       if (state is AuthSignedIn) AppAnalytics.logLoginSuccess();
     } catch (_) {
-      emit(const AuthSignedOut(message: 'Email or password is incorrect.'));
+      emit(
+        const AuthSignedOut(
+          message: S(
+            'Email or password is incorrect.',
+            'الإيميل أو كلمة السر غلط.',
+            fr: "L'e-mail ou le mot de passe est incorrect.",
+            es: 'El correo o la contraseña son incorrectos.',
+          ),
+        ),
+      );
     }
   }
 
@@ -169,7 +207,16 @@ class AuthCubit extends Cubit<AuthState> with WidgetsBindingObserver {
       );
       emit(AuthPendingApproval(user));
     } catch (_) {
-      emit(const AuthSignedOut(message: 'We could not create your account.'));
+      emit(
+        const AuthSignedOut(
+          message: S(
+            'We could not create your account.',
+            'معرفناش ننشئ حسابك.',
+            fr: "Nous n'avons pas pu créer votre compte.",
+            es: 'No pudimos crear su cuenta.',
+          ),
+        ),
+      );
     }
   }
 

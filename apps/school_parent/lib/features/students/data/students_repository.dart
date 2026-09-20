@@ -6,9 +6,11 @@ import '../../../app/analytics.dart';
 import 'audit_log_repository.dart';
 
 class StudentsRepository {
-  StudentsRepository({FirebaseFirestore? firestore, AuditLogRepository? auditLog})
-    : _firestore = firestore ?? FirebaseFirestore.instance,
-      _auditLog = auditLog ?? AuditLogRepository();
+  StudentsRepository({
+    FirebaseFirestore? firestore,
+    AuditLogRepository? auditLog,
+  }) : _firestore = firestore ?? FirebaseFirestore.instance,
+       _auditLog = auditLog ?? AuditLogRepository();
 
   final FirebaseFirestore _firestore;
   final AuditLogRepository _auditLog;
@@ -114,9 +116,8 @@ class StudentsRepository {
     if (uid != null) {
       final date = absentOn ?? todayIsoDate();
       batch.set(
-        _attendanceRecords(schoolId).doc(
-          AttendanceRecord.idFor(studentId: studentId, date: date),
-        ),
+        _attendanceRecords(schoolId)
+            .doc(AttendanceRecord.idFor(studentId: studentId, date: date)),
         AttendanceRecord(
           source: AttendanceSource.parent,
           studentId: studentId,
@@ -189,10 +190,34 @@ class StudentsRepository {
     required List<String> dates,
   }) {
     final today = todayIsoDate();
-    final pruned = dates.where((date) => date.compareTo(today) >= 0).toSet().toList()
-      ..sort();
+    final pruned =
+        dates.where((date) => date.compareTo(today) >= 0).toSet().toList()
+          ..sort();
     return _students(schoolId).doc(studentId).update({
       'scheduledAbsenceDates': pruned,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Sets the safety radius the bus has to be inside before a driver can
+  /// record this child as picked up or handed over (Feature: boarding
+  /// safety radius).
+  ///
+  /// This is the parent's call, not the school's: it is their doorstep, and
+  /// only they know whether the bus stopping at the corner still counts as
+  /// "at our place". Clamped to [minPickupRadiusMetres]..
+  /// [maxPickupRadiusMetres] here as well as in the UI — a radius of a few
+  /// metres would make a legitimate pickup impossible to record through
+  /// ordinary GPS error, and one of several kilometres would mean nothing
+  /// at all.
+  Future<void> setPickupRadius({
+    required String schoolId,
+    required String studentId,
+    required double metres,
+  }) {
+    final clamped = metres.clamp(minPickupRadiusMetres, maxPickupRadiusMetres);
+    return _students(schoolId).doc(studentId).update({
+      'pickupRadiusMetres': clamped,
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }

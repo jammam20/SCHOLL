@@ -88,9 +88,7 @@ class _SwitcherPill extends StatelessWidget {
       padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
       child: Center(
         child: Material(
-          color: selected
-              ? primary.withValues(alpha: 0.12)
-              : colors.surface,
+          color: selected ? primary.withValues(alpha: 0.12) : colors.surface,
           borderRadius: BorderRadius.circular(AppRadius.pill),
           child: InkWell(
             borderRadius: BorderRadius.circular(AppRadius.pill),

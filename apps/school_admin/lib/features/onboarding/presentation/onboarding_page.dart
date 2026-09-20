@@ -64,9 +64,11 @@ const _slides = [
           "school's transportation needs in one place.",
       'الأتوبيسات والخطوط والرحلات والسواقين وأولياء الأمور — كل حاجة '
           'مواصلات مدرستك محتاجاها في مكان واحد.',
-      fr: 'Bus, itinéraires, trajets, chauffeurs et parents — gérez tous '
+      fr:
+          'Bus, itinéraires, trajets, chauffeurs et parents — gérez tous '
           'les besoins de transport de votre école en un seul endroit.',
-      es: 'Autobuses, rutas, viajes, conductores y familias — gestiona '
+      es:
+          'Autobuses, rutas, viajes, conductores y familias — gestiona '
           'todas las necesidades de transporte de tu colegio en un solo '
           'lugar.',
     ),
@@ -84,10 +86,12 @@ const _slides = [
           "you approve each one before they can see anything.",
       'السواقين وأولياء الأمور بيسجلوا نفسهم بكود مدرستك — إنت اللي '
           'بتوافق على كل واحد قبل ما يشوف أي حاجة.',
-      fr: 'Les chauffeurs et les parents s\'inscrivent eux-mêmes avec le '
+      fr:
+          'Les chauffeurs et les parents s\'inscrivent eux-mêmes avec le '
           'code de votre école — vous approuvez chacun avant qu\'il '
           'puisse voir quoi que ce soit.',
-      es: 'Los conductores y las familias se registran con el código de '
+      es:
+          'Los conductores y las familias se registran con el código de '
           'tu colegio — tú apruebas a cada uno antes de que pueda ver '
           'nada.',
     ),
@@ -105,10 +109,12 @@ const _slides = [
           'drivers and routes whenever you need to.',
       'شوف كل الرحلات الشغالة في نفس الوقت، وادخل على إحصائيات الطلاب '
           'والسواقين والخطوط وقت ما تحتاج.',
-      fr: "Voyez tous les trajets en cours en un coup d'œil, et consultez "
+      fr:
+          "Voyez tous les trajets en cours en un coup d'œil, et consultez "
           'les statistiques sur les élèves, les chauffeurs et les '
           'itinéraires quand vous en avez besoin.',
-      es: 'Consulta todos los viajes en curso a la vez, y revisa las '
+      es:
+          'Consulta todos los viajes en curso a la vez, y revisa las '
           'estadísticas de alumnos, conductores y rutas cuando lo '
           'necesites.',
     ),
@@ -159,7 +165,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton.filledTonal(
-                      tooltip: const S('Language', 'اللغة', fr: 'Langue', es: 'Idioma').of(context),
+                      tooltip: const S(
+                        'Language',
+                        'اللغة',
+                        fr: 'Langue',
+                        es: 'Idioma',
+                      ).of(context),
                       onPressed: () => showLanguagePickerSheet(context),
                       icon: const Icon(Icons.translate),
                     ),
@@ -187,7 +198,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 itemBuilder: (context, index) {
                   final slide = _slides[index];
                   return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xl3,
+                    ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -198,7 +211,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
                             color: theme.colorScheme.primary,
                             borderRadius: BorderRadius.circular(AppRadius.xl),
                           ),
-                          child: Icon(slide.icon, color: Colors.white, size: 44),
+                          child: Icon(
+                            slide.icon,
+                            color: Colors.white,
+                            size: 44,
+                          ),
                         ),
                         const SizedBox(height: AppSpacing.xl3),
                         Text(
@@ -230,11 +247,15 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     duration: reduceMotion
                         ? Duration.zero
                         : const Duration(milliseconds: 200),
-                    margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xs,
+                    ),
                     width: i == _index ? 22 : 8,
                     height: 8,
                     decoration: BoxDecoration(
-                      color: i == _index ? theme.colorScheme.primary : colors.border,
+                      color: i == _index
+                          ? theme.colorScheme.primary
+                          : colors.border,
                       borderRadius: BorderRadius.circular(AppRadius.sm / 2),
                     ),
                   ),

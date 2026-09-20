@@ -29,11 +29,7 @@ import 'stop_marker_factory.dart';
 /// rail on a wide viewport, and the rail moves below the map on a narrow
 /// one, rather than the rail's content being hidden on small screens.
 class LiveOpsTab extends StatefulWidget {
-  const LiveOpsTab({
-    super.key,
-    required this.schoolId,
-    this.readOnly = false,
-  });
+  const LiveOpsTab({super.key, required this.schoolId, this.readOnly = false});
 
   final String schoolId;
 
@@ -251,18 +247,25 @@ class _LiveOpsTabState extends State<LiveOpsTab> {
                 // but was previously never surfaced anywhere on this
                 // screen at all, leaving "what's coming up today" with no
                 // answer short of the admin manually checking each route.
-                final upcomingToday = allTrips.where((t) {
-                  if (t.trip.status != TripStatus.scheduled) return false;
-                  final scheduledAt = t.trip.scheduledAt;
-                  final now = DateTime.now();
-                  return scheduledAt.year == now.year &&
-                      scheduledAt.month == now.month &&
-                      scheduledAt.day == now.day;
-                }).toList()
-                  ..sort((a, b) => a.trip.scheduledAt.compareTo(b.trip.scheduledAt));
+                final upcomingToday =
+                    allTrips.where((t) {
+                      if (t.trip.status != TripStatus.scheduled) return false;
+                      final scheduledAt = t.trip.scheduledAt;
+                      final now = DateTime.now();
+                      return scheduledAt.year == now.year &&
+                          scheduledAt.month == now.month &&
+                          scheduledAt.day == now.day;
+                    }).toList()..sort(
+                      (a, b) =>
+                          a.trip.scheduledAt.compareTo(b.trip.scheduledAt),
+                    );
 
                 final routeOptions = {
-                  for (final trip in [...onRoad, ...completedToday, ...upcomingToday])
+                  for (final trip in [
+                    ...onRoad,
+                    ...completedToday,
+                    ...upcomingToday,
+                  ])
                     trip.trip.routeId: trip.trip.routeName.isEmpty
                         ? trip.trip.routeId
                         : trip.trip.routeName,
@@ -279,8 +282,12 @@ class _LiveOpsTabState extends State<LiveOpsTab> {
                 final visibleCompleted = _showCompleted
                     ? completedToday.where(matchesRoute).toList()
                     : <_LiveTrip>[];
-                final visibleUpcoming = upcomingToday.where(matchesRoute).toList();
-                final railPrevious = completedToday.where(matchesRoute).toList();
+                final visibleUpcoming = upcomingToday
+                    .where(matchesRoute)
+                    .toList();
+                final railPrevious = completedToday
+                    .where(matchesRoute)
+                    .toList();
 
                 final students = <String, Student>{
                   for (final doc in studentsSnapshot.data?.docs ?? const [])
@@ -312,7 +319,9 @@ class _LiveOpsTabState extends State<LiveOpsTab> {
                   for (final trip in visibleOnRoad)
                     trip.trip.id: computeTripEta(
                       tripStatus: trip.trip.status,
-                      stopOrder: toEtaStopPoints(paths[trip.trip.id] ?? const []),
+                      stopOrder: toEtaStopPoints(
+                        paths[trip.trip.id] ?? const [],
+                      ),
                       busLatitude: _fixes[trip.trip.id]?.position.latitude,
                       busLongitude: _fixes[trip.trip.id]?.position.longitude,
                       busSpeedMetersPerSecond:
@@ -698,7 +707,6 @@ class _OpsMapState extends State<_OpsMap> with SingleTickerProviderStateMixin {
     for (final trip in trips) ?widget.etas[trip.trip.id]?.nextStopId,
   };
 
-
   Color _stopColor(TripPathStop stop, _MapPalette palette) =>
       switch (stop.progress) {
         TripStopProgress.school => palette.schoolStop,
@@ -750,8 +758,11 @@ class _OpsMapState extends State<_OpsMap> with SingleTickerProviderStateMixin {
         final points = routePolyline.length >= 2
             ? [for (final point in routePolyline) LatLng(point.lat, point.lng)]
             : (path.length >= 2
-                ? [for (final stop in path) LatLng(stop.latitude, stop.longitude)]
-                : const <LatLng>[]);
+                  ? [
+                      for (final stop in path)
+                        LatLng(stop.latitude, stop.longitude),
+                    ]
+                  : const <LatLng>[]);
         if (points.length >= 2) {
           polylines.add(
             Polyline(
@@ -770,8 +781,9 @@ class _OpsMapState extends State<_OpsMap> with SingleTickerProviderStateMixin {
         // following via currentLegRoute when the real route polyline is
         // in yet, otherwise a straight line between the two real points.
         final liveFix = widget.fixes[trip.trip.id];
-        final currentStop =
-            path.where((s) => currentStopIds.contains(s.stopId)).firstOrNull;
+        final currentStop = path
+            .where((s) => currentStopIds.contains(s.stopId))
+            .firstOrNull;
         if (liveFix != null && currentStop != null) {
           final from = (
             lat: liveFix.position.latitude,
@@ -784,7 +796,9 @@ class _OpsMapState extends State<_OpsMap> with SingleTickerProviderStateMixin {
           polylines.add(
             Polyline(
               polylineId: PolylineId('path-current-leg-${trip.trip.id}'),
-              points: [for (final point in legPoints) LatLng(point.lat, point.lng)],
+              points: [
+                for (final point in legPoints) LatLng(point.lat, point.lng),
+              ],
               color: palette.expectedPath.withValues(alpha: 0.9),
               width: 5,
               zIndex: 1,
@@ -901,6 +915,7 @@ class _OpsMapState extends State<_OpsMap> with SingleTickerProviderStateMixin {
     return Stack(
       children: [
         GoogleMap(
+          gestureRecognizers: mapGestureRecognizers,
           key: ValueKey('ops-map-$_markerGeneration'),
           onMapCreated: widget.onMapCreated,
           initialCameraPosition: CameraPosition(target: center, zoom: 11),
@@ -988,60 +1003,66 @@ void unawaitedPrepare(Future<void> Function() action) {
 
 String _stopStateLabel(TripStopProgress progress, BuildContext context) =>
     switch (progress) {
-      TripStopProgress.pending =>
-        const S(
-          'Not yet reached',
-          'لسه موصلش',
-          fr: "Pas encore atteint",
-          es: "Aún no alcanzado",
-        ).of(context),
-      TripStopProgress.boarded =>
-        const S('Boarded', 'ركب', fr: "Monté", es: "Abordado").of(context),
-      TripStopProgress.droppedOff =>
-        const S('Dropped off', 'نزل', fr: "Déposé", es: "Bajado").of(context),
-      TripStopProgress.school =>
-        const S('School', 'المدرسة', fr: "École", es: "Escuela").of(context),
+      TripStopProgress.pending => const S(
+        'Not yet reached',
+        'لسه موصلش',
+        fr: "Pas encore atteint",
+        es: "Aún no alcanzado",
+      ).of(context),
+      TripStopProgress.boarded => const S(
+        'Boarded',
+        'ركب',
+        fr: "Monté",
+        es: "Abordado",
+      ).of(context),
+      TripStopProgress.droppedOff => const S(
+        'Dropped off',
+        'نزل',
+        fr: "Déposé",
+        es: "Bajado",
+      ).of(context),
+      TripStopProgress.school => const S(
+        'School',
+        'المدرسة',
+        fr: "École",
+        es: "Escuela",
+      ).of(context),
     };
 
 String _etaUnavailableLabel(
   EtaUnavailableReason reason,
   BuildContext context,
 ) => switch (reason) {
-  EtaUnavailableReason.tripNotActive =>
-    const S(
-      'Trip not moving yet',
-      'الرحلة لسه مبدأتش',
-      fr: "Trajet pas encore en mouvement",
-      es: "El viaje aún no se mueve",
-    ).of(context),
-  EtaUnavailableReason.noGpsSignal =>
-    const S(
-      'No GPS signal',
-      'مفيش إشارة GPS',
-      fr: "Pas de signal GPS",
-      es: "Sin señal GPS",
-    ).of(context),
-  EtaUnavailableReason.staleGps =>
-    const S(
-      'GPS out of date',
-      'إشارة GPS قديمة',
-      fr: "GPS obsolète",
-      es: "GPS desactualizado",
-    ).of(context),
-  EtaUnavailableReason.allStopsCompleted =>
-    const S(
-      'All stops done',
-      'كل المحطات خلصت',
-      fr: "Tous les arrêts terminés",
-      es: "Todas las paradas completadas",
-    ).of(context),
-  EtaUnavailableReason.noRemainingStops =>
-    const S(
-      'No stop order set',
-      'مفيش ترتيب محطات',
-      fr: "Aucun ordre d'arrêts défini",
-      es: "Sin orden de paradas definido",
-    ).of(context),
+  EtaUnavailableReason.tripNotActive => const S(
+    'Trip not moving yet',
+    'الرحلة لسه مبدأتش',
+    fr: "Trajet pas encore en mouvement",
+    es: "El viaje aún no se mueve",
+  ).of(context),
+  EtaUnavailableReason.noGpsSignal => const S(
+    'No GPS signal',
+    'مفيش إشارة GPS',
+    fr: "Pas de signal GPS",
+    es: "Sin señal GPS",
+  ).of(context),
+  EtaUnavailableReason.staleGps => const S(
+    'GPS out of date',
+    'إشارة GPS قديمة',
+    fr: "GPS obsolète",
+    es: "GPS desactualizado",
+  ).of(context),
+  EtaUnavailableReason.allStopsCompleted => const S(
+    'All stops done',
+    'كل المحطات خلصت',
+    fr: "Tous les arrêts terminés",
+    es: "Todas las paradas completadas",
+  ).of(context),
+  EtaUnavailableReason.noRemainingStops => const S(
+    'No stop order set',
+    'مفيش ترتيب محطات',
+    fr: "Aucun ordre d'arrêts défini",
+    es: "Sin orden de paradas definido",
+  ).of(context),
 };
 
 /// "N of M broadcasting", plus the map's own filters. A genuinely floating
@@ -1380,9 +1401,7 @@ class _MapLegend extends StatelessWidget {
                   "Línea sólida: ruta esperada. Línea discontinua hacia un "
                   "autobús: qué tan lejos está de esa ruta.",
             ).of(context),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colors.textMuted,
-            ),
+            style: theme.textTheme.bodySmall?.copyWith(color: colors.textMuted),
           ),
         ],
       ),
@@ -1411,8 +1430,8 @@ class _OpenIncidentsOverlayState extends State<_OpenIncidentsOverlay> {
   // Same reasoning as _ActiveEmergenciesPanel: this overlay sits inside the
   // map, which rebuilds on every GPS tick — a stream built fresh in
   // `build()` resubscribed on every one of those, flickering this chip.
-  late final Stream<List<SchoolIncident>> _stream =
-      IncidentsRepository().watchOpenIncidents(widget.schoolId);
+  late final Stream<List<SchoolIncident>> _stream = IncidentsRepository()
+      .watchOpenIncidents(widget.schoolId);
 
   @override
   Widget build(BuildContext context) {
@@ -1513,9 +1532,8 @@ class _OpenIncidentsChip extends StatelessWidget {
                   fr: "${incidents.length} incident(s) ouvert(s)",
                   es: "${incidents.length} incidente(s) abierto(s)",
                 ).of(context),
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: colors.warning),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: colors.warning),
               ),
             ],
           ),
@@ -1712,9 +1730,8 @@ class _RailSection extends StatelessWidget {
             children: [
               Text(
                 title.toUpperCase(),
-                style: Theme.of(
-                  context,
-                ).textTheme.labelSmall?.copyWith(color: colors.textSecondary),
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: colors.textSecondary),
               ),
               const SizedBox(width: 6),
               Container(
@@ -1738,7 +1755,11 @@ class _RailSection extends StatelessWidget {
         if (children.isEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-            child: EmptyStateView(compact: true, icon: Icons.directions_bus_outlined, title: emptyLabel),
+            child: EmptyStateView(
+              compact: true,
+              icon: Icons.directions_bus_outlined,
+              title: emptyLabel,
+            ),
           )
         else
           ...children,
@@ -1794,7 +1815,9 @@ class _TripSummaryTile extends StatelessWidget {
                 ),
                 Text(
                   '${trip.trip.busName} · ${trip.trip.driverName}',
-                  style: theme.textTheme.bodySmall?.copyWith(color: colors.textMuted),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.textMuted,
+                  ),
                   overflow: TextOverflow.ellipsis,
                 ),
                 if (timeLabel != null) ...[
@@ -2257,7 +2280,8 @@ class _ActiveEmergenciesPanel extends StatefulWidget {
   final bool readOnly;
 
   @override
-  State<_ActiveEmergenciesPanel> createState() => _ActiveEmergenciesPanelState();
+  State<_ActiveEmergenciesPanel> createState() =>
+      _ActiveEmergenciesPanelState();
 }
 
 class _ActiveEmergenciesPanelState extends State<_ActiveEmergenciesPanel> {
