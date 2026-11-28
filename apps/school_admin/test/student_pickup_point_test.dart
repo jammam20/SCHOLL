@@ -178,9 +178,9 @@ void main() {
   });
 }
 
+// ignore: subtype_of_sealed_class
 /// Captures the single document `update` the repository makes, so the
 /// test reads what the real code wrote — not what a fake claims it wrote.
-// ignore: subtype_of_sealed_class
 class _FakeDocRef extends Fake
     implements DocumentReference<Map<String, dynamic>> {
   _FakeDocRef(this.id, this.firestore);

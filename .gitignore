@@ -145,3 +145,8 @@ _backup_phase2/
 # Claude Code session-local tooling state (dev-server launch config tied to
 # this machine's paths/ports, scheduler lock file) — not part of the app.
 .claude/
+
+# Patrol E2E run artifacts (regenerated on every `patrol test` run).
+**/playwright-report/
+**/test-results/
+**/test_bundle.dart

@@ -1,4 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -32,8 +35,27 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
 class DriverApp extends StatelessWidget {
   const DriverApp({super.key});
-  static Future<void> initializeFirebase() =>
-      Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  static Future<void> initializeFirebase() async {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    _connectToEmulatorsIfRequested();
+  }
+
+  /// Test-only: when the app is launched with
+  /// `--dart-define=USE_FIREBASE_EMULATOR=true` (Patrol E2E against the
+  /// local emulator suite, phase 7), point Firestore/Auth/RTDB at the
+  /// local emulators instead of the production project. Off by default —
+  /// production builds never pass the flag, so this changes nothing for
+  /// real users, and no production data is ever touched by a test run.
+  static void _connectToEmulatorsIfRequested() {
+    if (const String.fromEnvironment('USE_FIREBASE_EMULATOR') != 'true') {
+      return;
+    }
+    FirebaseFirestore.instance.useFirestoreEmulator('127.0.0.1', 8180);
+    FirebaseAuth.instance.useAuthEmulator('127.0.0.1', 9199);
+    FirebaseDatabase.instance.useDatabaseEmulator('127.0.0.1', 9100);
+  }
 
   /// Shows a snackbar for push notifications that arrive while the app is in
   /// the foreground (FCM only auto-displays a system notification when the

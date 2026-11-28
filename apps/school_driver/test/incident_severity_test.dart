@@ -27,9 +27,9 @@ class _FakeTracking extends Fake implements DriverTrackingRepository {
   }) async => null;
 }
 
+// ignore: subtype_of_sealed_class
 /// A document reference that only carries an id — the repository never
 /// reads through it, it only hands it to the batch.
-// ignore: subtype_of_sealed_class
 class _FakeDocRef extends Fake
     implements DocumentReference<Map<String, dynamic>> {
   _FakeDocRef(this.id);
