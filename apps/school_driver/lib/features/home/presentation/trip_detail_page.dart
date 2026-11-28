@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -183,6 +185,28 @@ class _TripDetailPageState extends State<TripDetailPage> {
                 context,
               );
               if (presentation == null) return;
+              // A live position that has actually arrived clears the
+              // permission signal even if the recorded status still says
+              // denied (note 34) — the trip is being tracked, so there is
+              // nothing left to warn about. Other failures (stale, network,
+              // recovered) are unaffected by this gate.
+              if (state.trackingStatus.isPermissionProblem &&
+                  !shouldShowLocationPermissionProblem(
+                    state.trackingStatus,
+                    hasLivePosition: state.hasLivePosition,
+                  )) {
+                return;
+              }
+              // Web, permanently denied: the browser will never prompt
+              // again, so the re-enable steps go in a dialog instead of a
+              // snackbar whose "Open settings" action would throw
+              // UnsupportedError on the web.
+              if (trackingStatusNeedsBrowserInstructions(
+                state.trackingStatus,
+              )) {
+                unawaited(showWebLocationPermissionInstructions(context));
+                return;
+              }
               // Same "give a real next step, not just a message" treatment
               // as the trip list's own identical listener.
               final needsSettings = driverTrackingNeedsSettingsAction(
@@ -197,12 +221,7 @@ class _TripDetailPageState extends State<TripDetailPage> {
                     ).of(context)
                   : null;
               void openSettings() {
-                if (state.trackingStatus ==
-                    DriverTrackingStatus.locationServiceDisabled) {
-                  Geolocator.openLocationSettings();
-                } else {
-                  Geolocator.openAppSettings();
-                }
+                unawaited(openLocationRecovery(context, state.trackingStatus));
               }
 
               switch (presentation.tone) {
@@ -827,10 +846,56 @@ class _TripActions {
     BuildContext context, {
     required bool alreadyStarting,
   }) async {
+    final bloc = context.read<TripsBloc>();
+
+    // The permission prompt goes here, on this tap, before any Firestore
+    // read or inspection page can let the tap's user activation lapse: on
+    // the web the browser only prompts for a getCurrentPosition() call
+    // made from a gesture. A denial stops here — the trip stays
+    // scheduled, instead of stranding in `starting` as it used to.
+    final permission = await bloc.requestLocationPermissionFromUserGesture();
+    if (!context.mounted) return;
+    if (permission == LocationPermission.deniedForever) {
+      if (trackingStatusNeedsBrowserInstructions(
+        DriverTrackingStatus.permissionPermanentlyDenied,
+      )) {
+        await showWebLocationPermissionInstructions(context);
+      } else {
+        AppSnackbar.error(
+          context,
+          driverTrackingStatusPresentation(
+            DriverTrackingStatus.permissionPermanentlyDenied,
+            context,
+          )!.message,
+          actionLabel: const S(
+            'Open settings',
+            'فتح الإعدادات',
+            fr: 'Ouvrir les réglages',
+            es: 'Abrir configuración',
+          ).of(context),
+          onAction: () => unawaited(
+            openLocationRecovery(
+              context,
+              DriverTrackingStatus.permissionPermanentlyDenied,
+            ),
+          ),
+        );
+      }
+      return;
+    }
+    if (permission == LocationPermission.denied) {
+      AppSnackbar.error(
+        context,
+        driverTrackingStatusPresentation(
+          DriverTrackingStatus.permissionDenied,
+          context,
+        )!.message,
+      );
+      return;
+    }
+
     if (!alreadyStarting && await _blockedByStartWindow(context)) return;
     if (!context.mounted) return;
-
-    final bloc = context.read<TripsBloc>();
 
     final bool alreadyPassed;
     try {

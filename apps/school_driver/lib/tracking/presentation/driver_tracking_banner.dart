@@ -1,4 +1,6 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:school_shared/school_shared.dart';
 
 import '../../features/trips/domain/trip_operation_exception.dart';
@@ -228,6 +230,107 @@ enum DriverTrackingTone { success, error, warning }
 /// call sites that show this status's snackbar (the trip list and the trip
 /// detail page) use this one function so they can never disagree about
 /// which failures are actionable.
-bool driverTrackingNeedsSettingsAction(DriverTrackingStatus status) =>
-    status == DriverTrackingStatus.permissionPermanentlyDenied ||
-    status == DriverTrackingStatus.locationServiceDisabled;
+///
+/// On the web neither applies: there is no settings screen to open —
+/// `Geolocator.openAppSettings()` and `openLocationSettings()` both throw
+/// UnsupportedError there — so no UI must ever offer them on the web. A
+/// permanently-denied permission on the web is fixed from the browser's
+/// own lock icon instead (see [trackingStatusNeedsBrowserInstructions]).
+/// [isWeb] defaults to the real `kIsWeb` and exists only so the web branch
+/// is unit-testable on the VM.
+bool driverTrackingNeedsSettingsAction(
+  DriverTrackingStatus status, {
+  bool isWeb = kIsWeb,
+}) =>
+    !isWeb &&
+    (status == DriverTrackingStatus.permissionPermanentlyDenied ||
+        status == DriverTrackingStatus.locationServiceDisabled);
+
+/// Whether [status] needs the browser's own re-enable instructions
+/// instead of a settings button: on the web a permanently-denied
+/// permission can only be re-granted from the browser's lock icon, and
+/// the browser will never show its permission prompt again for this site.
+/// Offering "Open settings" there would throw UnsupportedError; showing
+/// these steps is the only working next step.
+/// [isWeb] defaults to the real `kIsWeb` and exists only so the web branch
+/// is unit-testable on the VM.
+bool trackingStatusNeedsBrowserInstructions(
+  DriverTrackingStatus status, {
+  bool isWeb = kIsWeb,
+}) => isWeb && status == DriverTrackingStatus.permissionPermanentlyDenied;
+
+/// Whether the driver UI should still show the location-permission
+/// problem for [status]. A live position that has actually arrived proves
+/// the recorded failure stale — the trip is being tracked, whatever the
+/// last status said — so the signal hides on the first fix, not when the
+/// trip merely becomes active (a trip can be active while its driver app
+/// still has no permission at all).
+bool shouldShowLocationPermissionProblem(
+  DriverTrackingStatus status, {
+  required bool hasLivePosition,
+}) => status.isPermissionProblem && !hasLivePosition;
+
+/// The re-enable steps for a web permission the browser has stopped
+/// prompting for, in the app's language.
+String webLocationPermissionInstructions(BuildContext context) => const S(
+  'Location is blocked for this site. Tap the lock icon in the address '
+      'bar, open Site settings, set Location to Allow, then tap Start trip '
+      'again.',
+  'الموقع محظور للموقع ده. دوس على أيقونة القفل في شريط العنوان، وافتح '
+      'إعدادات الموقع، وخلي «الموقع» سماح، وبعدين دوس «ابدأ الرحلة» تاني.',
+  fr:
+      'La localisation est bloquée pour ce site. Touchez l’icône de '
+      'cadenas dans la barre d’adresse, ouvrez les paramètres du site, '
+      'autorisez la localisation, puis touchez « Démarrer le trajet ».',
+  es:
+      'La ubicación está bloqueada para este sitio. Toca el icono del '
+      'candado en la barra de direcciones, abre la configuración del '
+      'sitio, permite la ubicación y vuelve a tocar «Iniciar viaje».',
+).of(context);
+
+/// Shows the web re-enable instructions as a dialog the driver must
+/// dismiss — a snackbar would bury steps the driver has to follow on
+/// another surface, and its "Open settings" action would throw on the web.
+Future<void> showWebLocationPermissionInstructions(BuildContext context) {
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(
+        const S(
+          'Location is blocked',
+          'الموقع محظور',
+          fr: 'Localisation bloquée',
+          es: 'Ubicación bloqueada',
+        ).of(dialogContext),
+      ),
+      content: Text(webLocationPermissionInstructions(dialogContext)),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: Text(
+            const S('OK', 'تمام', fr: 'OK', es: 'Aceptar').of(dialogContext),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Opens the settings screen that fixes [status] on mobile, or the
+/// browser instructions on the web — the one place both snackbar call
+/// sites (trip list, trip detail page) get this from, so neither can
+/// offer a button that throws UnsupportedError on the web.
+Future<void> openLocationRecovery(
+  BuildContext context,
+  DriverTrackingStatus status,
+) async {
+  if (trackingStatusNeedsBrowserInstructions(status)) {
+    await showWebLocationPermissionInstructions(context);
+    return;
+  }
+  if (status == DriverTrackingStatus.locationServiceDisabled) {
+    await Geolocator.openLocationSettings();
+  } else {
+    await Geolocator.openAppSettings();
+  }
+}

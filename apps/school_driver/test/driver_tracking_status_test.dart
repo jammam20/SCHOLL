@@ -78,6 +78,25 @@ void main() {
     });
   });
 
+  group('DriverTrackingStatusX.isPermissionProblem', () {
+    test('is true exactly for the permission/service states', () {
+      for (final status in [
+        DriverTrackingStatus.permissionDenied,
+        DriverTrackingStatus.permissionPermanentlyDenied,
+        DriverTrackingStatus.locationServiceDisabled,
+      ]) {
+        expect(status.isPermissionProblem, isTrue, reason: 'status: $status');
+      }
+    });
+
+    test('is false for every other state, including other failures', () {
+      for (final status in DriverTrackingStatus.values) {
+        if (status.isPermissionProblem) continue;
+        expect(status.isPermissionProblem, isFalse, reason: 'status: $status');
+      }
+    });
+  });
+
   group('DriverTrackingStatusX.streamIsAlive', () {
     test('the stream is considered dead exactly in the states that cancel it', () {
       for (final status in [

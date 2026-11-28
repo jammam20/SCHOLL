@@ -131,6 +131,30 @@ void main() {
       expect(eta.routeProgressFraction, closeTo(1.0, 0.001));
     });
 
+    test('a bus parked exactly on the school reads 0 m to it, even with a route polyline', () {
+      // Regression (note 36): "Next stop · School — 38 m away" while the
+      // bus sat exactly on the school pin. The routed distance snapped
+      // both ends onto the nearest road vertex ~19 m away and counted the
+      // detour twice. The ETA must read zero here, not the snap detour.
+      final now = DateTime(2026, 1, 1, 12, 0);
+      final eta = computeTripEta(
+        tripStatus: TripStatus.active,
+        stopOrder: [school],
+        busLatitude: 30.10,
+        busLongitude: 31.10,
+        busSpeedMetersPerSecond: 0,
+        busPositionUpdatedAt: now,
+        routePolyline: const [
+          (lat: 30.10017, lng: 31.10),
+          (lat: 30.101, lng: 31.101),
+        ],
+        now: now,
+      );
+      expect(eta.nextStopId, '__school__');
+      expect(eta.distanceToNextStopMeters, closeTo(0, 0.001));
+      expect(eta.etaToNextStop, Duration.zero);
+    });
+
     group('the school is never counted as a stop', () {
       test('one child aboard out of eight leaves seven, not eight', () {
         final eta = computeTripEta(

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform;
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:geolocator/geolocator.dart';
 
 import '../domain/driver_tracking_status.dart';
@@ -40,6 +40,13 @@ const _defaultMaxRestartAttempts = 3;
 /// silently stop every later heartbeat.
 const _heartbeatTimeout = Duration(seconds: 10);
 
+/// The same bound, for the one-off fix [requestPermissionFromUserGesture]
+/// takes to trigger the browser's permission prompt: a prompt the driver
+/// never answers (or a GPS that never produces a fix) must not wedge the
+/// start flow the way an unbounded `getCurrentPosition()` wedged the
+/// heartbeat before this timeout existed.
+const _permissionPromptTimeout = Duration(seconds: 10);
+
 /// How old the device's last known fix may be and still be worth
 /// republishing as "the bus is here now".
 ///
@@ -60,6 +67,8 @@ class DriverTrackingRepository {
     Future<bool> Function()? isLocationServiceEnabled,
     Future<LocationPermission> Function()? checkPermission,
     Future<LocationPermission> Function()? requestPermission,
+    Future<Position> Function()? freshPosition,
+    bool? isWeb,
     Stream<Position> Function(LocationSettings settings)? positionStream,
     Future<Position?> Function()? currentPosition,
     String? Function()? currentDriverId,
@@ -79,6 +88,15 @@ class DriverTrackingRepository {
            isLocationServiceEnabled ?? Geolocator.isLocationServiceEnabled,
        _checkPermission = checkPermission ?? Geolocator.checkPermission,
        _requestPermission = requestPermission ?? Geolocator.requestPermission,
+       _freshPosition =
+           freshPosition ??
+           (() => Geolocator.getCurrentPosition(
+             locationSettings: const LocationSettings(
+               accuracy: LocationAccuracy.high,
+               timeLimit: _permissionPromptTimeout,
+             ),
+           )),
+       _isWeb = isWeb ?? kIsWeb,
        _positionStream =
            positionStream ??
            ((settings) =>
@@ -117,6 +135,12 @@ class DriverTrackingRepository {
   final Future<bool> Function() _isLocationServiceEnabled;
   final Future<LocationPermission> Function() _checkPermission;
   final Future<LocationPermission> Function() _requestPermission;
+  final Future<Position> Function() _freshPosition;
+  // Whether this build runs on the web — injected (defaulting to the real
+  // `kIsWeb`) for the same testability reason as every other platform
+  // indirection in this constructor: the web permission path can only be
+  // exercised in a VM unit test by saying "pretend this is the web".
+  final bool _isWeb;
   final Stream<Position> Function(LocationSettings settings) _positionStream;
   final Future<Position?> Function() _currentPosition;
   final String? Function() _currentDriverId;
@@ -160,9 +184,48 @@ class DriverTrackingRepository {
     if (!_statusController.isClosed) _statusController.add(next);
   }
 
+  /// Asks for location permission from inside a user gesture — a tap on
+  /// "Start trip" / "Continue starting" — and returns the permission that
+  /// results.
+  ///
+  /// On the web the browser's prompt only appears for a
+  /// `getCurrentPosition()` call made from a user gesture. The plugin's
+  /// own `requestPermission()` does attempt one internally — but it
+  /// reports *every* failure (a first-time deny, a timeout, no GPS) as
+  /// `deniedForever`, and in the old start flow it ran deep inside the
+  /// bloc, after a Firestore write and outside any gesture, so the browser
+  /// never showed the prompt at all — exactly what the 27 Nov test hit in
+  /// both the cloud and the phone browser. Calling `getCurrentPosition()`
+  /// here, from the tap, and re-reading the real permission afterwards
+  /// keeps a first denial retryable and only a true permanent denial
+  /// permanent. A `deniedForever` permission is returned untouched: the
+  /// browser will never prompt again for it, and re-asking is what the web
+  /// re-enable instructions are for instead. Off the web this is just
+  /// `requestPermission()` — the native dialog needs no gesture.
+  Future<LocationPermission> requestPermissionFromUserGesture() async {
+    final permission = await _checkPermission();
+    if (permission != LocationPermission.denied) return permission;
+    if (!_isWeb) return _requestPermission();
+    try {
+      await _freshPosition().timeout(_permissionPromptTimeout);
+    } on PermissionDeniedException {
+      // Answered "deny" in the prompt (or already denied) — the
+      // checkPermission below reports the outcome either way.
+    } on TimeoutException {
+      // No answer / no fix in time — same, report via checkPermission.
+    } catch (_) {
+      // LocationServiceDisabledException and anything else the platform
+      // can throw here: the permission outcome is still whatever
+      // checkPermission says, and startTracking's own service check
+      // reports a disabled service separately.
+    }
+    return _checkPermission();
+  }
+
   Future<void> startTracking({
     required String schoolId,
     required String tripId,
+    bool fromUserGesture = false,
   }) async {
     // Already tracking this exact trip with a live subscription — a
     // duplicate call (e.g. TripsBloc re-reconciling on an unrelated
@@ -194,7 +257,13 @@ class DriverTrackingRepository {
 
     var permission = await _checkPermission();
     if (permission == LocationPermission.denied) {
-      permission = await _requestPermission();
+      // From a tap, the prompt must come from getCurrentPosition() on the
+      // web (see requestPermissionFromUserGesture); from background
+      // reconciliation there is no gesture to spend, so the plain request
+      // stands — on the web it is a silent no-op that just reports denied.
+      permission = fromUserGesture
+          ? await requestPermissionFromUserGesture()
+          : await _requestPermission();
     }
 
     if (permission == LocationPermission.deniedForever) {

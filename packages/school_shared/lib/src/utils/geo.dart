@@ -71,6 +71,13 @@ int nearestRouteIndex(List<GeoPoint> route, GeoPoint target) {
 /// line still visually touches the two real coordinates it connects
 /// instead of the approximated snap points. Falls back to the bare
 /// two-point line when [route] has fewer than two points to snap onto.
+///
+/// When both ends snap to the *same* vertex — the bus already sitting on
+/// its next stop, or exactly at the school gate — the leg is just
+/// [from] to [to] directly. Routing both ends through that shared vertex
+/// instead would invent a detour that isn't there: a bus parked exactly
+/// on the school pin read as 38 m away because the nearest road vertex
+/// sat ~19 m from the pin and got counted twice, once on each side.
 List<GeoPoint> currentLegRoute(
   List<GeoPoint> route,
   GeoPoint from,
@@ -79,6 +86,7 @@ List<GeoPoint> currentLegRoute(
   if (route.length < 2) return [from, to];
   final fromIndex = nearestRouteIndex(route, from);
   final toIndex = nearestRouteIndex(route, to);
+  if (fromIndex == toIndex) return [from, to];
   final start = fromIndex < toIndex ? fromIndex : toIndex;
   final end = fromIndex < toIndex ? toIndex : fromIndex;
   final segment = route.sublist(start, end + 1);

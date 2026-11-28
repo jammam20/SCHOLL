@@ -1,6 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:geolocator/geolocator.dart';
 // `hide TextDirection`: intl exports its own bidi `TextDirection` enum,
 // which would otherwise collide with the `dart:ui`/Flutter one used below
 // to force timestamps to render LTR inside an Arabic layout (RTL rule in
@@ -183,6 +184,28 @@ class _TripsTab extends StatelessWidget {
                 context,
               );
               if (presentation == null) return;
+              // A live position that has actually arrived clears the
+              // permission signal even if the recorded status still says
+              // denied (note 34) — the trip is being tracked, so there is
+              // nothing left to warn about. Other failures (stale, network,
+              // recovered) are unaffected by this gate.
+              if (state.trackingStatus.isPermissionProblem &&
+                  !shouldShowLocationPermissionProblem(
+                    state.trackingStatus,
+                    hasLivePosition: state.hasLivePosition,
+                  )) {
+                return;
+              }
+              // Web, permanently denied: the browser will never prompt
+              // again, so the re-enable steps go in a dialog instead of a
+              // snackbar whose "Open settings" action would throw
+              // UnsupportedError on the web.
+              if (trackingStatusNeedsBrowserInstructions(
+                state.trackingStatus,
+              )) {
+                unawaited(showWebLocationPermissionInstructions(context));
+                return;
+              }
               // Only these two statuses can't be fixed by trying again —
               // both need a trip out to system settings, so their snackbar
               // gets a real next step instead of a message the driver has no
@@ -199,12 +222,7 @@ class _TripsTab extends StatelessWidget {
                     ).of(context)
                   : null;
               void openSettings() {
-                if (state.trackingStatus ==
-                    DriverTrackingStatus.locationServiceDisabled) {
-                  Geolocator.openLocationSettings();
-                } else {
-                  Geolocator.openAppSettings();
-                }
+                unawaited(openLocationRecovery(context, state.trackingStatus));
               }
 
               switch (presentation.tone) {

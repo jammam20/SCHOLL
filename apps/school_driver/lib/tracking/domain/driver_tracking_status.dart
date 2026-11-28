@@ -84,6 +84,18 @@ extension DriverTrackingStatusX on DriverTrackingStatus {
     DriverTrackingStatus.recovered => false,
   };
 
+  /// The subset of [isProblem] that means "the driver has not granted
+  /// location access (or the device's location service is off)" as opposed
+  /// to a live-stream failure — the states the permission banner/snackbar
+  /// is about, and the only ones a freshly-arrived live position proves
+  /// stale (see `shouldShowLocationPermissionProblem`).
+  bool get isPermissionProblem => switch (this) {
+    DriverTrackingStatus.permissionDenied ||
+    DriverTrackingStatus.permissionPermanentlyDenied ||
+    DriverTrackingStatus.locationServiceDisabled => true,
+    _ => false,
+  };
+
   /// Whether the *position stream itself* is still expected to be alive in
   /// this state — as opposed to a state where nothing will recover it
   /// without the driver taking an action (granting a permission, enabling

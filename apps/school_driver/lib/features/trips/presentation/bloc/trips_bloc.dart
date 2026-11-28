@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:school_shared/school_shared.dart';
 
 import '../../../../app/analytics.dart';
@@ -10,7 +11,9 @@ import '../../../../tracking/domain/driver_tracking_status.dart';
 import '../../../audit/data/audit_log_repository.dart';
 import '../../../emergencies/data/emergencies_repository.dart';
 import '../../data/stop_order_repository.dart';
+import '../../data/trip_location_repository.dart';
 import '../../data/trips_repository.dart';
+import '../../domain/live_trip_position.dart';
 import '../../domain/trip_operation_exception.dart';
 
 abstract class TripsEvent {}
@@ -176,6 +179,12 @@ class _TrackingStatusChanged extends TripsEvent {
   final DriverTrackingStatus status;
 }
 
+/// A live position arrived on the tracked trip's RTDB node — the same node
+/// the driver's own tracking writes to. It is the one fact that proves a
+/// recorded permission failure stale (note 34): the trip is being tracked
+/// now, whatever the last status said.
+class _LivePositionReceived extends TripsEvent {}
+
 abstract class TripsState {
   const TripsState();
 }
@@ -190,6 +199,7 @@ class TripsLoaded extends TripsState {
     this.actionError,
     this.actionErrorCode,
     this.trackingStatus = DriverTrackingStatus.stopped,
+    this.hasLivePosition = false,
   });
   final QuerySnapshot<Map<String, dynamic>> snapshot;
   final String? actionError;
@@ -201,6 +211,13 @@ class TripsLoaded extends TripsState {
   // the same pattern.
   final TripOperationError? actionErrorCode;
   final DriverTrackingStatus trackingStatus;
+  // True once a live position has actually arrived on the tracked trip's
+  // RTDB node in this session (see [_LivePositionReceived]). The
+  // permission signal hides on this fact, not on the trip becoming active
+  // — a trip can be active while its driver app still has no permission
+  // at all, and a permission failure recorded before the first fix is
+  // stale the moment the fix lands.
+  final bool hasLivePosition;
 }
 
 class TripsFailure extends TripsState {
@@ -215,14 +232,17 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
     StopOrderRepository? stopOrder,
     EmergenciesRepository? emergencies,
     AuditLogRepository? auditLog,
+    TripLocationRepository? locations,
   ]) : _stopOrder = stopOrder ?? StopOrderRepository(),
        _emergencies = emergencies ?? EmergenciesRepository(tracking: _tracking),
        _auditLog = auditLog ?? AuditLogRepository(),
+       _locations = locations ?? TripLocationRepository(),
        super(TripsInitial()) {
     on<TripsStarted>(_onStarted);
     on<_TripsSnapshotReceived>(_onSnapshot);
     on<_TripsSnapshotFailed>(_onFailure);
     on<_TrackingStatusChanged>(_onTrackingStatusChanged);
+    on<_LivePositionReceived>(_onLivePositionReceived);
     on<TripStartRequested>(_onStartRequested);
     on<TripStopOrderChanged>(_onStopOrderChanged);
     on<TripStopOrderRecomputeRequested>(_onStopOrderRecomputeRequested);
@@ -244,9 +264,11 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
   final StopOrderRepository _stopOrder;
   final EmergenciesRepository _emergencies;
   final AuditLogRepository _auditLog;
+  final TripLocationRepository _locations;
 
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _subscription;
   StreamSubscription<DriverTrackingStatus>? _trackingStatusSubscription;
+  StreamSubscription<LiveTripPosition?>? _livePositionSubscription;
 
   /// Carried forward into every freshly-emitted [TripsLoaded] (from
   /// [_onSnapshot] and every [_runAction] outcome) so a boarding action or a
@@ -254,6 +276,23 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
   /// "stopped" — tracking health and the trip list are two independent
   /// facts folded into one state object for the UI's convenience.
   DriverTrackingStatus _lastTrackingStatus = DriverTrackingStatus.stopped;
+
+  /// Whether a live position has arrived on the tracked trip's RTDB node
+  /// in this session — carried into every [TripsLoaded] alongside
+  /// [_lastTrackingStatus] for the same reason. Set by
+  /// [_onLivePositionReceived], cleared whenever the tracked trip changes
+  /// or stops needing tracking.
+  bool _hasLivePosition = false;
+
+  /// Requests location permission from the driver's current tap, before
+  /// any Firestore read or inspection page can let the tap's user
+  /// activation lapse — the "Start trip" button calls this first, so the
+  /// browser's permission prompt is asked for from the gesture itself
+  /// (see DriverTrackingRepository.requestPermissionFromUserGesture).
+  /// Returns the permission that results; the caller decides whether to
+  /// proceed. Delegates straight through — no state is emitted here.
+  Future<LocationPermission> requestLocationPermissionFromUserGesture() =>
+      _tracking.requestPermissionFromUserGesture();
 
   /// The trip id [_reconcileTracking] last started tracking for, so a
   /// still-active trip's GPS stream isn't torn down and rebuilt on every
@@ -276,8 +315,14 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
   }
 
   void _onSnapshot(_TripsSnapshotReceived event, Emitter<TripsState> emit) {
-    emit(TripsLoaded(event.snapshot, trackingStatus: _lastTrackingStatus));
-    _reconcileTracking(event.snapshot);
+    emit(
+      TripsLoaded(
+        event.snapshot,
+        trackingStatus: _lastTrackingStatus,
+        hasLivePosition: _hasLivePosition,
+      ),
+    );
+    unawaited(_reconcileTracking(event.snapshot));
   }
 
   void _onTrackingStatusChanged(
@@ -287,7 +332,39 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
     _lastTrackingStatus = event.status;
     final current = state;
     if (current is TripsLoaded) {
-      emit(TripsLoaded(current.snapshot, trackingStatus: event.status));
+      emit(
+        TripsLoaded(
+          current.snapshot,
+          trackingStatus: event.status,
+          hasLivePosition: _hasLivePosition,
+        ),
+      );
+    }
+  }
+
+  void _onLivePositionReceived(
+    _LivePositionReceived event,
+    Emitter<TripsState> emit,
+  ) {
+    if (_hasLivePosition) return;
+    _hasLivePosition = true;
+    final current = state;
+    if (current is TripsLoaded) {
+      if (_lastTrackingStatus.isPermissionProblem) {
+        // The position that just landed proves the recorded permission
+        // failure stale — the trip is being tracked now — so the carried
+        // status moves to `tracking` with it. Without this, the next
+        // snapshot would re-emit the stale failure and the permission
+        // banner would come straight back.
+        _lastTrackingStatus = DriverTrackingStatus.tracking;
+      }
+      emit(
+        TripsLoaded(
+          current.snapshot,
+          trackingStatus: _lastTrackingStatus,
+          hasLivePosition: true,
+        ),
+      );
     }
   }
 
@@ -306,7 +383,9 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
   /// when which trip needs tracking has actually changed, and
   /// DriverTrackingRepository.startTracking already cancels any existing
   /// stream before starting a new one regardless.
-  void _reconcileTracking(QuerySnapshot<Map<String, dynamic>> snapshot) {
+  Future<void> _reconcileTracking(
+    QuerySnapshot<Map<String, dynamic>> snapshot,
+  ) async {
     final trips = snapshot.docs
         .map((doc) => SchoolTrip.fromMap(doc.id, doc.data()))
         .toList();
@@ -317,17 +396,50 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
         _trackedTripId = null;
         unawaited(_tracking.stopTracking());
       }
+      await _livePositionSubscription?.cancel();
+      _livePositionSubscription = null;
+      _hasLivePosition = false;
       return;
     }
 
     if (_trackedTripId == needsTracking.id) return;
-    _trackedTripId = needsTracking.id;
-    unawaited(
-      _tracking.startTracking(
-        schoolId: needsTracking.schoolId,
-        tripId: needsTracking.id,
-      ),
-    );
+
+    await _watchLivePosition(needsTracking);
+    await _startTrackingForReconcile(needsTracking);
+  }
+
+  /// Watches the trip's own RTDB location node, so the first fix that
+  /// lands clears a recorded permission failure (note 34) from whatever
+  /// source it arrived. The watch stays even if starting the stream fails
+  /// below: the failure is already reported on statusStream, and a
+  /// position arriving anyway is still the signal clearing it. The old
+  /// subscription is cancelled (and awaited) first, so a stale fix from a
+  /// previous trip can never arrive after the switch and clear the new
+  /// trip's signal by mistake.
+  Future<void> _watchLivePosition(SchoolTrip trip) async {
+    await _livePositionSubscription?.cancel();
+    _hasLivePosition = false;
+    _livePositionSubscription = _locations
+        .watchTripPosition(schoolId: trip.schoolId, tripId: trip.id)
+        .listen((position) {
+          if (position != null) add(_LivePositionReceived());
+        });
+  }
+
+  /// Starts the GPS stream for the trip reconcile found, recording the
+  /// trip as tracked only once tracking genuinely started. The old code
+  /// marked it first and never retried, so one denied permission left the
+  /// trip looking tracked forever while nothing was broadcasting — and the
+  /// next snapshot, seeing the same trip id, never tried again. A failure
+  /// here is already reported on statusStream, so it is swallowed and the
+  /// next snapshot retries.
+  Future<void> _startTrackingForReconcile(SchoolTrip trip) async {
+    try {
+      await _tracking.startTracking(schoolId: trip.schoolId, tripId: trip.id);
+      _trackedTripId = trip.id;
+    } catch (_) {
+      // Intentionally ignored — see above.
+    }
   }
 
   void _onFailure(_TripsSnapshotFailed event, Emitter<TripsState> emit) {
@@ -364,6 +476,7 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
           actionError: e.message,
           actionErrorCode: e.error,
           trackingStatus: _lastTrackingStatus,
+          hasLivePosition: _hasLivePosition,
         ),
       );
     } catch (e) {
@@ -372,6 +485,7 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
           snapshot,
           actionError: e.toString(),
           trackingStatus: _lastTrackingStatus,
+          hasLivePosition: _hasLivePosition,
         ),
       );
     }
@@ -392,18 +506,31 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
     TripStartRequested event,
     Emitter<TripsState> emit,
   ) => _runAction(emit, () async {
+    if (!event.alreadyStarting &&
+        !_canTransitionLocally(event.tripId, TripStatus.starting)) {
+      return;
+    }
+    // Tracking first, while the tap's user activation is still alive —
+    // and before the trip leaves `scheduled`: on the web the permission
+    // prompt only appears for a getCurrentPosition() call made from a
+    // gesture, and a denied permission used to strand the trip in
+    // `starting` with no way forward but "Continue starting". If this
+    // throws, the trip simply stays scheduled and the driver can retry
+    // from a fresh tap. (The RTDB location write needs no particular trip
+    // status — see database.rules.json — so subscribing before the status
+    // flips is safe.)
+    await _tracking.startTracking(
+      schoolId: event.schoolId,
+      tripId: event.tripId,
+      fromUserGesture: true,
+    );
     if (!event.alreadyStarting) {
-      if (!_canTransitionLocally(event.tripId, TripStatus.starting)) return;
       await _repository.updateStatus(
         schoolId: event.schoolId,
         tripId: event.tripId,
         status: TripStatus.starting,
       );
     }
-    await _tracking.startTracking(
-      schoolId: event.schoolId,
-      tripId: event.tripId,
-    );
     await _repository.updateStatus(
       schoolId: event.schoolId,
       tripId: event.tripId,
@@ -575,6 +702,14 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
     Emitter<TripsState> emit,
   ) => _runAction(emit, () async {
     if (!_canTransitionLocally(event.tripId, TripStatus.active)) return;
+    // Same order as starting: tracking first, from the Resume tap's own
+    // gesture, so a denied permission leaves the trip paused (retryable)
+    // instead of active-but-not-broadcasting.
+    await _tracking.startTracking(
+      schoolId: event.schoolId,
+      tripId: event.tripId,
+      fromUserGesture: true,
+    );
     await _repository.updateStatus(
       schoolId: event.schoolId,
       tripId: event.tripId,
@@ -586,10 +721,6 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
       action: AuditActions.tripResumed,
       entityType: 'trip',
       entityId: event.tripId,
-      tripId: event.tripId,
-    );
-    await _tracking.startTracking(
-      schoolId: event.schoolId,
       tripId: event.tripId,
     );
   });
@@ -661,6 +792,7 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
     await _tracking.startTracking(
       schoolId: event.schoolId,
       tripId: event.tripId,
+      fromUserGesture: true,
     );
     AppAnalytics.logEmergencyCreated(
       tripId: event.tripId,
@@ -701,6 +833,7 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
   Future<void> close() async {
     await _subscription?.cancel();
     await _trackingStatusSubscription?.cancel();
+    await _livePositionSubscription?.cancel();
     _trackedTripId = null;
     await _tracking.dispose();
     return super.close();

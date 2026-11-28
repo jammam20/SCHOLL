@@ -34,6 +34,7 @@ class _Harness {
   _Harness({
     this.serviceEnabled = true,
     this.permission = LocationPermission.whileInUse,
+    this.isWeb = false,
     Duration watchdogInterval = const Duration(milliseconds: 20),
     Duration staleAfter = const Duration(milliseconds: 60),
     Duration deadStreamAfter = const Duration(milliseconds: 150),
@@ -48,7 +49,26 @@ class _Harness {
     repository = DriverTrackingRepository(
       isLocationServiceEnabled: () async => serviceEnabled,
       checkPermission: () async => permission,
-      requestPermission: () async => permission,
+      requestPermission: () async => requestPermissionResult ?? permission,
+      freshPosition: () async {
+        promptCount++;
+        final error = promptError;
+        if (error != null) {
+          // Chrome remembers a denial per site and reports it as
+          // permanently denied afterwards — the fake mirrors that when
+          // the test says so, instead of always re-reporting plain denied.
+          if (promptDenialResult != null) {
+            permission = promptDenialResult!;
+          }
+          throw error;
+        }
+        // The user allowed the permission in the browser prompt — the
+        // next checkPermission must see the grant, exactly as the real
+        // platform would report it after the prompt is answered.
+        permission = LocationPermission.whileInUse;
+        return promptFix ?? _fix();
+      },
+      isWeb: isWeb,
       positionStream: (_) {
         streamBuildCount++;
         final controller = StreamController<Position>();
@@ -89,10 +109,26 @@ class _Harness {
 
   bool serviceEnabled;
   LocationPermission permission;
+  bool isWeb;
   String? driverId = 'driver-1';
   int streamBuildCount = 0;
   int writeCount = 0;
   int heartbeatCount = 0;
+  // What the plain (non-gesture) requestPermission path answers when set;
+  // null means "same as the current permission", which is what the real
+  // platform reports when the user answers the native dialog with the
+  // same value checkPermission already saw.
+  LocationPermission? requestPermissionResult;
+  // The user-gesture prompt path (web): how many times getCurrentPosition
+  // was called to trigger the browser prompt, what it threw, and what fix
+  // it returned. `promptFix == null` means "a fix arrived" with default
+  // coordinates; tests that need exact coordinates set it.
+  int promptCount = 0;
+  Object? promptError;
+  Position? promptFix;
+  // What checkPermission reports after a denied prompt, when set — the
+  // browser's answer to "what now" after a denial (see above).
+  LocationPermission? promptDenialResult;
   // Defaults to "a fresh fix cannot be taken", which is what the watchdog's
   // original staleness behavior assumed; tests that exercise the heartbeat
   // clear this and supply a fix.
@@ -173,6 +209,151 @@ void main() {
       await h.repository.startTracking(schoolId: 's1', tripId: 't1');
       expect(h.streamBuildCount, 1);
       expect(h.repository.status, DriverTrackingStatus.starting);
+    });
+  });
+
+  group('DriverTrackingRepository.requestPermissionFromUserGesture — web prompt', () {
+    test('returns the current permission without prompting when already granted', () async {
+      final h = _Harness(isWeb: true);
+      addTearDown(h.dispose);
+
+      final result = await h.repository.requestPermissionFromUserGesture();
+
+      expect(result, LocationPermission.whileInUse);
+      expect(h.promptCount, 0, reason: 'no prompt when there is nothing to ask for');
+    });
+
+    test('returns deniedForever without prompting when permanently denied', () async {
+      final h = _Harness(
+        isWeb: true,
+        permission: LocationPermission.deniedForever,
+      );
+      addTearDown(h.dispose);
+
+      final result = await h.repository.requestPermissionFromUserGesture();
+
+      expect(result, LocationPermission.deniedForever);
+      expect(h.promptCount, 0, reason: 'the browser never prompts again for this site');
+    });
+
+    test('prompts with a fresh fix and returns the granted permission after the user allows it', () async {
+      final h = _Harness(isWeb: true, permission: LocationPermission.denied);
+      addTearDown(h.dispose);
+
+      final result = await h.repository.requestPermissionFromUserGesture();
+
+      expect(h.promptCount, 1, reason: 'getCurrentPosition is what shows the browser prompt');
+      expect(result, LocationPermission.whileInUse);
+    });
+
+    test('returns denied when the prompt is answered deny', () async {
+      final h = _Harness(isWeb: true, permission: LocationPermission.denied);
+      addTearDown(h.dispose);
+      h.promptError = const PermissionDeniedException('denied');
+
+      final result = await h.repository.requestPermissionFromUserGesture();
+
+      expect(h.promptCount, 1);
+      expect(result, LocationPermission.denied);
+    });
+
+    test('reports deniedForever when the browser remembers the denial', () async {
+      // Chrome maps a denied site permission to permanently denied on the
+      // next query — a first denial must surface as deniedForever so the
+      // UI shows the lock-icon instructions instead of asking again.
+      final h = _Harness(isWeb: true, permission: LocationPermission.denied);
+      addTearDown(h.dispose);
+      h.promptError = const PermissionDeniedException('denied');
+      h.promptDenialResult = LocationPermission.deniedForever;
+
+      final result = await h.repository.requestPermissionFromUserGesture();
+
+      expect(h.promptCount, 1);
+      expect(result, LocationPermission.deniedForever);
+    });
+
+    test('returns denied when the prompt never produces a fix', () async {
+      final h = _Harness(isWeb: true, permission: LocationPermission.denied);
+      addTearDown(h.dispose);
+      h.promptError = TimeoutException('prompt timed out');
+
+      final result = await h.repository.requestPermissionFromUserGesture();
+
+      expect(h.promptCount, 1);
+      expect(result, LocationPermission.denied);
+    });
+  });
+
+  group('DriverTrackingRepository.startTracking — user-gesture permission prompt', () {
+    test('starts tracking after the user grants permission in the web prompt', () async {
+      final h = _Harness(isWeb: true, permission: LocationPermission.denied);
+      addTearDown(h.dispose);
+
+      await h.repository.startTracking(
+        schoolId: 's1',
+        tripId: 't1',
+        fromUserGesture: true,
+      );
+
+      expect(h.promptCount, 1);
+      expect(h.streamBuildCount, 1);
+      h.latestController.add(_fix());
+      await Future<void>.delayed(Duration.zero);
+      expect(h.repository.status, DriverTrackingStatus.tracking);
+    });
+
+    test('does not prompt at all when permission is permanently denied', () async {
+      final h = _Harness(
+        isWeb: true,
+        permission: LocationPermission.deniedForever,
+      );
+      addTearDown(h.dispose);
+
+      await expectLater(
+        () => h.repository.startTracking(
+          schoolId: 's1',
+          tripId: 't1',
+          fromUserGesture: true,
+        ),
+        throwsA(isA<PermissionDeniedException>()),
+      );
+
+      expect(h.promptCount, 0);
+      expect(h.repository.status, DriverTrackingStatus.permissionPermanentlyDenied);
+      expect(h.streamBuildCount, 0);
+    });
+
+    test('a non-gesture start still uses the plain request path', () async {
+      final h = _Harness(isWeb: true, permission: LocationPermission.denied);
+      addTearDown(h.dispose);
+      h.requestPermissionResult = LocationPermission.whileInUse;
+
+      await h.repository.startTracking(schoolId: 's1', tripId: 't1');
+
+      expect(h.promptCount, 0, reason: 'no gesture, no getCurrentPosition prompt');
+      expect(h.streamBuildCount, 1);
+    });
+
+    test('a denied permission does not strand the next attempt: granting later recovers', () async {
+      // Regression (note 34): one denied permission used to leave the
+      // status stuck at permissionDenied with no retry ever succeeding.
+      // Granting later (e.g. from settings) and starting again must get
+      // all the way to tracking on the first fix.
+      final h = _Harness(permission: LocationPermission.denied);
+      addTearDown(h.dispose);
+
+      await expectLater(
+        () => h.repository.startTracking(schoolId: 's1', tripId: 't1'),
+        throwsA(isA<PermissionDeniedException>()),
+      );
+      expect(h.repository.status, DriverTrackingStatus.permissionDenied);
+
+      h.permission = LocationPermission.whileInUse;
+      await h.repository.startTracking(schoolId: 's1', tripId: 't1');
+      h.latestController.add(_fix());
+      await Future<void>.delayed(Duration.zero);
+
+      expect(h.repository.status, DriverTrackingStatus.tracking);
     });
   });
 
