@@ -52,6 +52,29 @@ String incidentTypeLabel(IncidentType type, BuildContext context) {
   };
 }
 
+String incidentSeverityLabel(IncidentSeverity severity, BuildContext context) {
+  return switch (severity) {
+    IncidentSeverity.low => const S(
+      'Low',
+      'منخفضة',
+      fr: 'Faible',
+      es: 'Baja',
+    ).of(context),
+    IncidentSeverity.medium => const S(
+      'Medium',
+      'متوسطة',
+      fr: 'Moyenne',
+      es: 'Media',
+    ).of(context),
+    IncidentSeverity.high => const S(
+      'High',
+      'عالية',
+      fr: 'Élevée',
+      es: 'Alta',
+    ).of(context),
+  };
+}
+
 /// Collects an incident report and files it. Unlike the emergency flow this
 /// doesn't go through TripsBloc at all — filing an incident changes nothing
 /// about the trip's own status (see IncidentsRepository's class doc), so
@@ -65,10 +88,10 @@ Future<void> showReportIncidentDialog(
   required String busId,
   required String routeId,
 }) async {
-  final result = await showDialog<({IncidentType type, String? notes})>(
-    context: context,
-    builder: (_) => const _IncidentDialog(),
-  );
+  final result =
+      await showDialog<
+        ({IncidentType type, IncidentSeverity severity, String? notes})
+      >(context: context, builder: (_) => const _IncidentDialog());
   if (result == null || !context.mounted) return;
 
   try {
@@ -78,6 +101,7 @@ Future<void> showReportIncidentDialog(
       busId: busId,
       routeId: routeId,
       type: result.type,
+      severity: result.severity,
       notes: result.notes,
     );
   } catch (error) {
@@ -107,6 +131,10 @@ class _IncidentDialog extends StatefulWidget {
 
 class _IncidentDialogState extends State<_IncidentDialog> {
   IncidentType _type = IncidentType.routeBlocked;
+  // Medium is the honest default: most operational reports are routine,
+  // and a driver who means "urgent" should have to say so — the reverse
+  // (default high) would train the school to ignore the field.
+  IncidentSeverity _severity = IncidentSeverity.medium;
   final _notes = TextEditingController();
 
   @override
@@ -182,6 +210,35 @@ class _IncidentDialogState extends State<_IncidentDialog> {
                 ),
                 const SizedBox(height: AppSpacing.xs),
               ],
+              const SizedBox(height: AppSpacing.md),
+              // Note 29: how bad is it — the school triages a high-severity
+              // breakdown before a low-severity one, and without this field
+              // every report arrived looking the same.
+              Text(
+                const S(
+                  'Severity',
+                  'الخطورة',
+                  fr: 'Gravité',
+                  es: 'Gravedad',
+                ).of(context),
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              for (final severity in IncidentSeverity.values) ...[
+                DriverChoiceRow(
+                  label: incidentSeverityLabel(severity, context),
+                  selected: _severity == severity,
+                  tone: switch (severity) {
+                    IncidentSeverity.low => colors.info,
+                    IncidentSeverity.medium => colors.warning,
+                    IncidentSeverity.high => colors.emergency,
+                  },
+                  onTap: () => setState(() => _severity = severity),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+              ],
               const SizedBox(height: AppSpacing.sm),
               TextField(
                 controller: _notes,
@@ -214,6 +271,7 @@ class _IncidentDialogState extends State<_IncidentDialog> {
         FilledButton(
           onPressed: () => Navigator.pop(context, (
             type: _type,
+            severity: _severity,
             notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
           )),
           child: Text(

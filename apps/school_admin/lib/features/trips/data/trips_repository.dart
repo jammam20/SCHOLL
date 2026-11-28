@@ -93,6 +93,16 @@ class TripsRepository {
         .snapshots();
   }
 
+  /// One trip, live — the detail page's stream (note 22). The list tab
+  /// already streams the collection; a detail page that re-read it would
+  /// either re-fetch the whole list or show a stale copy.
+  Stream<DocumentSnapshot<Map<String, dynamic>>> watchTrip({
+    required String schoolId,
+    required String tripId,
+  }) {
+    return _trips(schoolId).doc(tripId).snapshots();
+  }
+
   /// A fast, pre-transaction rejection for legacy trips that predate the
   /// `activeTripLocks` mechanism below (see [createTrip]'s own doc comment)
   /// — a non-atomic, best-effort check-then-write query, kept purely so a

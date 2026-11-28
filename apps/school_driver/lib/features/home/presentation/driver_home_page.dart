@@ -782,6 +782,23 @@ class _TripCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
+          // Note 26: a scheduled trip whose start time has passed (beyond
+          // the 10-minute grace) is late — the same shared rule the admin
+          // and the detail page use.
+          if (isTripLikelyDelayed(
+            status: trip.status,
+            scheduledAt: trip.scheduledAt,
+          ))
+            DriverStatusPill(
+              label: const S(
+                'Late',
+                'متأخرة',
+                fr: 'En retard',
+                es: 'Atrasado',
+              ).of(context),
+              tone: StatusTone.warning,
+              compact: true,
+            ),
           DriverStatusPill(
             label: tripStatusLabel(trip.status, context),
             tone: tripStatusTone(trip.status),

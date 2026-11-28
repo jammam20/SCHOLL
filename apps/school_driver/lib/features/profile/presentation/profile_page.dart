@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:school_shared/school_shared.dart';
 
 import '../../../app/language_sync.dart';
 import '../../../design/driver_design.dart';
 
+import '../../inspections/data/inspections_repository.dart';
+import '../../inspections/domain/inspection_checklist.dart';
+import '../../inspections/domain/next_inspectable_trip.dart';
+import '../../inspections/presentation/inspection_checklist_page.dart';
 import '../../legal/presentation/legal_page.dart';
+import '../../trips/data/trips_repository.dart';
 import '../data/profile_repository.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -150,6 +156,21 @@ class _ProfilePageState extends State<ProfilePage> {
               ],
             ),
           ),
+          const SizedBox(height: AppSpacing.xl),
+          DriverSection(
+            title: const S(
+              'Vehicle checks',
+              'فحص المركبة',
+              fr: 'Contrôles du véhicule',
+              es: 'Revisiones del vehículo',
+            ).of(context),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          // Note 25: the pre-trip inspection used to live only in the
+          // start-trip flow — a driver who wanted to check the vehicle
+          // early had nowhere to do it. The profile shows the next
+          // trip's check state and opens the same checklist page.
+          _PreTripInspectionSection(user: user),
           const SizedBox(height: AppSpacing.xl),
           DriverSection(
             title: const S(
@@ -339,6 +360,178 @@ class _ProfilePageState extends State<ProfilePage> {
         ).of(context),
       );
     }
+  }
+}
+
+/// The next trip's pre-trip check, from the profile (note 25).
+///
+/// The trip comes from the driver's live trips stream and the check state
+/// from [InspectionsRepository.hasPassedInspection] — the same record the
+/// start flow consults, so the profile can never disagree with it. The
+/// status is held in a future that is refreshed when the driver comes back
+/// from the checklist, so a check done here shows "Passed" without a
+/// reload.
+class _PreTripInspectionSection extends StatefulWidget {
+  const _PreTripInspectionSection({required this.user});
+
+  final AppUser user;
+
+  @override
+  State<_PreTripInspectionSection> createState() =>
+      _PreTripInspectionSectionState();
+}
+
+class _PreTripInspectionSectionState extends State<_PreTripInspectionSection> {
+  Future<bool>? _passedFuture;
+
+  /// Which trip [_passedFuture] belongs to — a new next trip (the old one
+  /// started, or was cancelled) needs a fresh read, not the old trip's
+  /// answer.
+  String? _passedForTripId;
+
+  Future<bool> _loadPassed(String tripId) =>
+      InspectionsRepository().hasPassedInspection(
+        schoolId: widget.user.schoolId,
+        tripId: tripId,
+        type: InspectionType.pre,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = context.appColors;
+    return StreamBuilder<List<SchoolTrip>>(
+      stream: TripsRepository()
+          .watchMyTrips(
+            schoolId: widget.user.schoolId,
+            driverId: widget.user.uid,
+          )
+          .map(
+            (snapshot) => snapshot.docs
+                .map((doc) => SchoolTrip.fromMap(doc.id, doc.data()))
+                .toList(),
+          ),
+      builder: (context, snapshot) {
+        final trip = snapshot.hasData
+            ? nextTripForPreInspection(snapshot.data!)
+            : null;
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const DriverSurface(
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (trip == null) {
+          return DriverSurface(
+            child: Text(
+              const S(
+                'No upcoming trip to inspect.',
+                'مفيش رحلة جاية محتاجة فحص.',
+                fr: 'Aucun trajet à venir à inspecter.',
+                es: 'No hay ningún viaje próximo que inspeccionar.',
+              ).of(context),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.textMuted,
+              ),
+            ),
+          );
+        }
+        if (_passedForTripId != trip.id) {
+          _passedForTripId = trip.id;
+          _passedFuture = _loadPassed(trip.id);
+        }
+        return FutureBuilder<bool>(
+          future: _passedFuture,
+          builder: (context, passedSnapshot) {
+            final passed = passedSnapshot.data ?? false;
+            return DriverSurface(
+              padding: EdgeInsets.zero,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                onTap: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => InspectionChecklistPage(
+                        schoolId: widget.user.schoolId,
+                        tripId: trip.id,
+                        busId: trip.busId,
+                        type: InspectionType.pre,
+                      ),
+                    ),
+                  );
+                  if (!mounted) return;
+                  // The check may have been submitted on the page we just
+                  // left — re-read its state instead of trusting the
+                  // value this widget was built with.
+                  setState(() => _passedFuture = _loadPassed(trip.id));
+                },
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.fact_check_outlined,
+                        color: passed ? colors.success : colors.warning,
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              trip.direction == TripDirection.returnTrip
+                                  ? const S(
+                                      'Return home',
+                                      'رجوع للمنزل',
+                                      fr: 'Retour à la maison',
+                                      es: 'Regreso a casa',
+                                    ).of(context)
+                                  : const S(
+                                      'To school',
+                                      'للمدرسة',
+                                      fr: "Vers l'école",
+                                      es: 'A la escuela',
+                                    ).of(context),
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              DateFormat.jm().format(trip.scheduledAt),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: colors.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      DriverStatusPill(
+                        label: passed
+                            ? const S(
+                                'Passed',
+                                'تم',
+                                fr: 'Réussi',
+                                es: 'Aprobado',
+                              ).of(context)
+                            : const S(
+                                'Not done yet',
+                                'لسه متعملش',
+                                fr: 'Pas encore fait',
+                                es: 'Aún no realizado',
+                              ).of(context),
+                        tone: passed ? StatusTone.success : StatusTone.warning,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      const Icon(Icons.chevron_right_rounded),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 }
 

@@ -58,6 +58,7 @@ class IncidentsRepository {
     required String busId,
     required String routeId,
     required IncidentType type,
+    IncidentSeverity severity = IncidentSeverity.medium,
     String? notes,
   }) async {
     final driverId = _auth.currentUser?.uid;
@@ -84,6 +85,12 @@ class IncidentsRepository {
       if (busId.isNotEmpty) 'busId': busId,
       if (routeId.isNotEmpty) 'routeId': routeId,
       'type': type.value,
+      // Note 29: how bad the driver judged it. Old reports (filed before
+      // this field existed) carry no severity and read back as medium —
+      // see SchoolIncident.fromMap — so nothing already stored needs a
+      // migration, and the rules check on create only constrains schoolId
+      // / driverId / status, so no rules change is needed either.
+      'severity': severity.value,
       'status': IncidentStatus.reported.value,
       'createdAt': FieldValue.serverTimestamp(),
       if (location != null) 'latitude': location.latitude,
@@ -101,7 +108,11 @@ class IncidentsRepository {
         entityId: incidentRef.id,
         tripId: tripId,
         busId: busId,
-        metadata: {'type': type.value, 'hasLocation': location != null},
+        metadata: {
+          'type': type.value,
+          'severity': severity.value,
+          'hasLocation': location != null,
+        },
       ),
     );
 

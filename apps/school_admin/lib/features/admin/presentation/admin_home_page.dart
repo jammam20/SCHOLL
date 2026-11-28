@@ -22,6 +22,7 @@ import '../../incidents/presentation/incidents_page.dart';
 import '../../messages/data/parent_messages_repository.dart';
 import '../../messages/presentation/parent_messages_page.dart';
 import '../../ops/presentation/live_ops_tab.dart';
+import '../../pickup_points/data/pickup_points_repository.dart';
 import '../../pickup_points/presentation/pickup_points_page.dart';
 import '../../driver_management/presentation/driver_detail_page.dart';
 import '../../parents/data/parents_repository.dart';
@@ -38,6 +39,7 @@ import '../../students/presentation/bloc/students_bloc.dart';
 import '../../students/presentation/student_detail_page.dart';
 import '../../trips/data/trips_repository.dart';
 import '../../trips/presentation/bloc/trips_bloc.dart';
+import '../../trips/presentation/trip_detail_page.dart';
 import '../../trips/presentation/trip_reassignment_dialog.dart';
 import '../../vehicles/presentation/vehicle_management_page.dart';
 import '../../../widgets/async_error_view.dart';
@@ -942,6 +944,8 @@ class _StudentsTab extends StatelessWidget {
                                     currentParentIds: parentIds,
                                     currentLatitude: latitude,
                                     currentLongitude: longitude,
+                                    currentPickupPointId:
+                                        data['pickupPointId'] as String?,
                                     pendingLatitude: pendingLatitude,
                                     pendingLongitude: pendingLongitude,
                                   ),
@@ -1018,6 +1022,7 @@ class _StudentsTab extends StatelessWidget {
           children: [
             TextField(
               controller: name,
+              autofocus: true,
               decoration: InputDecoration(
                 labelText: const S(
                   'Name',
@@ -1106,6 +1111,7 @@ class _StudentsTab extends StatelessWidget {
     required List<String> currentParentIds,
     required double? currentLatitude,
     required double? currentLongitude,
+    String? currentPickupPointId,
     double? pendingLatitude,
     double? pendingLongitude,
   }) async {
@@ -1120,6 +1126,7 @@ class _StudentsTab extends StatelessWidget {
         initialParentIds: currentParentIds,
         initialLatitude: currentLatitude,
         initialLongitude: currentLongitude,
+        initialPickupPointId: currentPickupPointId,
         pendingLatitude: pendingLatitude,
         pendingLongitude: pendingLongitude,
         onRouteChanged: (routeId) => bloc.add(
@@ -1129,14 +1136,16 @@ class _StudentsTab extends StatelessWidget {
             routeId: routeId,
           ),
         ),
-        onLocationChanged: (latitude, longitude) => bloc.add(
-          StudentLocationChanged(
-            schoolId: schoolId,
-            studentId: studentId,
-            latitude: latitude,
-            longitude: longitude,
-          ),
-        ),
+        onLocationChanged: (latitude, longitude, {String? pickupPointId}) =>
+            bloc.add(
+              StudentLocationChanged(
+                schoolId: schoolId,
+                studentId: studentId,
+                latitude: latitude,
+                longitude: longitude,
+                pickupPointId: pickupPointId,
+              ),
+            ),
         onLocationRequestAccepted: (latitude, longitude) => bloc.add(
           StudentLocationRequestAccepted(
             schoolId: schoolId,
@@ -1184,6 +1193,7 @@ class _ManageStudentDialog extends StatefulWidget {
     required this.onLocationChanged,
     required this.onParentLinked,
     required this.onParentUnlinked,
+    this.initialPickupPointId,
     this.pendingLatitude,
     this.pendingLongitude,
     this.onLocationRequestAccepted,
@@ -1197,7 +1207,20 @@ class _ManageStudentDialog extends StatefulWidget {
   final double? initialLatitude;
   final double? initialLongitude;
   final ValueChanged<String?> onRouteChanged;
-  final void Function(double latitude, double longitude) onLocationChanged;
+
+  /// Called with the new coordinates and the named pickup point they
+  /// belong to (note 27) — or `pickupPointId: null` for a custom map pin,
+  /// which clears any previously linked point.
+  final void Function(
+    double latitude,
+    double longitude, {
+    String? pickupPointId,
+  })
+  onLocationChanged;
+
+  /// The named pickup point the student's current location is linked to,
+  /// if any — shown selected in the dropdown below.
+  final String? initialPickupPointId;
   final ValueChanged<String> onParentLinked;
   final ValueChanged<String> onParentUnlinked;
 
@@ -1219,6 +1242,9 @@ class _ManageStudentDialogState extends State<_ManageStudentDialog> {
   late final List<String> _parentIds = List.of(widget.initialParentIds);
   late double? _latitude = widget.initialLatitude;
   late double? _longitude = widget.initialLongitude;
+  // Note 27: the named point the current coordinates belong to — null
+  // means a custom map pin with no named point behind it.
+  late String? _pickupPointId = widget.initialPickupPointId;
   late bool _hasPendingLocation =
       widget.pendingLatitude != null && widget.pendingLongitude != null;
   String? _parentToAdd;
@@ -1288,6 +1314,9 @@ class _ManageStudentDialogState extends State<_ManageStudentDialog> {
       setState(() {
         _latitude = widget.pendingLatitude;
         _longitude = widget.pendingLongitude;
+        // An accepted parent suggestion is a custom pin, not a named
+        // point — the link is cleared with it (note 27).
+        _pickupPointId = null;
         _hasPendingLocation = false;
       });
     } else {
@@ -1517,6 +1546,86 @@ class _ManageStudentDialogState extends State<_ManageStudentDialog> {
                 ).of(context),
               ),
               const SizedBox(height: 8),
+              // Note 27: pick a named pickup point from the school's own
+              // list instead of raw coordinates alone — choosing one moves
+              // the location to that point's coordinates and links the
+              // student to it, so the point's name (not two decimals) is
+              // what every other screen shows. Picking "Custom location"
+              // or a map pin instead clears the link.
+              StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: PickupPointsRepository().watchPickupPoints(
+                  widget.schoolId,
+                ),
+                builder: (context, snapshot) {
+                  final points = (snapshot.data?.docs ?? [])
+                      .map((doc) => PickupPoint.fromMap(doc.id, doc.data()))
+                      .where((point) => point.isActive)
+                      .toList();
+                  final selectedExists =
+                      _pickupPointId != null &&
+                      points.any((point) => point.id == _pickupPointId);
+                  return DropdownButtonFormField<String?>(
+                    // `value` is deprecated in favour of `initialValue`
+                    // (Flutter 3.50) — the key below re-creates the field
+                    // whenever the selection changes, so the initial value
+                    // is always the current one: picking a map pin
+                    // (_pickupPointId = null) flips the dropdown back to
+                    // "Custom location" instead of leaving the old point
+                    // shown.
+                    key: ValueKey(_pickupPointId),
+                    initialValue: selectedExists ? _pickupPointId : null,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: const S(
+                        'Named pickup point',
+                        'نقطة استلام مسماة',
+                        fr: 'Point de ramassage nommé',
+                        es: 'Punto de recogida con nombre',
+                      ).of(context),
+                    ),
+                    items: [
+                      DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text(
+                          const S(
+                            'Custom location (map pin)',
+                            'موقع مخصص (دبوس على الخريطة)',
+                            fr: 'Emplacement personnalisé (épingle)',
+                            es: 'Ubicación personalizada (pin en el mapa)',
+                          ).of(context),
+                        ),
+                      ),
+                      for (final point in points)
+                        DropdownMenuItem<String?>(
+                          value: point.id,
+                          child: Text(point.name),
+                        ),
+                    ],
+                    onChanged: (pointId) {
+                      final point = pointId == null
+                          ? null
+                          : points.firstWhere(
+                              (candidate) => candidate.id == pointId,
+                            );
+                      setState(() {
+                        _pickupPointId = pointId;
+                        if (point != null) {
+                          _latitude = point.latitude;
+                          _longitude = point.longitude;
+                        }
+                      });
+                      if (point != null) {
+                        widget.onLocationChanged(
+                          point.latitude,
+                          point.longitude,
+                          pickupPointId: point.id,
+                        );
+                      }
+                    },
+                  );
+                },
+              ),
+              const SizedBox(height: AppSpacing.sm),
               // The button keeps its own line rather than competing with
               // the text for a phone-width dialog's row: sharing one Row
               // left the Expanded text roughly one character wide, which
@@ -1604,8 +1713,16 @@ class _ManageStudentDialogState extends State<_ManageStudentDialog> {
                     setState(() {
                       _latitude = picked.latitude;
                       _longitude = picked.longitude;
+                      // A hand-placed pin is a custom location, not a
+                      // named point — the link is cleared with it
+                      // (note 27).
+                      _pickupPointId = null;
                     });
-                    widget.onLocationChanged(picked.latitude, picked.longitude);
+                    widget.onLocationChanged(
+                      picked.latitude,
+                      picked.longitude,
+                      pickupPointId: null,
+                    );
                   },
                 ),
               ),
@@ -2640,7 +2757,7 @@ class _RoutesTabContent extends StatelessWidget {
     final bloc = context.read<RoutesBloc>();
     final draft = await showDialog<_RouteDraft>(
       context: context,
-      builder: (dialogContext) => const _RouteDialog(),
+      builder: (dialogContext) => _RouteDialog(schoolId: schoolId),
     );
     if (draft == null) return;
 
@@ -2664,8 +2781,11 @@ class _RoutesTabContent extends StatelessWidget {
     final bloc = context.read<RoutesBloc>();
     final draft = await showDialog<_RouteDraft>(
       context: context,
-      builder: (dialogContext) =>
-          _RouteDialog(route: route, description: description),
+      builder: (dialogContext) => _RouteDialog(
+        schoolId: schoolId,
+        route: route,
+        description: description,
+      ),
     );
     if (draft == null) return;
 
@@ -2706,8 +2826,9 @@ class _RouteDraft {
 /// route because a rural route and a dense-urban one genuinely need
 /// different corridor widths.
 class _RouteDialog extends StatefulWidget {
-  const _RouteDialog({this.route, this.description});
+  const _RouteDialog({required this.schoolId, this.route, this.description});
 
+  final String schoolId;
   final SchoolRoute? route;
   final String? description;
 
@@ -2802,6 +2923,113 @@ class _RouteDialogState extends State<_RouteDialog> {
                   ).of(context),
                 ),
               ),
+              const SizedBox(height: AppSpacing.xl),
+              // Note 27: the route form has no stops field of its own —
+              // stops live as named pickup points, assigned to this route
+              // from the Pickup points tab. This section shows the ones
+              // already on this route and points at where to manage them,
+              // so the form never implies stops are edited here.
+              Text(
+                const S(
+                  'Stops',
+                  'المحطات',
+                  fr: 'Arrêts',
+                  es: 'Paradas',
+                ).of(context).toUpperCase(),
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: colors.textSecondary),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              if (widget.route == null)
+                Text(
+                  const S(
+                    'Save the route first — its stops are managed from the '
+                        'Pickup points tab.',
+                    'احفظ الخط الأول — محطاته بتتظبط من تبويب نقاط الاستلام.',
+                    fr:
+                        "Enregistrez d'abord l'itinéraire — ses arrêts se "
+                        'gèrent dans l’onglet Points de ramassage.',
+                    es:
+                        'Guarda la ruta primero: sus paradas se gestionan '
+                        'desde la pestaña Puntos de recogida.',
+                  ).of(context),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: colors.textMuted),
+                )
+              else
+                StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream: PickupPointsRepository().watchPickupPoints(
+                    widget.schoolId,
+                  ),
+                  builder: (context, snapshot) {
+                    final stops = (snapshot.data?.docs ?? [])
+                        .map((doc) => PickupPoint.fromMap(doc.id, doc.data()))
+                        .where(
+                          (point) =>
+                              point.isActive &&
+                              point.routeId == widget.route!.id,
+                        )
+                        .toList();
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (stops.isEmpty)
+                          Text(
+                            const S(
+                              'No stops on this route yet.',
+                              'لسه مفيش محطات على الخط ده.',
+                              fr: 'Aucun arrêt sur cet itinéraire pour le moment.',
+                              es: 'Aún no hay paradas en esta ruta.',
+                            ).of(context),
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colors.textMuted),
+                          )
+                        else
+                          for (final stop in stops) ...[
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.location_on_outlined,
+                                  size: 16,
+                                  color: colors.textMuted,
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                Expanded(
+                                  child: Text(
+                                    stop.name,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (stop != stops.last)
+                              const SizedBox(height: AppSpacing.xs),
+                          ],
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          const S(
+                            'Stops are added and assigned in the Pickup '
+                                'points tab.',
+                            'المحطات بتتضاف وتتخصص للخط من تبويب نقاط الاستلام.',
+                            fr:
+                                'Les arrêts sont ajoutés et affectés dans '
+                                'l’onglet Points de ramassage.',
+                            es:
+                                'Las paradas se agregan y asignan en la '
+                                'pestaña Puntos de recogida.',
+                          ).of(context),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colors.textMuted),
+                        ),
+                      ],
+                    );
+                  },
+                ),
               const SizedBox(height: AppSpacing.xl),
               Text(
                 const S(
@@ -3157,6 +3385,12 @@ class _TripsTab extends StatelessWidget {
                 fr: 'Trajet annulé.',
                 es: 'Viaje cancelado.',
               ).of(context),
+              TripActionKind.created => const S(
+                'Trip created.',
+                'تم إنشاء الرحلة.',
+                fr: 'Trajet créé.',
+                es: 'Viaje creado.',
+              ).of(context),
             });
           }
         },
@@ -3263,183 +3497,229 @@ class _TripsTab extends StatelessWidget {
                       final tone = _tripStatusTone(trip.status);
                       final toneColor = _toneColor(colors, tone);
 
-                      return Container(
-                        key: ValueKey(trip.id),
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        decoration: BoxDecoration(
-                          color: colors.surface,
+                      // Note 22: the whole card opens the trip's detail
+                      // page — before this change only the clock icon did
+                      // anything, and it opened change history, not the
+                      // trip. The icon buttons inside keep their own taps;
+                      // InkWell only fires for taps on the card itself.
+                      return Material(
+                        color: Colors.transparent,
+                        child: InkWell(
                           borderRadius: BorderRadius.circular(AppRadius.lg),
-                          border: Border.all(color: colors.border),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                color: toneColor.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.md,
-                                ),
-                              ),
-                              child: Icon(
-                                _tripStatusIcon(trip.status),
-                                color: toneColor,
-                                size: 22,
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => TripDetailPage(
+                                schoolId: schoolId,
+                                trip: trip,
                               ),
                             ),
-                            const SizedBox(width: AppSpacing.md),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
+                          ),
+                          child: Container(
+                            key: ValueKey(trip.id),
+                            padding: const EdgeInsets.all(AppSpacing.lg),
+                            decoration: BoxDecoration(
+                              color: colors.surface,
+                              borderRadius: BorderRadius.circular(AppRadius.lg),
+                              border: Border.all(color: colors.border),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: toneColor.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.md,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    _tripStatusIcon(trip.status),
+                                    color: toneColor,
+                                    size: 22,
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.md),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      Expanded(
-                                        child: Text(
-                                          trip.routeName.isEmpty
-                                              ? S(
-                                                  'Route ${trip.routeId}',
-                                                  'الخط ${trip.routeId}',
-                                                  fr: 'Itinéraire ${trip.routeId}',
-                                                  es: 'Ruta ${trip.routeId}',
-                                                ).of(context)
-                                              : trip.routeName,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleSmall
-                                              ?.copyWith(
-                                                color: colors.textPrimary,
-                                              ),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                      const SizedBox(width: AppSpacing.sm),
-                                      Flexible(
-                                        child: StatusBadge(
-                                          label: _tripStatusLabel(
-                                            trip.status,
-                                            context,
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              trip.routeName.isEmpty
+                                                  ? S(
+                                                      'Route ${trip.routeId}',
+                                                      'الخط ${trip.routeId}',
+                                                      fr: 'Itinéraire ${trip.routeId}',
+                                                      es: 'Ruta ${trip.routeId}',
+                                                    ).of(context)
+                                                  : trip.routeName,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .titleSmall
+                                                  ?.copyWith(
+                                                    color: colors.textPrimary,
+                                                  ),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
                                           ),
-                                          tone: tone,
-                                        ),
+                                          const SizedBox(width: AppSpacing.sm),
+                                          Flexible(
+                                            child: StatusBadge(
+                                              label: _tripStatusLabel(
+                                                trip.status,
+                                                context,
+                                              ),
+                                              tone: tone,
+                                            ),
+                                          ),
+                                          // Note 26: a scheduled trip whose
+                                          // start time has passed (beyond the
+                                          // 10-minute grace) is late — the same
+                                          // shared rule the driver app uses.
+                                          if (isTripLikelyDelayed(
+                                            status: trip.status,
+                                            scheduledAt: trip.scheduledAt,
+                                          )) ...[
+                                            const SizedBox(
+                                              width: AppSpacing.sm,
+                                            ),
+                                            Flexible(
+                                              child: StatusBadge(
+                                                label: const S(
+                                                  'Late',
+                                                  'متأخرة',
+                                                  fr: 'En retard',
+                                                  es: 'Atrasado',
+                                                ).of(context),
+                                                tone: StatusTone.warning,
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            Icons.directions_bus_outlined,
+                                            size: 14,
+                                            color: colors.textMuted,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Flexible(
+                                            child: Text(
+                                              '${trip.busName} '
+                                              '(${trip.busPlateNumber}) · '
+                                              '${trip.driverName}',
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodySmall
+                                                  ?.copyWith(
+                                                    color: colors.textMuted,
+                                                  ),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            Icons.schedule_outlined,
+                                            size: 14,
+                                            color: colors.textMuted,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Flexible(
+                                            child: Text(
+                                              DateFormat.yMMMd()
+                                                  .add_jm()
+                                                  .format(trip.scheduledAt),
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodySmall
+                                                  ?.copyWith(
+                                                    color: colors.textMuted,
+                                                  ),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 4),
-                                  Row(
-                                    children: [
-                                      Icon(
-                                        Icons.directions_bus_outlined,
-                                        size: 14,
-                                        color: colors.textMuted,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Flexible(
-                                        child: Text(
-                                          '${trip.busName} '
-                                          '(${trip.busPlateNumber}) · '
-                                          '${trip.driverName}',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall
-                                              ?.copyWith(
-                                                color: colors.textMuted,
-                                              ),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Row(
-                                    children: [
-                                      Icon(
-                                        Icons.schedule_outlined,
-                                        size: 14,
-                                        color: colors.textMuted,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Flexible(
-                                        child: Text(
-                                          DateFormat.yMMMd().add_jm().format(
-                                            trip.scheduledAt,
-                                          ),
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall
-                                              ?.copyWith(
-                                                color: colors.textMuted,
-                                              ),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
+                                ),
+                                // A finished trip is history: reassigning it
+                                // would fire a parent notification about a trip
+                                // that is no longer happening, so the control
+                                // isn't offered (and the repository refuses it
+                                // too).
+                                if (canReassign) ...[
+                                  const SizedBox(width: AppSpacing.sm),
+                                  IconButton(
+                                    tooltip: const S(
+                                      'Reassign bus or driver',
+                                      'تغيير الأتوبيس أو السائق',
+                                      fr: 'Réattribuer un bus ou un chauffeur',
+                                      es: 'Reasignar autobús o conductor',
+                                    ).of(context),
+                                    icon: Icon(
+                                      Icons.swap_horiz,
+                                      color: colors.info,
+                                    ),
+                                    onPressed: () =>
+                                        _reassign(context, trip: trip),
                                   ),
                                 ],
-                              ),
+                                IconButton(
+                                  tooltip: const S(
+                                    'Change history',
+                                    'سجل التغييرات',
+                                    fr: 'Historique des modifications',
+                                    es: 'Historial de cambios',
+                                  ).of(context),
+                                  icon: Icon(
+                                    Icons.history,
+                                    color: colors.textMuted,
+                                  ),
+                                  onPressed: () => showModalBottomSheet<void>(
+                                    context: context,
+                                    builder: (_) =>
+                                        TripReassignmentHistorySheet(
+                                          schoolId: schoolId,
+                                          trip: trip,
+                                        ),
+                                  ),
+                                ),
+                                if (canCancel) ...[
+                                  IconButton(
+                                    tooltip: const S(
+                                      'Cancel trip',
+                                      'إلغاء الرحلة',
+                                      fr: 'Annuler le trajet',
+                                      es: 'Cancelar viaje',
+                                    ).of(context),
+                                    icon: Icon(
+                                      Icons.cancel_outlined,
+                                      color: colors.error,
+                                    ),
+                                    onPressed: () => _confirmCancel(
+                                      context,
+                                      schoolId: schoolId,
+                                      tripId: trip.id,
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
-                            // A finished trip is history: reassigning it
-                            // would fire a parent notification about a trip
-                            // that is no longer happening, so the control
-                            // isn't offered (and the repository refuses it
-                            // too).
-                            if (canReassign) ...[
-                              const SizedBox(width: AppSpacing.sm),
-                              IconButton(
-                                tooltip: const S(
-                                  'Reassign bus or driver',
-                                  'تغيير الأتوبيس أو السائق',
-                                  fr: 'Réattribuer un bus ou un chauffeur',
-                                  es: 'Reasignar autobús o conductor',
-                                ).of(context),
-                                icon: Icon(
-                                  Icons.swap_horiz,
-                                  color: colors.info,
-                                ),
-                                onPressed: () => _reassign(context, trip: trip),
-                              ),
-                            ],
-                            IconButton(
-                              tooltip: const S(
-                                'Change history',
-                                'سجل التغييرات',
-                                fr: 'Historique des modifications',
-                                es: 'Historial de cambios',
-                              ).of(context),
-                              icon: Icon(
-                                Icons.history,
-                                color: colors.textMuted,
-                              ),
-                              onPressed: () => showModalBottomSheet<void>(
-                                context: context,
-                                builder: (_) => TripReassignmentHistorySheet(
-                                  schoolId: schoolId,
-                                  trip: trip,
-                                ),
-                              ),
-                            ),
-                            if (canCancel) ...[
-                              IconButton(
-                                tooltip: const S(
-                                  'Cancel trip',
-                                  'إلغاء الرحلة',
-                                  fr: 'Annuler le trajet',
-                                  es: 'Cancelar viaje',
-                                ).of(context),
-                                icon: Icon(
-                                  Icons.cancel_outlined,
-                                  color: colors.error,
-                                ),
-                                onPressed: () => _confirmCancel(
-                                  context,
-                                  schoolId: schoolId,
-                                  tripId: trip.id,
-                                ),
-                              ),
-                            ],
-                          ],
+                          ),
                         ),
                       );
                     },

@@ -99,6 +99,16 @@ class AuthCubit extends Cubit<AuthState> with WidgetsBindingObserver {
   StreamSubscription<AppUser?>? _subscription;
 
   void start() {
+    _subscribe();
+    if (!_observerAdded) {
+      WidgetsBinding.instance.addObserver(this);
+      _observerAdded = true;
+    }
+  }
+
+  // The live account subscription, kept separate from start() so sign-out
+  // can drop it and re-establish it: see signOut().
+  void _subscribe() {
     _subscription ??= _repository.watchCurrentUser().listen(
       _handleUser,
       onError: (error, stackTrace) {
@@ -114,8 +124,9 @@ class AuthCubit extends Cubit<AuthState> with WidgetsBindingObserver {
         );
       },
     );
-    WidgetsBinding.instance.addObserver(this);
   }
+
+  bool _observerAdded = false;
 
   // Browsers throttle JS timers heavily for background tabs, which can
   // leave an already-open Firestore snapshot listener's callback queued
@@ -210,7 +221,26 @@ class AuthCubit extends Cubit<AuthState> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> signOut() => _repository.signOut();
+  /// Signs out and leaves the session in a clean, still-live state.
+  ///
+  /// The subscription is cancelled *before* the Firebase sign-out, not
+  /// after: the moment the auth token is revoked, the subscription's
+  /// Firestore listener on the member document fails with
+  /// permission-denied, and that error used to both paint a bogus
+  /// "Unable to load your account." on the sign-in form (27 November
+  /// test, note 18) and kill the subscription for good — so every later
+  /// sign-out in the same page session did nothing visible until a reload
+  /// (note 19), because start() never resubscribes a dead subscription.
+  /// Cancelling first means no post-sign-out error can ever reach the
+  /// cubit; the clean AuthSignedOut below is the only thing the form sees,
+  /// and the re-subscribe keeps the session live for the next sign-in.
+  Future<void> signOut() async {
+    await _subscription?.cancel();
+    _subscription = null;
+    await _repository.signOut();
+    emit(const AuthSignedOut());
+    _subscribe();
+  }
 
   @override
   Future<void> close() async {

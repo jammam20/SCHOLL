@@ -124,7 +124,7 @@ class TripsActionFailure extends TripsState {
 /// different message per kind (Production hardening: a cancellation was
 /// previously unconditionally shown the reassignment's own "new driver
 /// notified" copy).
-enum TripActionKind { reassigned, cancelled }
+enum TripActionKind { reassigned, cancelled, created }
 
 /// An action that succeeded — emitted once so the page can confirm it
 /// without claiming success before the write landed.
@@ -215,11 +215,20 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
         scheduledAt: event.scheduledAt,
         direction: event.direction,
       );
-      // No success state to emit here (unlike reassign): the trip list's
-      // own Firestore subscription already picks up the new document via
-      // _onSnapshot, and TripsActionSucceeded's listener is worded
-      // specifically for a reassignment notifying its new driver — reusing
-      // it here would show that message for an unrelated action.
+      // Note 33: the trip list's own Firestore subscription does pick the
+      // new document up via _onSnapshot — eventually. But the dialog
+      // closes the moment this write lands, and until that snapshot
+      // arrives the admin is staring at "No trips scheduled yet" with no
+      // sign the save worked. Emitting the created success here confirms
+      // the save immediately; the live snapshot still follows and
+      // refreshes the list.
+      emit(
+        TripsActionSucceeded(
+          _lastSnapshot,
+          hasMore: _hasMore,
+          kind: TripActionKind.created,
+        ),
+      );
     } catch (e) {
       // TripsFailure replaces the whole list with a full-page error view —
       // right for the initial load stream failing, wrong here: a rejected

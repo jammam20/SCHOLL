@@ -138,6 +138,7 @@ class _LoginPageState extends State<LoginPage> {
                             const SizedBox(height: AppSpacing.xl3),
                             TextFormField(
                               controller: _email,
+                              autofocus: true,
                               keyboardType: TextInputType.emailAddress,
                               decoration: InputDecoration(
                                 labelText: const S(

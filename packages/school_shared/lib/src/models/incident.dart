@@ -1,3 +1,4 @@
+import '../enums/incident_severity.dart';
 import '../enums/incident_status.dart';
 import '../enums/incident_type.dart';
 
@@ -14,6 +15,7 @@ class SchoolIncident {
     required this.type,
     required this.status,
     required this.createdAt,
+    this.severity = IncidentSeverity.medium,
     this.tripId,
     this.busId,
     this.driverId,
@@ -33,6 +35,11 @@ class SchoolIncident {
   final String schoolId;
   final IncidentType type;
   final IncidentStatus status;
+
+  /// How urgent the driver judged the incident — filed with the report
+  /// (27 November test, note 29). Older reports predate the field and
+  /// read back as [IncidentSeverity.medium].
+  final IncidentSeverity severity;
   final DateTime createdAt;
 
   final String? tripId;
@@ -58,7 +65,11 @@ class SchoolIncident {
       id: id,
       schoolId: data['schoolId'] as String? ?? '',
       type: IncidentTypeX.tryParse(data['type']) ?? IncidentType.other,
-      status: IncidentStatusX.tryParse(data['status']) ?? IncidentStatus.reported,
+      status:
+          IncidentStatusX.tryParse(data['status']) ?? IncidentStatus.reported,
+      severity:
+          IncidentSeverityX.tryParse(data['severity']) ??
+          IncidentSeverity.medium,
       createdAt: _asDateTime(data['createdAt']) ?? DateTime.now(),
       tripId: data['tripId'] as String?,
       busId: data['busId'] as String?,

@@ -63,12 +63,18 @@ class StudentLocationChanged extends StudentsEvent {
     required this.studentId,
     required this.latitude,
     required this.longitude,
+    this.pickupPointId,
   });
 
   final String schoolId;
   final String studentId;
   final double latitude;
   final double longitude;
+
+  /// The named pickup point this location belongs to (note 27), or null
+  /// for a custom map pin. Null clears a previously linked point, so a pin
+  /// picked off the list never keeps pointing at a point it isn't.
+  final String? pickupPointId;
 }
 
 class StudentLocationRequestAccepted extends StudentsEvent {
@@ -302,7 +308,13 @@ class StudentsBloc extends Bloc<StudentsEvent, StudentsState> {
       await _repository.updateStudent(
         schoolId: event.schoolId,
         studentId: event.studentId,
-        data: {'latitude': event.latitude, 'longitude': event.longitude},
+        data: {
+          'latitude': event.latitude,
+          'longitude': event.longitude,
+          // Note 27: the named-point reference travels with the
+          // coordinates — null clears it (see the event's own doc).
+          'pickupPointId': event.pickupPointId,
+        },
       );
     } catch (e) {
       emit(StudentsFailure(e.toString()));

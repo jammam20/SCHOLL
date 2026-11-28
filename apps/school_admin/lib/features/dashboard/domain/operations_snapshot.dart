@@ -33,10 +33,15 @@ class OperationsSnapshot {
   });
 
   /// A scheduled trip is treated as "likely delayed" once it is more than
-  /// this far past its scheduled time without having started. It is a
-  /// heuristic, and is labelled as one in the UI — the system records no
+  /// [tripLateGrace] past its scheduled time without having started. It is
+  /// a heuristic, and is labelled as one in the UI — the system records no
   /// authoritative "this trip is late" flag.
-  static const delayGrace = Duration(minutes: 10);
+  ///
+  /// The rule itself lives once in the shared package
+  /// ([isTripLikelyDelayed] — the driver and admin trip cards show the
+  /// same "Late" badge from it), so this count and those badges can never
+  /// disagree about what "late" means.
+  static const delayGrace = tripLateGrace;
 
   factory OperationsSnapshot.from({
     required List<SchoolTrip> trips,
@@ -85,7 +90,13 @@ class OperationsSnapshot {
         .toList();
 
     final delayed = notStarted
-        .where((trip) => now.difference(trip.scheduledAt) > delayGrace)
+        .where(
+          (trip) => isTripLikelyDelayed(
+            status: trip.status,
+            scheduledAt: trip.scheduledAt,
+            now: now,
+          ),
+        )
         .length;
 
     final completed = todaysTrips

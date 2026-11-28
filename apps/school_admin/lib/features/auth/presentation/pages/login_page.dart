@@ -352,6 +352,7 @@ class _SignInForm extends StatelessWidget {
           if (registering)
             TextFormField(
               controller: name,
+              autofocus: true,
               decoration: InputDecoration(
                 labelText: const S(
                   'Full name',
@@ -393,6 +394,7 @@ class _SignInForm extends StatelessWidget {
           if (registering) const SizedBox(height: AppSpacing.lg),
           TextFormField(
             controller: email,
+            autofocus: !registering,
             decoration: InputDecoration(
               labelText: const S(
                 'Email',

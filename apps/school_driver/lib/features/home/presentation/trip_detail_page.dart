@@ -25,6 +25,7 @@ import '../../trips/data/stop_order_repository.dart';
 import '../../trips/data/trip_location_repository.dart';
 import '../../trips/data/trips_repository.dart';
 import '../../trips/domain/trip_completion_guard.dart';
+import '../../trips/domain/trip_detail_mode.dart';
 import '../../trips/presentation/bloc/trips_bloc.dart';
 import '../../trips/presentation/stop_order_view.dart';
 import '../../../tracking/domain/driver_tracking_status.dart';
@@ -307,10 +308,14 @@ class _TripDetailPageState extends State<TripDetailPage> {
                   const SizedBox(height: AppSpacing.md),
                 ],
                 _TripSummaryHeader(trip: trip),
-                if (trip.status == TripStatus.active ||
-                    trip.status == TripStatus.starting ||
-                    trip.status == TripStatus.paused ||
-                    trip.status == TripStatus.emergency) ...[
+                // The stop list a detail page shows depends on where the
+                // trip is (notes 21, 24): a finished trip's read-only
+                // record, the planned students and pickup points before
+                // the trip starts (no stop order exists yet), the live
+                // order while it runs. Before this change a finished or
+                // scheduled trip showed the header and nothing else.
+                if (tripDetailStopOrderMode(trip.status) ==
+                    TripDetailStopOrderMode.live) ...[
                   const SizedBox(height: AppSpacing.md),
                   StopOrderView(
                     key: ValueKey('stops-${trip.id}'),
@@ -321,6 +326,31 @@ class _TripDetailPageState extends State<TripDetailPage> {
                     direction: trip.direction,
                     routePolyline: trip.routePolyline,
                     onAbsenceReported: _driverReportedAbsentIds.add,
+                  ),
+                ],
+                if (tripDetailStopOrderMode(trip.status) ==
+                    TripDetailStopOrderMode.readOnly) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  _CompletedTripSummary(trip: trip),
+                  const SizedBox(height: AppSpacing.md),
+                  StopOrderView(
+                    key: ValueKey('stops-${trip.id}'),
+                    schoolId: schoolId,
+                    tripId: trip.id,
+                    routeId: trip.routeId,
+                    tripStatus: trip.status,
+                    direction: trip.direction,
+                    routePolyline: trip.routePolyline,
+                    readOnly: true,
+                    onAbsenceReported: _driverReportedAbsentIds.add,
+                  ),
+                ],
+                if (tripDetailStopOrderMode(trip.status) ==
+                    TripDetailStopOrderMode.planned) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  _PlannedStopsSection(
+                    schoolId: schoolId,
+                    routeId: trip.routeId,
                   ),
                 ],
                 ...actions.safetyActions(context),
@@ -468,6 +498,24 @@ class _TripSummaryHeader extends StatelessWidget {
                 label: tripStatusLabel(trip.status, context),
                 tone: tripStatusTone(trip.status),
               ),
+              // Note 26: a scheduled trip whose start time has passed
+              // (beyond the 10-minute grace) is late — the driver and the
+              // admin see the same flag, from the same shared rule.
+              if (isTripLikelyDelayed(
+                status: trip.status,
+                scheduledAt: trip.scheduledAt,
+              )) ...[
+                const SizedBox(width: AppSpacing.sm),
+                DriverStatusPill(
+                  label: const S(
+                    'Late',
+                    'متأخرة',
+                    fr: 'En retard',
+                    es: 'Atrasado',
+                  ).of(context),
+                  tone: StatusTone.warning,
+                ),
+              ],
             ],
           ),
           const SizedBox(height: AppSpacing.md),
@@ -563,6 +611,259 @@ class _HeaderFact extends StatelessWidget {
             ? valueText
             : Directionality(textDirection: valueDirection!, child: valueText),
       ],
+    );
+  }
+}
+
+/// What a finished trip *was* (note 21): when it started, when it
+/// finished, and how long it ran. A completed trip with no start time
+/// (it should not happen — completing requires an active trip) simply
+/// shows the facts it has; a trip with neither time renders nothing.
+class _CompletedTripSummary extends StatelessWidget {
+  const _CompletedTripSummary({required this.trip});
+
+  final SchoolTrip trip;
+
+  @override
+  Widget build(BuildContext context) {
+    final startedAt = trip.startedAt;
+    final completedAt = trip.completedAt;
+    if (startedAt == null && completedAt == null) {
+      return const SizedBox.shrink();
+    }
+    final theme = Theme.of(context);
+    final timeStyle = theme.textTheme.bodyLarge?.copyWith(
+      fontWeight: FontWeight.w700,
+    );
+    return DriverPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            const S(
+              'Trip summary',
+              'ملخص الرحلة',
+              fr: 'Résumé du trajet',
+              es: 'Resumen del viaje',
+            ).of(context),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          if (startedAt != null)
+            _SummaryRow(
+              label: const S(
+                'Started',
+                'بدأت',
+                fr: 'Début',
+                es: 'Inicio',
+              ).of(context),
+              child: Text(DateFormat.jm().format(startedAt), style: timeStyle),
+            ),
+          if (completedAt != null) ...[
+            if (startedAt != null) const SizedBox(height: AppSpacing.sm),
+            _SummaryRow(
+              label: const S(
+                'Finished',
+                'انتهت',
+                fr: 'Terminé',
+                es: 'Terminado',
+              ).of(context),
+              child: Text(
+                DateFormat.jm().format(completedAt),
+                style: timeStyle,
+              ),
+            ),
+          ],
+          if (startedAt != null && completedAt != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            _SummaryRow(
+              label: const S(
+                'Duration',
+                'المدة',
+                fr: 'Durée',
+                es: 'Duración',
+              ).of(context),
+              child: Text(
+                _formatDuration(completedAt.difference(startedAt)),
+                style: timeStyle,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+String _formatDuration(Duration duration) {
+  final hours = duration.inHours;
+  final minutes = duration.inMinutes.remainder(60);
+  if (hours > 0) return '${hours}h ${minutes}m';
+  return '${minutes}m';
+}
+
+class _SummaryRow extends StatelessWidget {
+  const _SummaryRow({required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = context.appColors;
+    return Row(
+      children: [
+        SizedBox(
+          width: 90,
+          child: Text(
+            label,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.textMuted,
+            ),
+          ),
+        ),
+        Expanded(child: child),
+      ],
+    );
+  }
+}
+
+/// What a scheduled trip *will* be (note 24): the route's students and
+/// their pickup places, listed before the trip starts. No stop order
+/// exists yet — it is computed when the trip starts — so this is a plan,
+/// not a timeline: it says so, and it never shows Board/Drop actions.
+///
+/// The pickup place is shown as the place it actually is ([PlaceLabel]
+/// reverse-geocodes the stored coordinates) rather than two decimal
+/// numbers, which tell a driver nothing about where to go.
+class _PlannedStopsSection extends StatelessWidget {
+  const _PlannedStopsSection({required this.schoolId, required this.routeId});
+
+  final String schoolId;
+  final String routeId;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = context.appColors;
+    return DriverPanel(
+      child: StreamBuilder<List<Student>>(
+        stream: StudentsRepository().watchStudentsForRoute(
+          schoolId: schoolId,
+          routeId: routeId,
+        ),
+        builder: (context, snapshot) {
+          final students = snapshot.data ?? const <Student>[];
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      const S(
+                        'Planned stops',
+                        'المحطات المخططة',
+                        fr: 'Arrêts prévus',
+                        es: 'Paradas previstas',
+                      ).of(context),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  DriverStatusPill(
+                    label: '${students.length}',
+                    tone: StatusTone.neutral,
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                const S(
+                  'The pickup order is computed when the trip starts.',
+                  'ترتيب الاستلام بيتحسب لما الرحلة تبدأ.',
+                  fr: "L'ordre de ramassage est calculé au démarrage du trajet.",
+                  es: 'El orden de recogida se calcula cuando inicia el viaje.',
+                ).of(context),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.textMuted,
+                ),
+              ),
+              if (snapshot.connectionState == ConnectionState.waiting) ...[
+                const SizedBox(height: AppSpacing.md),
+                const Center(child: CircularProgressIndicator()),
+              ] else if (students.isEmpty) ...[
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  const S(
+                    'No students on this route yet.',
+                    'لسه مفيش طلاب على الخط ده.',
+                    fr: 'Aucun élève sur cet itinéraire pour le moment.',
+                    es: 'Aún no hay alumnos en esta ruta.',
+                  ).of(context),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.textMuted,
+                  ),
+                ),
+              ] else ...[
+                const SizedBox(height: AppSpacing.md),
+                for (final student in students) ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.person_rounded,
+                        size: 18,
+                        color: colors.textMuted,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              student.name,
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            if (student.hasLocation)
+                              PlaceLabel(
+                                latitude: student.latitude!,
+                                longitude: student.longitude!,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colors.textMuted,
+                                ),
+                              )
+                            else
+                              Text(
+                                const S(
+                                  'Pickup point not set',
+                                  'نقطة الاستلام مش متحددة',
+                                  fr: 'Point de ramassage non défini',
+                                  es: 'Punto de recogida sin definir',
+                                ).of(context),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colors.textMuted,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (student != students.last)
+                    const SizedBox(height: AppSpacing.sm),
+                ],
+              ],
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -1179,7 +1480,10 @@ class _TripActions {
     );
     if (wantsCheck != true || !context.mounted) return;
 
-    await Navigator.push<bool>(
+    // Note 23: the checklist page pops true only when the check passed
+    // and was saved — before this change its answer was thrown away, so a
+    // driver who sent the inspection saw nothing at all.
+    final submitted = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => InspectionChecklistPage(
@@ -1190,6 +1494,17 @@ class _TripActions {
         ),
       ),
     );
+    if (submitted == true && context.mounted) {
+      AppSnackbar.success(
+        context,
+        const S(
+          'Post-trip inspection submitted.',
+          'تم إرسال فحص ما بعد الرحلة.',
+          fr: 'Inspection après le trajet envoyée.',
+          es: 'Inspección después del viaje enviada.',
+        ).of(context),
+      );
+    }
   }
 
   Future<void> _reportEmergency(

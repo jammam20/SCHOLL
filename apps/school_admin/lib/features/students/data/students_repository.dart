@@ -35,6 +35,21 @@ class StudentsRepository {
     return _students(schoolId).orderBy('name').limit(limit).snapshots();
   }
 
+  /// The students riding one route, live — the trip detail page's
+  /// per-student boarded/dropped list (note 22). Mirrors the driver app's
+  /// own `watchStudentsForRoute`: `isActive` only, matching every other
+  /// "who's really riding this route today" count elsewhere (an archived
+  /// student was never going to board).
+  Stream<QuerySnapshot<Map<String, dynamic>>> watchStudentsForRoute({
+    required String schoolId,
+    required String routeId,
+  }) {
+    return _students(schoolId)
+        .where('routeId', isEqualTo: routeId)
+        .where('isActive', isEqualTo: true)
+        .snapshots();
+  }
+
   // A server-side count (not a full document fetch) of how many active
   // students are currently assigned to [routeId] — Feature: bus capacity
   // check, used by the admin's "Add trip" dialog to warn when the chosen
@@ -217,6 +232,10 @@ class StudentsRepository {
     await _students(schoolId).doc(studentId).update({
       'latitude': latitude,
       'longitude': longitude,
+      // A parent's suggested location is a custom pin, not a named point
+      // — accepting it must not leave the student pointing at a pickup
+      // point whose coordinates no longer match (note 27).
+      'pickupPointId': null,
       'pendingLatitude': null,
       'pendingLongitude': null,
       'pendingLocationRequestedAt': null,

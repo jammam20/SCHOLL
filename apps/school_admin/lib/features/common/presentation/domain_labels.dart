@@ -65,6 +65,38 @@ IconData incidentTypeIcon(IncidentType type) => switch (type) {
   IncidentType.other => Icons.report_outlined,
 };
 
+String incidentSeverityLabel(IncidentSeverity severity, BuildContext context) =>
+    switch (severity) {
+      IncidentSeverity.low => const S(
+        'Low',
+        'منخفضة',
+        fr: 'Faible',
+        es: 'Baja',
+      ).of(context),
+      IncidentSeverity.medium => const S(
+        'Medium',
+        'متوسطة',
+        fr: 'Moyenne',
+        es: 'Media',
+      ).of(context),
+      IncidentSeverity.high => const S(
+        'High',
+        'عالية',
+        fr: 'Élevée',
+        es: 'Alta',
+      ).of(context),
+    };
+
+/// Low is informational (a note), medium needs attention, high is the one
+/// that jumps the queue — the same escalation the driver's dialog implies
+/// with its own tones.
+StatusTone incidentSeverityTone(IncidentSeverity severity) =>
+    switch (severity) {
+      IncidentSeverity.low => StatusTone.info,
+      IncidentSeverity.medium => StatusTone.warning,
+      IncidentSeverity.high => StatusTone.error,
+    };
+
 String incidentStatusLabel(IncidentStatus status, BuildContext context) =>
     switch (status) {
       IncidentStatus.reported => const S(

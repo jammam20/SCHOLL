@@ -14,10 +14,15 @@ class SuperAdminHomePage extends StatefulWidget {
     super.key,
     required this.name,
     required this.onSignOut,
+    this.repository,
   });
 
   final String name;
   final VoidCallback onSignOut;
+
+  /// Injected for tests — the page otherwise builds its own repository,
+  /// which talks straight to Firestore and cannot run in a widget test.
+  final SuperAdminRepository? repository;
 
   @override
   State<SuperAdminHomePage> createState() => _SuperAdminHomePageState();
@@ -28,10 +33,12 @@ class _SuperAdminHomePageState extends State<SuperAdminHomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final repository = widget.repository;
     final pages = [
-      _DashboardTab(name: widget.name),
-      const _SchoolsTab(),
-      const _PendingAdminsTab(),
+      _DashboardTab(name: widget.name, repository: repository),
+      _SchoolsTab(repository: repository),
+      _PendingAdminsTab(repository: repository),
+      _ApprovedAdminsTab(repository: repository),
       ProfilePage(name: widget.name, onSignOut: widget.onSignOut),
     ];
 
@@ -72,6 +79,16 @@ class _SuperAdminHomePageState extends State<SuperAdminHomePage> {
             ).of(context),
           ),
           NavigationDestination(
+            icon: const Icon(Icons.admin_panel_settings_outlined),
+            selectedIcon: const Icon(Icons.admin_panel_settings),
+            label: const S(
+              'Admins',
+              'الأدمنز',
+              fr: 'Admins',
+              es: 'Admins',
+            ).of(context),
+          ),
+          NavigationDestination(
             icon: const Icon(Icons.person_outline),
             selectedIcon: const Icon(Icons.person),
             label: const S(
@@ -88,9 +105,10 @@ class _SuperAdminHomePageState extends State<SuperAdminHomePage> {
 }
 
 class _DashboardTab extends StatelessWidget {
-  const _DashboardTab({required this.name});
+  const _DashboardTab({required this.name, this.repository});
 
   final String name;
+  final SuperAdminRepository? repository;
 
   @override
   Widget build(BuildContext context) {
@@ -106,10 +124,10 @@ class _DashboardTab extends StatelessWidget {
         ),
       ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: SuperAdminRepository().watchSchools(),
+        stream: (repository ?? SuperAdminRepository()).watchSchools(),
         builder: (context, schoolsSnapshot) {
           return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: SuperAdminRepository().watchPendingAdmins(),
+            stream: (repository ?? SuperAdminRepository()).watchPendingAdmins(),
             builder: (context, pendingSnapshot) {
               if (schoolsSnapshot.hasError || pendingSnapshot.hasError) {
                 return const AsyncErrorView();
@@ -253,7 +271,9 @@ class _MetricsSkeletonRow extends StatelessWidget {
 }
 
 class _SchoolsTab extends StatelessWidget {
-  const _SchoolsTab();
+  const _SchoolsTab({this.repository});
+
+  final SuperAdminRepository? repository;
 
   @override
   Widget build(BuildContext context) {
@@ -276,7 +296,7 @@ class _SchoolsTab extends StatelessWidget {
         ),
       ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: SuperAdminRepository().watchSchools(),
+        stream: (repository ?? SuperAdminRepository()).watchSchools(),
         builder: (context, snapshot) {
           if (snapshot.hasError) return const AsyncErrorView();
 
@@ -381,6 +401,35 @@ class _SchoolsTab extends StatelessWidget {
                               ),
                             ],
                           ),
+                          const SizedBox(height: 2),
+                          // The document id is the school's identity
+                          // everywhere else (support, rules, the other
+                          // apps' logs) — note 32: it was nowhere in the
+                          // UI, so an admin asking "which school is this"
+                          // had nothing to quote back.
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.badge_outlined,
+                                size: 14,
+                                color: colors.textMuted,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  S(
+                                    'ID: ${doc.id}',
+                                    'المعرّف: ${doc.id}',
+                                    fr: 'ID : ${doc.id}',
+                                    es: 'ID: ${doc.id}',
+                                  ).of(context),
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(color: colors.textMuted),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
                         ],
                       ),
                     ),
@@ -409,8 +458,12 @@ class _SchoolsTab extends StatelessWidget {
                         ),
                         Switch(
                           value: isActive,
-                          onChanged: (value) => SuperAdminRepository()
-                              .setSchoolActive(schoolId: doc.id, active: value),
+                          onChanged: (value) =>
+                              (repository ?? SuperAdminRepository())
+                                  .setSchoolActive(
+                                    schoolId: doc.id,
+                                    active: value,
+                                  ),
                         ),
                       ],
                     ),
@@ -444,6 +497,7 @@ class _SchoolsTab extends StatelessWidget {
           children: [
             TextField(
               controller: name,
+              autofocus: true,
               decoration: InputDecoration(
                 labelText: const S(
                   'School name',
@@ -509,7 +563,7 @@ class _SchoolsTab extends StatelessWidget {
         name.text.trim().isNotEmpty &&
         code.text.trim().isNotEmpty) {
       try {
-        await SuperAdminRepository().createSchool(
+        await (repository ?? SuperAdminRepository()).createSchool(
           name: name.text,
           code: code.text,
         );
@@ -569,7 +623,9 @@ class _SchoolsTab extends StatelessWidget {
 }
 
 class _PendingAdminsTab extends StatelessWidget {
-  const _PendingAdminsTab();
+  const _PendingAdminsTab({this.repository});
+
+  final SuperAdminRepository? repository;
 
   @override
   Widget build(BuildContext context) {
@@ -585,7 +641,7 @@ class _PendingAdminsTab extends StatelessWidget {
         ),
       ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: SuperAdminRepository().watchPendingAdmins(),
+        stream: (repository ?? SuperAdminRepository()).watchPendingAdmins(),
         builder: (context, snapshot) {
           if (snapshot.hasError) return const AsyncErrorView();
 
@@ -631,10 +687,174 @@ class _PendingAdminsTab extends StatelessWidget {
               final schoolId = doc.reference.parent.parent!.id;
 
               return _PendingAdminCard(
+                repository: repository,
                 schoolId: schoolId,
                 uid: doc.id,
                 displayName: data['displayName']?.toString() ?? doc.id,
                 email: '${data['email'] ?? ''}',
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Who is already an admin of which school — the list note 32 found
+/// missing: an approval used to be provable only by the request
+/// disappearing from the pending tab. Read-only on purpose: approval and
+/// rejection already live on the pending tab, and nothing here changes an
+/// admin's standing.
+class _ApprovedAdminsTab extends StatelessWidget {
+  const _ApprovedAdminsTab({this.repository});
+
+  final SuperAdminRepository? repository;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          const S(
+            'Approved Admins',
+            'الأدمنز المعتمدين',
+            fr: 'Administrateurs approuvés',
+            es: 'Administradores aprobados',
+          ).of(context),
+        ),
+      ),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: (repository ?? SuperAdminRepository()).watchApprovedAdmins(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return const AsyncErrorView();
+
+          if (!snapshot.hasData) {
+            return ListView.builder(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              itemCount: 4,
+              itemBuilder: (_, _) => const AppSkeletonListTile(),
+            );
+          }
+
+          final docs = snapshot.data?.docs ?? const [];
+          if (docs.isEmpty) {
+            return EmptyStateView(
+              icon: Icons.admin_panel_settings_outlined,
+              title: const S(
+                'No approved admins yet.',
+                'مفيش أدمنز معتمدين لسه.',
+                fr: "Aucun administrateur approuvé pour l'instant.",
+                es: 'Todavía no hay administradores aprobados.',
+              ).of(context),
+              message: const S(
+                'Admins you approve will show up here, with their school.',
+                'الأدمنز اللي بتوافق عليهم هيظهروا هنا، مع مدرستهم.',
+                fr:
+                    'Les administrateurs que vous approuvez apparaissent '
+                    'ici, avec leur école.',
+                es:
+                    'Los administradores que apruebes aparecerán aquí, con '
+                    'su escuela.',
+              ).of(context),
+            );
+          }
+
+          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: (repository ?? SuperAdminRepository()).watchSchools(),
+            builder: (context, schoolsSnapshot) {
+              final schoolNames = {
+                for (final doc in schoolsSnapshot.data?.docs ?? const [])
+                  doc.id: doc.data()['name']?.toString() ?? doc.id,
+              };
+              return ListView.separated(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                itemCount: docs.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(height: AppSpacing.sm),
+                itemBuilder: (_, index) {
+                  final doc = docs[index];
+                  final data = doc.data();
+                  final schoolId = data['schoolId']?.toString() ?? '';
+                  final colors = context.appColors;
+
+                  return Container(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      border: Border.all(color: colors.border),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: colors.success.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                          ),
+                          child: Icon(
+                            Icons.admin_panel_settings,
+                            color: colors.success,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      data['displayName']?.toString() ?? doc.id,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall
+                                          ?.copyWith(color: colors.textPrimary),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  const SizedBox(width: AppSpacing.sm),
+                                  StatusBadge(
+                                    label: const S(
+                                      'Approved',
+                                      'معتمد',
+                                      fr: 'Approuvé',
+                                      es: 'Aprobado',
+                                    ).of(context),
+                                    tone: StatusTone.success,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${data['email'] ?? ''}',
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: colors.textSecondary),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                S(
+                                  'School: ${schoolNames[schoolId] ?? schoolId}',
+                                  'المدرسة: ${schoolNames[schoolId] ?? schoolId}',
+                                  fr: 'École : ${schoolNames[schoolId] ?? schoolId}',
+                                  es: 'Escuela: ${schoolNames[schoolId] ?? schoolId}',
+                                ).of(context),
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(color: colors.textMuted),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               );
             },
           );
@@ -650,8 +870,10 @@ class _PendingAdminCard extends StatefulWidget {
     required this.uid,
     required this.displayName,
     required this.email,
+    this.repository,
   });
 
+  final SuperAdminRepository? repository;
   final String schoolId;
   final String uid;
   final String displayName;
@@ -694,7 +916,7 @@ class _PendingAdminCardState extends State<_PendingAdminCard> {
 
     setState(() => _busy = true);
     try {
-      await SuperAdminRepository().approveAdmin(
+      await (widget.repository ?? SuperAdminRepository()).approveAdmin(
         schoolId: widget.schoolId,
         uid: widget.uid,
       );
@@ -763,7 +985,7 @@ class _PendingAdminCardState extends State<_PendingAdminCard> {
 
     setState(() => _busy = true);
     try {
-      await SuperAdminRepository().rejectAdmin(
+      await (widget.repository ?? SuperAdminRepository()).rejectAdmin(
         schoolId: widget.schoolId,
         uid: widget.uid,
         reason: reasonController.text.trim().isEmpty

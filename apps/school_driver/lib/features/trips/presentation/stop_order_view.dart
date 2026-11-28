@@ -42,6 +42,7 @@ class StopOrderView extends StatefulWidget {
     this.mapHeightFraction = 0.34,
     this.showExpandButton = true,
     this.onAbsenceReported,
+    this.readOnly = false,
   });
 
   final String schoolId;
@@ -70,6 +71,14 @@ class StopOrderView extends StatefulWidget {
   // Hidden on the full-screen page itself — there's no need to "expand"
   // a map that's already expanded.
   final bool showExpandButton;
+
+  /// A finished trip's record (27 November test, note 21): the same map
+  /// and timeline, but nothing left to do — no Board/Drop actions, no
+  /// reorder handles, no live "next stop" card and no "Drop off all"
+  /// button. The row states (Waiting / On board / Dropped off) still read
+  /// from the same boarded/dropped sets, so the record can never disagree
+  /// with what actually happened.
+  final bool readOnly;
 
   @override
   State<StopOrderView> createState() => _StopOrderViewState();
@@ -380,6 +389,13 @@ class _StopOrderViewState extends State<StopOrderView> {
       direction: widget.direction,
       schoolStopId: schoolStopId,
     );
+    // A finished trip has no "current" stop: the progress engine still
+    // names the first unreached stop (the school, on a completed outbound
+    // trip — school is only ever "reached" by the trip finishing), which
+    // would paint a "Heading here now" chip and a highlighted marker on a
+    // record that is over. Read-only mode clears it at the source, so
+    // every consumer below (timeline row, map marker) agrees.
+    final currentStopId = widget.readOnly ? null : progress.currentStopId;
 
     final ratio = MediaQuery.of(context).devicePixelRatio;
 
@@ -390,7 +406,7 @@ class _StopOrderViewState extends State<StopOrderView> {
     final markers = <Marker>{};
     for (var i = 0; i < order.length; i++) {
       final id = order[i];
-      final isCurrent = progress.currentStopId == id;
+      final isCurrent = currentStopId == id;
 
       if (id == schoolStopId) {
         if (schoolPoint == null) continue;
@@ -476,7 +492,7 @@ class _StopOrderViewState extends State<StopOrderView> {
     // and the bus icon, both fire-and-forget with a repaint on completion —
     // the same cache-miss-then-repaint pattern the admin fleet map uses.
     if (schoolPoint != null) {
-      final schoolIsCurrent = progress.currentStopId == schoolStopId;
+      final schoolIsCurrent = currentStopId == schoolStopId;
       final schoolColor = schoolIsCurrent
           ? Theme.of(context).colorScheme.primary
           : Theme.of(context).colorScheme.tertiary;
@@ -516,10 +532,10 @@ class _StopOrderViewState extends State<StopOrderView> {
     // return trip's first leg or an outbound trip's last one, otherwise
     // whichever student's marker above is drawn in the "current" state.
     LatLng? currentStopPoint;
-    if (progress.currentStopId == schoolStopId) {
+    if (currentStopId == schoolStopId) {
       currentStopPoint = schoolPoint;
     } else {
-      final currentStudent = students[progress.currentStopId];
+      final currentStudent = students[currentStopId];
       if (currentStudent != null && currentStudent.hasLocation) {
         currentStopPoint = LatLng(
           currentStudent.latitude!,
@@ -753,44 +769,46 @@ class _StopOrderViewState extends State<StopOrderView> {
             ),
           ),
         const SizedBox(height: AppSpacing.md),
-        _DropOffAllButton(
-          onBoard: studentsStillOnBoard(
-            stopOrder: order.where((id) => id != schoolStopId).toList(),
-            boardedStudents: boarded,
-            droppedOffStudents: droppedOff,
+        if (!widget.readOnly) ...[
+          _DropOffAllButton(
+            onBoard: studentsStillOnBoard(
+              stopOrder: order.where((id) => id != schoolStopId).toList(),
+              boardedStudents: boarded,
+              droppedOffStudents: droppedOff,
+            ),
+            students: students,
+            tripStatus: widget.tripStatus,
+            busy: context
+                .select<TripsBloc, Set<String>>((bloc) {
+                  final state = bloc.state;
+                  return state is TripsLoaded
+                      ? state.busyActions
+                      : const <String>{};
+                })
+                .contains(TripActionKeys.dropOffAll),
+            onConfirmed: (ids) {
+              context.read<TripsBloc>().add(
+                TripStudentsDroppedOff(
+                  schoolId: widget.schoolId,
+                  tripId: widget.tripId,
+                  studentIds: ids.toList(),
+                ),
+              );
+            },
           ),
-          students: students,
-          tripStatus: widget.tripStatus,
-          busy: context
-              .select<TripsBloc, Set<String>>((bloc) {
-                final state = bloc.state;
-                return state is TripsLoaded
-                    ? state.busyActions
-                    : const <String>{};
-              })
-              .contains(TripActionKeys.dropOffAll),
-          onConfirmed: (ids) {
-            context.read<TripsBloc>().add(
-              TripStudentsDroppedOff(
-                schoolId: widget.schoolId,
-                tripId: widget.tripId,
-                studentIds: ids.toList(),
-              ),
-            );
-          },
-        ),
-        NextStopEtaCard(
-          schoolId: widget.schoolId,
-          tripId: widget.tripId,
-          tripStatus: widget.tripStatus,
-          direction: widget.direction,
-          order: order,
-          students: students,
-          boarded: boarded,
-          droppedOff: droppedOff,
-          routePolyline: widget.routePolyline,
-        ),
-        const SizedBox(height: AppSpacing.md),
+          NextStopEtaCard(
+            schoolId: widget.schoolId,
+            tripId: widget.tripId,
+            tripStatus: widget.tripStatus,
+            direction: widget.direction,
+            order: order,
+            students: students,
+            boarded: boarded,
+            droppedOff: droppedOff,
+            routePolyline: widget.routePolyline,
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
         // Outbound trips end at school (the historical, still-common case);
         // a return trip starts there instead — boarding happens at school,
         // and the final stop is each student's own pickup/drop-off point.
@@ -807,6 +825,10 @@ class _StopOrderViewState extends State<StopOrderView> {
           buildDefaultDragHandles: false,
           itemCount: order.length,
           onReorderItem: (oldIndex, newIndex) {
+            // A finished trip's record cannot be reordered — and with no
+            // drag handles (below) this is unreachable anyway; the guard
+            // is belt and braces, not the mechanism.
+            if (widget.readOnly) return;
             if (newIndex == oldIndex) return;
             final updated = [...order];
             final item = updated.removeAt(oldIndex);
@@ -834,6 +856,10 @@ class _StopOrderViewState extends State<StopOrderView> {
                   ? state.busyActions
                   : const <String>{};
             });
+            // In read-only mode nothing here writes: the row gets no
+            // callbacks and hides its buttons, so the record can never
+            // fire a board/drop-off/verify/absent write by accident.
+            final actionsEnabled = !widget.readOnly;
             return _TimelineRow(
               key: ValueKey(order[i]),
               index: i,
@@ -865,10 +891,11 @@ class _StopOrderViewState extends State<StopOrderView> {
               isSchool: isSchool,
               isBoarded: isBoarded,
               isDroppedOff: droppedOff.contains(order[i]),
-              isCurrent: progress.currentStopId == order[i],
+              isCurrent: currentStopId == order[i],
               absenceReported: _absenceReported.contains(order[i]),
               isAbsentToday: students[order[i]]?.isAbsentToday ?? false,
-              dragHandle: isPending
+              showActions: actionsEnabled,
+              dragHandle: isPending && actionsEnabled
                   ? ReorderableDragStartListener(
                       index: i,
                       child: Icon(
@@ -878,25 +905,29 @@ class _StopOrderViewState extends State<StopOrderView> {
                       ),
                     )
                   : null,
-              onBoard: () => context.read<TripsBloc>().add(
-                TripStudentBoarded(
-                  schoolId: widget.schoolId,
-                  tripId: widget.tripId,
-                  studentId: order[i],
-                ),
-              ),
-              onDropOff: () => context.read<TripsBloc>().add(
-                TripStudentDroppedOff(
-                  schoolId: widget.schoolId,
-                  tripId: widget.tripId,
-                  studentId: order[i],
-                ),
-              ),
+              onBoard: actionsEnabled
+                  ? () => context.read<TripsBloc>().add(
+                      TripStudentBoarded(
+                        schoolId: widget.schoolId,
+                        tripId: widget.tripId,
+                        studentId: order[i],
+                      ),
+                    )
+                  : () {},
+              onDropOff: actionsEnabled
+                  ? () => context.read<TripsBloc>().add(
+                      TripStudentDroppedOff(
+                        schoolId: widget.schoolId,
+                        tripId: widget.tripId,
+                        studentId: order[i],
+                      ),
+                    )
+                  : () {},
               boardBusy: busyActions.contains(TripActionKeys.board(order[i])),
               dropOffBusy: busyActions.contains(
                 TripActionKeys.dropOff(order[i]),
               ),
-              onVerifyPickup: students[order[i]] == null
+              onVerifyPickup: !actionsEnabled || students[order[i]] == null
                   ? null
                   : () => showPickupVerificationSheet(
                       context,
@@ -909,7 +940,8 @@ class _StopOrderViewState extends State<StopOrderView> {
               // the student's own record would add a duplicate log entry and
               // tell the school nothing new.
               onMarkAbsent:
-                  students[order[i]] == null ||
+                  !actionsEnabled ||
+                      students[order[i]] == null ||
                       students[order[i]]!.isAbsentToday
                   ? null
                   : () => _reportAbsence(students[order[i]]!),
@@ -1442,6 +1474,11 @@ class _TimelineRow extends StatelessWidget {
     required this.onMarkAbsent,
     this.boardBusy = false,
     this.dropOffBusy = false,
+    // A finished trip's record: the state pills stay (they are the record),
+    // but nothing here writes anything — no Board/Drop-off, no verify, no
+    // mark-absent, no drag handle. The parent enforces it by passing no
+    // callbacks at all (below); this flag only hides the buttons.
+    this.showActions = true,
   });
 
   final int index;
@@ -1465,6 +1502,7 @@ class _TimelineRow extends StatelessWidget {
   final VoidCallback onDropOff;
   final VoidCallback? onVerifyPickup;
   final VoidCallback? onMarkAbsent;
+  final bool showActions;
   // The board/drop-off write for this student is in flight — the button
   // spins and takes no second tap instead of sitting unchanged until the
   // Firestore round trip comes back (note 4).
@@ -1615,7 +1653,10 @@ class _TimelineRow extends StatelessWidget {
                   ),
                   // Aboard and still to hand over: one action, sized for a
                   // driver standing at the door.
-                  if (!isSchool && isBoarded && !isDroppedOff) ...[
+                  if (showActions &&
+                      !isSchool &&
+                      isBoarded &&
+                      !isDroppedOff) ...[
                     const SizedBox(height: AppSpacing.md),
                     Row(
                       children: [
@@ -1639,7 +1680,7 @@ class _TimelineRow extends StatelessWidget {
                       ],
                     ),
                   ],
-                  if (!isSchool && !isBoarded) ...[
+                  if (showActions && !isSchool && !isBoarded) ...[
                     const SizedBox(height: AppSpacing.md),
                     Row(
                       children: [

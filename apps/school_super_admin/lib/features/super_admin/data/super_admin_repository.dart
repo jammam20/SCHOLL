@@ -100,6 +100,20 @@ class SuperAdminRepository {
         .snapshots();
   }
 
+  /// Every *approved* 'admin' membership across every school — the
+  /// counterpart to [watchPendingAdmins] (27 November test, note 32):
+  /// approval used to be provable only by a request disappearing from
+  /// the pending list, with no place at all to see who is already an
+  /// admin of which school. Same collection-group shape, same per-document
+  /// read rule as the pending query.
+  Stream<QuerySnapshot<Map<String, dynamic>>> watchApprovedAdmins() {
+    return _firestore
+        .collectionGroup('members')
+        .where('role', isEqualTo: 'admin')
+        .where('status', isEqualTo: 'approved')
+        .snapshots();
+  }
+
   Future<void> _setAdminStatus({
     required String schoolId,
     required String uid,

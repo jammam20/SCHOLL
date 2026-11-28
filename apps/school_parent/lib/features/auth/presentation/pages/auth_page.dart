@@ -6,6 +6,21 @@ import '../../../home/presentation/parent_home_page.dart';
 import '../../data/firebase_auth_repository.dart';
 import '../cubit/auth_cubit.dart';
 
+/// Whether the sign-in form must be emptied when [next] arrives: the user
+/// just left the app (signed in, pending, rejected or disabled) and is back
+/// on the sign-in form — the previous account's email and password must not
+/// sit in the fields (27 November test, note 18: the form came back with
+/// old data after sign-out). A failed sign-in (AuthLoading →
+/// AuthSignedOut) keeps what the user typed, so they can fix it instead
+/// of retyping everything.
+bool shouldClearSignInForm(AuthState previous, AuthState next) {
+  if (next is! AuthSignedOut) return false;
+  return previous is AuthSignedIn ||
+      previous is AuthPendingApproval ||
+      previous is AuthRejected ||
+      previous is AuthDisabled;
+}
+
 class AuthPage extends StatefulWidget {
   const AuthPage({super.key});
 
@@ -20,6 +35,11 @@ class _AuthPageState extends State<AuthPage> {
   final _password = TextEditingController();
   final _schoolCode = TextEditingController();
   bool _registering = false;
+
+  /// The last auth state this page rendered, so the sign-out transition
+  /// (inside → signed out) can empty the form — see
+  /// [shouldClearSignInForm]. Tracked in the listener, never in build.
+  AuthState? _lastAuthState;
 
   @override
   void dispose() {
@@ -44,7 +64,22 @@ class _AuthPageState extends State<AuthPage> {
   }
 
   @override
-  Widget build(BuildContext context) => BlocBuilder<AuthCubit, AuthState>(
+  Widget build(BuildContext context) => BlocConsumer<AuthCubit, AuthState>(
+    listener: (context, state) {
+      final previous = _lastAuthState;
+      _lastAuthState = state;
+      if (previous != null && shouldClearSignInForm(previous, state)) {
+        _name.clear();
+        _email.clear();
+        _password.clear();
+        _schoolCode.clear();
+        // The mode switch is a rebuild, so it waits for the next frame —
+        // the controller clears above are safe immediately.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() => _registering = false);
+        });
+      }
+    },
     builder: (context, state) {
       // ParentHomePage brings its own full-screen Scaffold (app bar +
       // per-child trip/map cards), so it must not be nested inside the
@@ -318,6 +353,7 @@ class _SignInForm extends StatelessWidget {
           if (registering)
             TextFormField(
               controller: name,
+              autofocus: true,
               decoration: InputDecoration(
                 labelText: const S(
                   'Full name',
@@ -359,6 +395,7 @@ class _SignInForm extends StatelessWidget {
           if (registering) const SizedBox(height: AppSpacing.lg),
           TextFormField(
             controller: email,
+            autofocus: !registering,
             keyboardType: TextInputType.emailAddress,
             decoration: InputDecoration(
               labelText: const S(

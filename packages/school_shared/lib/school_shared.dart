@@ -10,6 +10,7 @@ export 'src/enums/community_report_status.dart';
 export 'src/enums/deviation_status.dart';
 export 'src/enums/emergency_status.dart';
 export 'src/enums/emergency_type.dart';
+export 'src/enums/incident_severity.dart';
 export 'src/enums/incident_status.dart';
 export 'src/enums/incident_type.dart';
 export 'src/enums/maintenance_item_type.dart';
@@ -50,6 +51,7 @@ export 'src/models/trip.dart';
 // Domain
 export 'src/domain/deviation_engine.dart';
 export 'src/domain/eta_engine.dart';
+export 'src/domain/trip_lateness.dart';
 
 // Data
 export 'src/data/place_search_service.dart';

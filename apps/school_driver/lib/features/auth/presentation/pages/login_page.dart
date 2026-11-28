@@ -382,6 +382,7 @@ class _SignInFormState extends State<_SignInForm> {
           if (registering) ...[
             TextFormField(
               controller: widget.name,
+              autofocus: true,
               decoration: InputDecoration(
                 labelText: const S(
                   'Full name',
@@ -425,6 +426,7 @@ class _SignInFormState extends State<_SignInForm> {
           ],
           TextFormField(
             controller: widget.email,
+            autofocus: !registering,
             keyboardType: TextInputType.emailAddress,
             decoration: InputDecoration(
               labelText: const S(

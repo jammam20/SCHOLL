@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:school_shared/school_shared.dart';
 
 import '../../../widgets/activity_timeline.dart';
+import '../../pickup_points/data/pickup_points_repository.dart';
 import '../../routes/data/routes_repository.dart';
 import '../data/students_repository.dart';
 
@@ -203,26 +204,54 @@ class _StudentDetailBody extends StatelessWidget {
                             es: 'No asignado',
                           ).of(context),
                     ),
-                    SettingsTile(
-                      icon: Icons.location_on_rounded,
-                      tone: student.hasLocation
-                          ? colors.success
-                          : colors.warning,
-                      title: const S(
-                        'Pickup / drop-off location',
-                        'نقطة الاستلام/التسليم',
-                        fr: 'Lieu de prise en charge / dépose',
-                        es: 'Lugar de recogida / entrega',
-                      ).of(context),
-                      subtitle: student.hasLocation
-                          ? '${student.latitude!.toStringAsFixed(5)}, '
-                                '${student.longitude!.toStringAsFixed(5)}'
-                          : const S(
-                              'Not set',
-                              'مش متحددة',
-                              fr: 'Non défini',
-                              es: 'No definido',
-                            ).of(context),
+                    // Note 27: the linked named pickup point's name is
+                    // what the admin sees — not two decimals. A student
+                    // with coordinates but no linked point (a custom map
+                    // pin) still shows the coordinates, and one with
+                    // neither shows "Not set".
+                    StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                      stream: PickupPointsRepository().watchPickupPoints(
+                        schoolId,
+                      ),
+                      builder: (context, pointsSnapshot) {
+                        final points = (pointsSnapshot.data?.docs ?? [])
+                            .map(
+                              (doc) => PickupPoint.fromMap(doc.id, doc.data()),
+                            )
+                            .toList();
+                        final linked = student.pickupPointId == null
+                            ? null
+                            : points
+                                  .where(
+                                    (point) =>
+                                        point.id == student.pickupPointId,
+                                  )
+                                  .firstOrNull;
+                        final subtitle = linked != null
+                            ? linked.name
+                            : student.hasLocation
+                            ? '${student.latitude!.toStringAsFixed(5)}, '
+                                  '${student.longitude!.toStringAsFixed(5)}'
+                            : const S(
+                                'Not set',
+                                'مش متحددة',
+                                fr: 'Non défini',
+                                es: 'No definido',
+                              ).of(context);
+                        return SettingsTile(
+                          icon: Icons.location_on_rounded,
+                          tone: student.hasLocation
+                              ? colors.success
+                              : colors.warning,
+                          title: const S(
+                            'Pickup / drop-off location',
+                            'نقطة الاستلام/التسليم',
+                            fr: 'Lieu de prise en charge / dépose',
+                            es: 'Lugar de recogida / entrega',
+                          ).of(context),
+                          subtitle: subtitle,
+                        );
+                      },
                     ),
                     if (student.hasPendingLocationRequest)
                       SettingsTile(

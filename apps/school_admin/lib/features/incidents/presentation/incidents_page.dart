@@ -550,10 +550,24 @@ class _IncidentRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                incidentTypeLabel(incident.type, context),
-                style: theme.textTheme.titleSmall,
-                overflow: TextOverflow.ellipsis,
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      incidentTypeLabel(incident.type, context),
+                      style: theme.textTheme.titleSmall,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  // Note 29: how bad the driver judged it — the admin
+                  // triages the table by it, so it sits beside the type,
+                  // not buried in the detail dialog.
+                  StatusBadge(
+                    label: incidentSeverityLabel(incident.severity, context),
+                    tone: incidentSeverityTone(incident.severity),
+                  ),
+                ],
               ),
               if (incident.notes != null && incident.notes!.isNotEmpty)
                 Text(
@@ -805,6 +819,11 @@ class _ResolveIncidentDialogState extends State<_ResolveIncidentDialog> {
             Text(
               incidentTypeLabel(widget.incident.type, context),
               style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            StatusBadge(
+              label: incidentSeverityLabel(widget.incident.severity, context),
+              tone: incidentSeverityTone(widget.incident.severity),
             ),
             if (widget.incident.notes != null &&
                 widget.incident.notes!.isNotEmpty) ...[
