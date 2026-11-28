@@ -67,6 +67,31 @@ class TripsRepository {
     });
   }
 
+  /// The extra timestamp fields a status update to [status] must carry so
+  /// a trip's operational timestamps stay true no matter which path moved
+  /// it there — not just the driver's Start tap.
+  ///
+  /// `startedAt` means "this trip actually went active", and the Reports
+  /// tab, the control centre's on-time rate and the per-driver figures all
+  /// read it. The Start tap already passes its own `startedAt`, and a trip
+  /// that went active before (pause/resume, emergency resolve) already has
+  /// one — so this stamps it only when the trip is becoming active, has
+  /// none yet, and the caller didn't supply one. A completed trip without
+  /// it used to vanish from both Reports figures (27 November, note 35:
+  /// "—" after the first completed trip, filled only after the second).
+  static Map<String, dynamic> timestampExtrasForActivation({
+    required TripStatus status,
+    required bool hasStartedAt,
+    Map<String, dynamic> extra = const {},
+  }) {
+    if (status == TripStatus.active &&
+        !hasStartedAt &&
+        !extra.containsKey('startedAt')) {
+      return {'startedAt': FieldValue.serverTimestamp()};
+    }
+    return const {};
+  }
+
   // A transaction rather than a blind `.update()`: it re-reads the trip's
   // *current* status from the server at write time and re-validates the
   // transition against it there, inside the same atomic operation — so
@@ -113,6 +138,11 @@ class TripsRepository {
 
       transaction.update(tripRef, {
         'status': status.name,
+        ...timestampExtrasForActivation(
+          status: status,
+          hasStartedAt: data['startedAt'] != null,
+          extra: extra,
+        ),
         ...extra,
         'updatedAt': FieldValue.serverTimestamp(),
       });

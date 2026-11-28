@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:school_shared/school_shared.dart';
@@ -7,10 +8,12 @@ import '../../analytics/presentation/analytics_tab.dart';
 import '../../audit/presentation/audit_trail_page.dart';
 import '../../buses/data/buses_repository.dart';
 import '../../common/presentation/domain_labels.dart';
+import '../../dashboard/domain/operations_snapshot.dart';
 import '../../deviations/data/deviations_repository.dart';
 import '../../drivers/data/drivers_repository.dart';
 import '../../emergencies/data/emergencies_repository.dart';
 import '../../incidents/data/incidents_repository.dart';
+import '../../ops/data/ops_tracking_repository.dart';
 import '../../parents/data/parents_repository.dart';
 import '../../search/presentation/global_search_page.dart';
 import '../../students/data/students_repository.dart';
@@ -360,22 +363,47 @@ class _PendingRequestsChip extends StatelessWidget {
 
 /// The live counts + alert feed. One place, so the numbers and the alerts
 /// are always computed from the same snapshot of the same streams.
-class _LiveOperationsSection extends StatelessWidget {
+///
+/// Stateful only because "Buses on the road" needs live broadcast proof
+/// (note 13): the set of trip ids currently broadcasting lives here, fed
+/// by one RTDB subscriber per active/paused trip, and a fix arriving or
+/// going away rebuilds the counts.
+class _LiveOperationsSection extends StatefulWidget {
   const _LiveOperationsSection({required this.schoolId, required this.onJump});
 
   final String schoolId;
   final void Function(DashboardJumpTarget target) onJump;
 
   @override
+  State<_LiveOperationsSection> createState() => _LiveOperationsSectionState();
+}
+
+class _LiveOperationsSectionState extends State<_LiveOperationsSection> {
+  /// Trip ids with a live RTDB position right now. A trip enters this set
+  /// when its subscriber first sees latitude/longitude on the node, and
+  /// leaves it when the node goes away or the subscriber unmounts.
+  final Set<String> _broadcastingTripIds = {};
+
+  void _onBroadcastChanged(String tripId, bool isBroadcasting) {
+    final changed = isBroadcasting
+        ? _broadcastingTripIds.add(tripId)
+        : _broadcastingTripIds.remove(tripId);
+    if (changed) setState(() {});
+  }
+
+  @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: TripsRepository().watchTrips(schoolId),
+      stream: TripsRepository().watchTrips(widget.schoolId),
       builder: (context, tripsSnapshot) {
         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: StudentsRepository().watchStudents(schoolId, limit: 300),
+          stream: StudentsRepository().watchStudents(
+            widget.schoolId,
+            limit: 300,
+          ),
           builder: (context, studentsSnapshot) {
             return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: BusesRepository().watchBuses(schoolId),
+              stream: BusesRepository().watchBuses(widget.schoolId),
               builder: (context, busesSnapshot) {
                 if (tripsSnapshot.hasError ||
                     studentsSnapshot.hasError ||
@@ -412,12 +440,26 @@ class _LiveOperationsSection extends StatelessWidget {
                     .map((doc) => SchoolBus.fromMap(doc.id, doc.data()))
                     .toList();
 
-                final snapshot = _OperationsSnapshot.from(
+                final snapshot = OperationsSnapshot.from(
                   trips: trips,
                   tripDocs: tripDocs,
                   students: students,
                   buses: buses,
+                  broadcastingTripIds: _broadcastingTripIds,
                 );
+
+                // One broadcast subscriber per trip that could count as
+                // on the road. The snapshot's own today-filter decides
+                // what counts; a stale active trip from another day just
+                // holds a harmless extra subscription.
+                final broadcastWatchIds = trips
+                    .where(
+                      (trip) =>
+                          trip.status == TripStatus.active ||
+                          trip.status == TripStatus.paused,
+                    )
+                    .map((trip) => trip.id)
+                    .toList();
 
                 return Padding(
                   padding: const EdgeInsets.fromLTRB(
@@ -429,11 +471,20 @@ class _LiveOperationsSection extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      for (final tripId in broadcastWatchIds)
+                        _TripBroadcastSubscriber(
+                          schoolId: widget.schoolId,
+                          tripId: tripId,
+                          onBroadcastChanged: _onBroadcastChanged,
+                        ),
                       _FleetCounts(snapshot: snapshot),
                       const SizedBox(height: AppSpacing.xl2),
                       _StudentCounts(snapshot: snapshot),
                       const SizedBox(height: AppSpacing.xl2),
-                      _AlertFeed(schoolId: schoolId, onJump: onJump),
+                      _AlertFeed(
+                        schoolId: widget.schoolId,
+                        onJump: widget.onJump,
+                      ),
                     ],
                   ),
                 );
@@ -446,159 +497,66 @@ class _LiveOperationsSection extends StatelessWidget {
   }
 }
 
-/// Today's operational picture, derived purely from records already read.
-class _OperationsSnapshot {
-  const _OperationsSnapshot({
-    required this.totalBuses,
-    required this.activeBuses,
-    required this.busesOnRoad,
-    required this.busesInEmergency,
-    required this.notStarted,
-    required this.likelyDelayed,
-    required this.completedToday,
-    required this.expectedStudents,
-    required this.boardedStudents,
-    required this.droppedOffStudents,
-    required this.absentStudents,
-    required this.onTimeRate,
-    required this.busesWithExpiringDocs,
+/// Watches one trip's RTDB live-position node and reports whether the bus
+/// is broadcasting at all — latitude/longitude present means yes, anything
+/// else (no node, node without coordinates) means no. The same node the
+/// live-ops map reads for its markers; this subscriber only cares that it
+/// exists, so the control centre's "Buses on the road" count (note 13)
+/// never credits a trip that isn't sending its location.
+class _TripBroadcastSubscriber extends StatefulWidget {
+  const _TripBroadcastSubscriber({
+    required this.schoolId,
+    required this.tripId,
+    required this.onBroadcastChanged,
   });
 
-  /// A scheduled trip is treated as "likely delayed" once it is more than
-  /// this far past its scheduled time without having started. It is a
-  /// heuristic, and is labelled as one in the UI — the system records no
-  /// authoritative "this trip is late" flag.
-  static const delayGrace = Duration(minutes: 10);
+  final String schoolId;
+  final String tripId;
+  final void Function(String tripId, bool isBroadcasting) onBroadcastChanged;
 
-  factory _OperationsSnapshot.from({
-    required List<SchoolTrip> trips,
-    required Map<String, Map<String, dynamic>> tripDocs,
-    required List<Student> students,
-    required List<SchoolBus> buses,
-  }) {
-    final now = DateTime.now();
-    bool isToday(DateTime date) =>
-        date.year == now.year && date.month == now.month && date.day == now.day;
+  @override
+  State<_TripBroadcastSubscriber> createState() =>
+      _TripBroadcastSubscriberState();
+}
 
-    final todaysTrips = trips
-        .where((trip) => isToday(trip.scheduledAt))
-        .toList();
-
-    final onRoad = todaysTrips
-        .where(
-          (trip) =>
-              trip.status == TripStatus.active ||
-              trip.status == TripStatus.starting ||
-              trip.status == TripStatus.paused ||
-              trip.status == TripStatus.emergency,
-        )
-        .toList();
-
-    final notStarted = todaysTrips
-        .where((trip) => trip.status == TripStatus.scheduled)
-        .toList();
-
-    final delayed = notStarted
-        .where((trip) => now.difference(trip.scheduledAt) > delayGrace)
-        .length;
-
-    final completed = todaysTrips
-        .where((trip) => trip.status == TripStatus.completed)
-        .toList();
-
-    // Boarding counts come from the live trip documents' own arrays, which
-    // is the only place this state exists.
-    final boarded = <String>{};
-    final droppedOff = <String>{};
-    for (final trip in [...onRoad, ...completed]) {
-      final data = tripDocs[trip.id];
-      if (data == null) continue;
-      boarded.addAll(
-        List<String>.from(data['boardedStudents'] as List? ?? const []),
-      );
-      droppedOff.addAll(
-        List<String>.from(data['droppedOffStudents'] as List? ?? const []),
-      );
-    }
-
-    final activeStudents = students
-        .where((student) => student.isActive && student.approved)
-        .toList();
-    final absent = activeStudents.where((s) => s.isAbsentToday).length;
-
-    // "Expected" = active, approved, assigned to a route, and not marked
-    // absent today. A student with no route rides no trip, so counting
-    // them as expected would overstate every boarding figure.
-    final expected = activeStudents
-        .where(
-          (student) =>
-              !student.isAbsentToday &&
-              student.routeId != null &&
-              student.routeId!.isNotEmpty,
-        )
-        .length;
-
-    final startedToday = completed
-        .where((trip) => trip.startedAt != null)
-        .toList();
-    final onTime = startedToday
-        .where(
-          (trip) =>
-              trip.startedAt!.difference(trip.scheduledAt) <=
-              const Duration(minutes: 10),
-        )
-        .length;
-
-    return _OperationsSnapshot(
-      totalBuses: buses.length,
-      activeBuses: buses.where((bus) => bus.isActive).length,
-      busesOnRoad: onRoad.length,
-      busesInEmergency: onRoad
-          .where((trip) => trip.status == TripStatus.emergency)
-          .length,
-      notStarted: notStarted.length,
-      likelyDelayed: delayed,
-      completedToday: completed.length,
-      expectedStudents: expected,
-      boardedStudents: boarded.length,
-      droppedOffStudents: droppedOff.length,
-      absentStudents: absent,
-      onTimeRate: startedToday.isEmpty ? null : onTime / startedToday.length,
-      busesWithExpiringDocs: buses
-          .where((bus) => bus.hasExpiringDocuments(now))
-          .length,
-    );
+class _TripBroadcastSubscriberState extends State<_TripBroadcastSubscriber> {
+  @override
+  void dispose() {
+    widget.onBroadcastChanged(widget.tripId, false);
+    super.dispose();
   }
 
-  final int totalBuses;
-  final int activeBuses;
-  final int busesOnRoad;
-  final int busesInEmergency;
-  final int notStarted;
-  final int likelyDelayed;
-  final int completedToday;
-  final int expectedStudents;
-  final int boardedStudents;
-  final int droppedOffStudents;
-  final int absentStudents;
-
-  /// Null when no trip has both started and completed today — genuinely
-  /// unknown, not 0%.
-  final double? onTimeRate;
-  final int busesWithExpiringDocs;
-
-  /// Expected students who are neither boarded nor already dropped off.
-  int get pendingStudents {
-    final handled = boardedStudents;
-    final pending = expectedStudents - handled;
-    return pending < 0 ? 0 : pending;
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<DatabaseEvent>(
+      stream: OpsTrackingRepository().watchTripLocation(
+        schoolId: widget.schoolId,
+        tripId: widget.tripId,
+      ),
+      builder: (context, snapshot) {
+        final raw = snapshot.data?.snapshot.value;
+        var isBroadcasting = false;
+        if (raw is Map) {
+          final data = Map<Object?, Object?>.from(raw);
+          isBroadcasting =
+              (data['latitude'] as num?) != null &&
+              (data['longitude'] as num?) != null;
+        }
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            widget.onBroadcastChanged(widget.tripId, isBroadcasting);
+          }
+        });
+        return const SizedBox.shrink();
+      },
+    );
   }
 }
 
 class _FleetCounts extends StatelessWidget {
   const _FleetCounts({required this.snapshot});
 
-  final _OperationsSnapshot snapshot;
+  final OperationsSnapshot snapshot;
 
   @override
   Widget build(BuildContext context) {
@@ -717,7 +675,7 @@ class _FleetCounts extends StatelessWidget {
 class _StudentCounts extends StatelessWidget {
   const _StudentCounts({required this.snapshot});
 
-  final _OperationsSnapshot snapshot;
+  final OperationsSnapshot snapshot;
 
   @override
   Widget build(BuildContext context) {

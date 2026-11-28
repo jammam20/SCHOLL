@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:school_shared/school_shared.dart';
 
 import '../data/reports_repository.dart';
+import '../domain/report_stats.dart';
 
 /// Real, computed operational reports — attendance and trip performance —
 /// built entirely from data the app already writes (absenceLog entries,
@@ -195,36 +196,13 @@ class _ReportsBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final completed = trips
-        .where((t) => t.status == TripStatus.completed)
-        .toList();
-    final cancelled = trips
-        .where((t) => t.status == TripStatus.cancelled)
-        .length;
+    final stats = computeReportStats(trips);
+    final completionRate = stats.completionRate;
+    final onTimeRate = stats.onTimeRate;
+    final avgDuration = stats.avgDuration;
     final emergencies = trips
         .where((t) => t.status == TripStatus.emergency)
         .length;
-    final finished = completed.length + cancelled;
-    final completionRate = finished == 0 ? null : completed.length / finished;
-
-    final onTimeGrace = const Duration(minutes: 10);
-    final withStart = completed.where((t) => t.startedAt != null).toList();
-    final onTime = withStart
-        .where((t) => t.startedAt!.difference(t.scheduledAt) <= onTimeGrace)
-        .length;
-    final onTimeRate = withStart.isEmpty ? null : onTime / withStart.length;
-
-    final durations = completed
-        .where((t) => t.startedAt != null && t.completedAt != null)
-        .map((t) => t.completedAt!.difference(t.startedAt!))
-        .toList();
-    final avgDuration = durations.isEmpty
-        ? null
-        : Duration(
-            seconds:
-                durations.fold<int>(0, (total, d) => total + d.inSeconds) ~/
-                durations.length,
-          );
 
     final absenceCounts = <String, int>{};
     for (final entry in absences) {

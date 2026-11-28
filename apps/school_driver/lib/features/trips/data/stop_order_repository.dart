@@ -1,10 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:geolocator/geolocator.dart';
 import 'package:school_shared/school_shared.dart';
 
 import '../../schools/data/schools_repository.dart';
 import '../../../tracking/data/driver_tracking_repository.dart';
+import '../domain/stop_ordering.dart';
 import '../domain/trip_completion_guard.dart' show schoolArrivalRadiusMetres;
 import '../domain/trip_operation_exception.dart';
 
@@ -148,10 +150,11 @@ class StopOrderRepository {
   ///    students, so the search starts from the driver's own live GPS
   ///    position, and the school — the fixed destination — is appended
   ///    last.
-  ///  - **return** (school -> home): the bus starts at the school, so the
-  ///    search starts from the school's own location instead of the
-  ///    driver's (who may not even be there yet), and the school is placed
-  ///    *first* rather than last.
+  ///  - **return** (school -> home): the search starts from the bus's
+  ///    last broadcast position when there is one (note 15 — the bus
+  ///    starts wherever it actually is), else the school's own location
+  ///    (the run starts at the gate), and the school is placed *first*
+  ///    rather than last.
   ///
   /// Always writes *some* order, even in the worst case — a driver stuck on
   /// "Computing today's pickup order…" forever with no way to proceed is
@@ -161,8 +164,10 @@ class StopOrderRepository {
   /// forever, even though the driver's continuous location broadcast in
   /// [DriverTrackingRepository] kept working fine — a one-shot fix and a
   /// continuous stream can fail independently) falls back to the route's
-  /// own student order instead. The driver can still manually reorder from
-  /// there once the fallback order exists.
+  /// own student order instead. The fallback is logged, not silent, so
+  /// the next test run can tell from the log that it fired rather than
+  /// guessing from the order alone. The driver can still manually reorder
+  /// from there once the fallback order exists.
   Future<void> computeInitialOrder({
     required String schoolId,
     required String tripId,
@@ -189,24 +194,24 @@ class StopOrderRepository {
         })
         .nonNulls
         .toList();
-    final fallbackOrder = students.map((s) => s.id).toList();
 
     final List<String> order;
     if (direction == TripDirection.returnTrip) {
-      final school = await SchoolsRepository()
-          .watchSchool(schoolId: schoolId)
-          .first;
-      order = [
-        schoolStopId,
-        if (school != null && school.hasLocation)
-          ..._nearestNeighborOrder(
-            startLat: school.latitude!,
-            startLng: school.longitude!,
-            students: students,
-          )
-        else
-          ...fallbackOrder,
-      ];
+      final startPosition = await _resolveReturnStartPosition(
+        schoolId: schoolId,
+        tripId: tripId,
+      );
+      final built = buildStopOrder(
+        students: students,
+        startPosition: startPosition,
+      );
+      if (built.usedFallback) {
+        debugPrint(
+          '[stop-order] return trip $tripId: no bus position and no '
+          'school location — using route student order',
+        );
+      }
+      order = [schoolStopId, ...built.studentOrder];
     } else {
       Position? position;
       try {
@@ -219,20 +224,47 @@ class StopOrderRepository {
       } catch (_) {
         position = null;
       }
-      order = [
-        if (position != null)
-          ..._nearestNeighborOrder(
-            startLat: position.latitude,
-            startLng: position.longitude,
-            students: students,
-          )
-        else
-          ...fallbackOrder,
-        schoolStopId,
-      ];
+      final built = buildStopOrder(
+        students: students,
+        startPosition: position == null
+            ? null
+            : (latitude: position.latitude, longitude: position.longitude),
+      );
+      if (built.usedFallback) {
+        debugPrint(
+          '[stop-order] outbound trip $tripId: GPS fix unavailable — '
+          'using route student order',
+        );
+      }
+      order = [...built.studentOrder, schoolStopId];
     }
 
     await setStopOrder(schoolId: schoolId, tripId: tripId, order: order);
+  }
+
+  /// Where a return run's nearest-neighbor search starts from: the bus's
+  /// own last broadcast position first — the same RTDB node the admin's
+  /// live map and the proximity checks already read, so "last known" means
+  /// where the bus actually was, not a fresh GPS fetch that can fail
+  /// independently. With no broadcast yet, the school's location: the run
+  /// starts at the gate, and the bus will be there. Null only when
+  /// neither exists, which is when the caller falls back to the route's
+  /// own student order.
+  Future<({double latitude, double longitude})?> _resolveReturnStartPosition({
+    required String schoolId,
+    required String tripId,
+  }) async {
+    final lastKnown = await _tracking.getLastKnownLocation(
+      schoolId: schoolId,
+      tripId: tripId,
+    );
+    final school = await _schools.getSchool(schoolId: schoolId);
+    return returnTripStartPosition(
+      lastKnownBusPosition: lastKnown,
+      schoolPosition: school != null && school.hasLocation
+          ? (latitude: school.latitude!, longitude: school.longitude!)
+          : null,
+    );
   }
 
   /// A reorder must carry exactly the same set of stops as whatever's
@@ -663,36 +695,5 @@ class StopOrderRepository {
     });
 
     if (failure != null) throw failure;
-  }
-
-  List<String> _nearestNeighborOrder({
-    required double startLat,
-    required double startLng,
-    required List<({String id, double latitude, double longitude})> students,
-  }) {
-    final remaining = [...students];
-    final ordered = <String>[];
-    var currentLat = startLat;
-    var currentLng = startLng;
-
-    while (remaining.isNotEmpty) {
-      remaining.sort(
-        (a, b) =>
-            haversineMeters(
-              currentLat,
-              currentLng,
-              a.latitude,
-              a.longitude,
-            ).compareTo(
-              haversineMeters(currentLat, currentLng, b.latitude, b.longitude),
-            ),
-      );
-      final nearest = remaining.removeAt(0);
-      ordered.add(nearest.id);
-      currentLat = nearest.latitude;
-      currentLng = nearest.longitude;
-    }
-
-    return ordered;
   }
 }
