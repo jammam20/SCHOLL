@@ -759,6 +759,14 @@ class _StopOrderViewState extends State<StopOrderView> {
           ),
           students: students,
           tripStatus: widget.tripStatus,
+          busy: context
+              .select<TripsBloc, Set<String>>((bloc) {
+                final state = bloc.state;
+                return state is TripsLoaded
+                    ? state.busyActions
+                    : const <String>{};
+              })
+              .contains(TripActionKeys.dropOffAll),
           onConfirmed: (ids) {
             context.read<TripsBloc>().add(
               TripStudentsDroppedOff(
@@ -811,6 +819,17 @@ class _StopOrderViewState extends State<StopOrderView> {
             final isSchool = order[i] == schoolStopId;
             final isBoarded = boarded.contains(order[i]);
             final isPending = !isSchool && !isBoarded;
+            // Which board/drop-off writes are in flight right now
+            // (note 4): the row spins the exact button that was tapped
+            // instead of sitting unchanged until the Firestore round trip
+            // comes back — an unchanged row is what made the first tap
+            // look "missed" in the 27 Nov test.
+            final busyActions = context.select<TripsBloc, Set<String>>((bloc) {
+              final state = bloc.state;
+              return state is TripsLoaded
+                  ? state.busyActions
+                  : const <String>{};
+            });
             return _TimelineRow(
               key: ValueKey(order[i]),
               index: i,
@@ -868,6 +887,10 @@ class _StopOrderViewState extends State<StopOrderView> {
                   tripId: widget.tripId,
                   studentId: order[i],
                 ),
+              ),
+              boardBusy: busyActions.contains(TripActionKeys.board(order[i])),
+              dropOffBusy: busyActions.contains(
+                TripActionKeys.dropOff(order[i]),
               ),
               onVerifyPickup: students[order[i]] == null
                   ? null
@@ -1383,6 +1406,8 @@ class _TimelineRow extends StatelessWidget {
     required this.onDropOff,
     required this.onVerifyPickup,
     required this.onMarkAbsent,
+    this.boardBusy = false,
+    this.dropOffBusy = false,
   });
 
   final int index;
@@ -1406,6 +1431,11 @@ class _TimelineRow extends StatelessWidget {
   final VoidCallback onDropOff;
   final VoidCallback? onVerifyPickup;
   final VoidCallback? onMarkAbsent;
+  // The board/drop-off write for this student is in flight — the button
+  // spins and takes no second tap instead of sitting unchanged until the
+  // Firestore round trip comes back (note 4).
+  final bool boardBusy;
+  final bool dropOffBusy;
 
   @override
   Widget build(BuildContext context) {
@@ -1568,7 +1598,8 @@ class _TimelineRow extends StatelessWidget {
                             ).of(context),
                             icon: Icons.how_to_reg_rounded,
                             tone: appColors.info,
-                            onPressed: onDropOff,
+                            loading: dropOffBusy,
+                            onPressed: dropOffBusy ? null : onDropOff,
                           ),
                         ),
                       ],
@@ -1599,7 +1630,8 @@ class _TimelineRow extends StatelessWidget {
                             ).of(context),
                             icon: Icons.person_add_alt_1_rounded,
                             tone: appColors.success,
-                            onPressed: onBoard,
+                            loading: boardBusy,
+                            onPressed: boardBusy ? null : onBoard,
                           ),
                         ),
                       ],
@@ -1681,12 +1713,16 @@ class _RowAction extends StatelessWidget {
     required this.icon,
     required this.tone,
     required this.onPressed,
+    this.loading = false,
   });
 
   final String label;
   final IconData icon;
   final Color tone;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
+  // The write for this row is in flight — show a spinner in place of
+  // the label and take no second tap (note 4).
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -1696,7 +1732,7 @@ class _RowAction extends StatelessWidget {
     return SizedBox(
       height: DriverSizes.tapTarget,
       child: FilledButton(
-        onPressed: onPressed,
+        onPressed: loading ? null : onPressed,
         style: FilledButton.styleFrom(
           backgroundColor: tone,
           foregroundColor: foreground,
@@ -1705,24 +1741,33 @@ class _RowAction extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.md),
           ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 22),
-            const SizedBox(width: AppSpacing.sm),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
+        child: loading
+            ? SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.2,
                   color: foreground,
                 ),
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 22),
+                  const SizedBox(width: AppSpacing.sm),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: foreground,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -1987,12 +2032,17 @@ class _DropOffAllButton extends StatelessWidget {
     required this.students,
     required this.tripStatus,
     required this.onConfirmed,
+    this.busy = false,
   });
 
   final Set<String> onBoard;
   final Map<String, Student> students;
   final TripStatus tripStatus;
   final void Function(Set<String> studentIds) onConfirmed;
+  // The batch drop-off is in flight — spin and take no second tap
+  // (note 4): the batch writes one transaction per student, so a
+  // double-tap used to re-run the whole batch against the same trip.
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -2023,38 +2073,41 @@ class _DropOffAllButton extends StatelessWidget {
             fr: 'Faire descendre tout le monde (${onBoard.length})',
             es: 'Bajar a todos (${onBoard.length})',
           ).of(context),
-          onPressed: () async {
-            final confirmed = await showAppConfirmDialog(
-              context,
-              title: const S(
-                'Drop off everyone on board',
-                'إنزال كل اللي في الأتوبيس',
-                fr: 'Faire descendre tous les passagers',
-                es: 'Bajar a todos los pasajeros',
-              ).of(context),
-              message: S(
-                'Record ${onBoard.length} student(s) as handed over now?'
-                    '${names.isEmpty ? '' : '\n\n${names.join('\n')}'}',
-                'تسجّل نزول ${onBoard.length} طالب دلوقتي؟'
-                    '${names.isEmpty ? '' : '\n\n${names.join('\n')}'}',
-                fr:
-                    'Enregistrer ${onBoard.length} élève(s) comme remis '
-                    'maintenant ?'
-                    '${names.isEmpty ? '' : '\n\n${names.join('\n')}'}',
-                es:
-                    '¿Registrar ahora la entrega de ${onBoard.length} '
-                    'alumno(s)?'
-                    '${names.isEmpty ? '' : '\n\n${names.join('\n')}'}',
-              ).of(context),
-              confirmLabel: const S(
-                'Drop off all',
-                'إنزال الكل',
-                fr: 'Tout valider',
-                es: 'Bajar a todos',
-              ).of(context),
-            );
-            if (confirmed == true) onConfirmed(onBoard);
-          },
+          loading: busy,
+          onPressed: busy
+              ? null
+              : () async {
+                  final confirmed = await showAppConfirmDialog(
+                    context,
+                    title: const S(
+                      'Drop off everyone on board',
+                      'إنزال كل اللي في الأتوبيس',
+                      fr: 'Faire descendre tous les passagers',
+                      es: 'Bajar a todos los pasajeros',
+                    ).of(context),
+                    message: S(
+                      'Record ${onBoard.length} student(s) as handed over now?'
+                          '${names.isEmpty ? '' : '\n\n${names.join('\n')}'}',
+                      'تسجّل نزول ${onBoard.length} طالب دلوقتي؟'
+                          '${names.isEmpty ? '' : '\n\n${names.join('\n')}'}',
+                      fr:
+                          'Enregistrer ${onBoard.length} élève(s) comme remis '
+                          'maintenant ?'
+                          '${names.isEmpty ? '' : '\n\n${names.join('\n')}'}',
+                      es:
+                          '¿Registrar ahora la entrega de ${onBoard.length} '
+                          'alumno(s)?'
+                          '${names.isEmpty ? '' : '\n\n${names.join('\n')}'}',
+                    ).of(context),
+                    confirmLabel: const S(
+                      'Drop off all',
+                      'إنزال الكل',
+                      fr: 'Tout valider',
+                      es: 'Bajar a todos',
+                    ).of(context),
+                  );
+                  if (confirmed == true) onConfirmed(onBoard);
+                },
         ),
       ),
     );

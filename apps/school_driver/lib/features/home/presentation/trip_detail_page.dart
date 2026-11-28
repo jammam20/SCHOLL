@@ -126,7 +126,18 @@ class _TripDetailPageState extends State<TripDetailPage> {
           trip: trip,
           driverReportedAbsentIds: _driverReportedAbsentIds,
         );
-        final bottomActions = actions.bottomActions(context);
+        // Which driver actions are in flight right now (notes 3/4): the
+        // bottom bar spins the exact button that was tapped and ignores a
+        // second tap on it until the first finishes — a tap that does
+        // Firestore work with no visible acknowledgement is what made
+        // Pause/Resume look "missed" in the 27 Nov test. The select only
+        // rebuilds this page when the busy set itself changes (the bloc
+        // replaces the set instance on every change, never mutates it).
+        final busyActions = context.select<TripsBloc, Set<String>>((bloc) {
+          final state = bloc.state;
+          return state is TripsLoaded ? state.busyActions : const <String>{};
+        });
+        final bottomActions = actions.bottomActions(context, busyActions);
 
         return Scaffold(
           appBar: AppBar(
@@ -585,7 +596,7 @@ class _TripActions {
   // itself.
   final Set<String> driverReportedAbsentIds;
 
-  List<Widget> bottomActions(BuildContext context) {
+  List<Widget> bottomActions(BuildContext context, Set<String> busyActions) {
     final bloc = context.read<TripsBloc>();
     final colors = context.appColors;
 
@@ -594,25 +605,38 @@ class _TripActions {
       IconData icon,
       VoidCallback onPressed, {
       Color? tone,
+      bool loading = false,
     }) => DriverPrimaryAction(
       label: label,
       icon: icon,
       tone: tone,
-      onPressed: onPressed,
+      loading: loading,
+      // A busy button takes no second tap: the bloc drops a duplicate
+      // event for the same action anyway, but the tap must never reach
+      // it — the driver has to see the spinner, not a dead-looking
+      // button that invites another tap (notes 3/4).
+      onPressed: loading ? null : onPressed,
     );
 
-    DriverSecondaryAction cancel() => DriverSecondaryAction(
-      label: const S(
-        'Cancel trip',
-        'إلغاء الرحلة',
-        fr: 'Annuler le trajet',
-        es: 'Cancelar viaje',
-      ).of(context),
-      icon: Icons.close_rounded,
-      tone: colors.error,
-      onPressed: () =>
-          bloc.add(TripCancelRequested(schoolId: schoolId, tripId: trip.id)),
-    );
+    DriverSecondaryAction cancel() {
+      final busy = busyActions.contains(TripActionKeys.cancel);
+      return DriverSecondaryAction(
+        label: const S(
+          'Cancel trip',
+          'إلغاء الرحلة',
+          fr: 'Annuler le trajet',
+          es: 'Cancelar viaje',
+        ).of(context),
+        icon: Icons.close_rounded,
+        tone: colors.error,
+        loading: busy,
+        onPressed: busy
+            ? null
+            : () => bloc.add(
+                TripCancelRequested(schoolId: schoolId, tripId: trip.id),
+              ),
+      );
+    }
 
     switch (trip.status) {
       case TripStatus.scheduled:
@@ -626,6 +650,7 @@ class _TripActions {
             ).of(context),
             Icons.play_arrow_rounded,
             () => _startTrip(context, alreadyStarting: false),
+            loading: busyActions.contains(TripActionKeys.start),
           ),
         ];
       case TripStatus.starting:
@@ -639,9 +664,11 @@ class _TripActions {
             ).of(context),
             Icons.play_arrow_rounded,
             () => _startTrip(context, alreadyStarting: true),
+            loading: busyActions.contains(TripActionKeys.start),
           ),
         ];
       case TripStatus.active:
+        final pauseBusy = busyActions.contains(TripActionKeys.pause);
         return [
           primary(
             const S(
@@ -652,6 +679,7 @@ class _TripActions {
             ).of(context),
             Icons.check_rounded,
             () => _completeTrip(context),
+            loading: busyActions.contains(TripActionKeys.complete),
           ),
           DriverSecondaryAction(
             label: const S(
@@ -661,9 +689,12 @@ class _TripActions {
               es: 'Pausar',
             ).of(context),
             icon: Icons.pause_rounded,
-            onPressed: () => bloc.add(
-              TripPauseRequested(schoolId: schoolId, tripId: trip.id),
-            ),
+            loading: pauseBusy,
+            onPressed: pauseBusy
+                ? null
+                : () => bloc.add(
+                    TripPauseRequested(schoolId: schoolId, tripId: trip.id),
+                  ),
           ),
         ];
       case TripStatus.paused:
@@ -679,6 +710,7 @@ class _TripActions {
             () => bloc.add(
               TripResumeRequested(schoolId: schoolId, tripId: trip.id),
             ),
+            loading: busyActions.contains(TripActionKeys.resume),
           ),
           cancel(),
         ];
@@ -694,6 +726,7 @@ class _TripActions {
             Icons.check_rounded,
             () => _completeTrip(context),
             tone: colors.emergency,
+            loading: busyActions.contains(TripActionKeys.complete),
           ),
           cancel(),
         ];

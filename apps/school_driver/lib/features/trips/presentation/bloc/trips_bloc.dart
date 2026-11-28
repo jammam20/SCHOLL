@@ -16,6 +16,26 @@ import '../../data/trips_repository.dart';
 import '../../domain/live_trip_position.dart';
 import '../../domain/trip_operation_exception.dart';
 
+/// Identifies one in-flight driver action in [TripsLoaded.busyActions]
+/// (notes 3/4): a tap that starts Firestore work with no visible
+/// acknowledgement is what made Pause/Resume/Board/Drop look "missed" in
+/// the 27 Nov test, so the bloc tracks exactly which action is running and
+/// the UI spins that button — and a second tap on the same action while it
+/// is still running is dropped instead of running the same transaction
+/// twice. Board/drop-off keys carry the student id, so boarding one
+/// student never blocks boarding the next.
+abstract final class TripActionKeys {
+  static const pause = 'pause';
+  static const resume = 'resume';
+  static const complete = 'complete';
+  static const start = 'start';
+  static const cancel = 'cancel';
+  static const emergency = 'emergency';
+  static const dropOffAll = 'dropOffAll';
+  static String board(String studentId) => 'board:$studentId';
+  static String dropOff(String studentId) => 'dropOff:$studentId';
+}
+
 abstract class TripsEvent {}
 
 class TripsStarted extends TripsEvent {
@@ -200,6 +220,7 @@ class TripsLoaded extends TripsState {
     this.actionErrorCode,
     this.trackingStatus = DriverTrackingStatus.stopped,
     this.hasLivePosition = false,
+    this.busyActions = const {},
   });
   final QuerySnapshot<Map<String, dynamic>> snapshot;
   final String? actionError;
@@ -218,6 +239,13 @@ class TripsLoaded extends TripsState {
   // at all, and a permission failure recorded before the first fix is
   // stale the moment the fix lands.
   final bool hasLivePosition;
+  // Keys of the driver actions currently in flight (see [TripActionKeys])
+  // — one entry per action, so the UI can spin the exact button that was
+  // tapped and ignore a second tap on it until the first finishes. The
+  // set instance is replaced, never mutated, whenever keys change, so a
+  // `BlocSelector`/`context.select` on it only rebuilds when the busy set
+  // actually changes.
+  final Set<String> busyActions;
 }
 
 class TripsFailure extends TripsState {
@@ -284,6 +312,14 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
   /// or stops needing tracking.
   bool _hasLivePosition = false;
 
+  /// In-flight action keys (see [TripActionKeys]) — replaced with a new
+  /// set on every change, never mutated in place, so a
+  /// `BlocSelector`/`context.select` on [TripsLoaded.busyActions] only
+  /// rebuilds when the busy set actually changes. Carried into every
+  /// freshly-emitted [TripsLoaded] alongside [_lastTrackingStatus] and
+  /// [_hasLivePosition].
+  Set<String> _busyActionKeys = const {};
+
   /// Requests location permission from the driver's current tap, before
   /// any Firestore read or inspection page can let the tap's user
   /// activation lapse — the "Start trip" button calls this first, so the
@@ -320,6 +356,7 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
         event.snapshot,
         trackingStatus: _lastTrackingStatus,
         hasLivePosition: _hasLivePosition,
+        busyActions: _busyActionKeys,
       ),
     );
     unawaited(_reconcileTracking(event.snapshot));
@@ -337,6 +374,7 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
           current.snapshot,
           trackingStatus: event.status,
           hasLivePosition: _hasLivePosition,
+          busyActions: _busyActionKeys,
         ),
       );
     }
@@ -363,6 +401,7 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
           current.snapshot,
           trackingStatus: _lastTrackingStatus,
           hasLivePosition: true,
+          busyActions: _busyActionKeys,
         ),
       );
     }
@@ -459,35 +498,81 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
     return null;
   }
 
+  /// Runs one driver action, tracking it in [_busyActionKeys] while it is
+  /// in flight so the UI can show a spinner on the exact button that was
+  /// tapped instead of leaving it looking dead for the seconds a
+  /// Firestore transaction takes (notes 3/4).
+  ///
+  /// A second event with the same [busyKey] arriving while the first is
+  /// still running is dropped silently — the first tap is already doing
+  /// the work, and running the same transaction twice only ever produced
+  /// a spurious "invalid transition" error from the loser's server-side
+  /// re-validation. Different keys are unaffected, so boarding one student
+  /// never blocks boarding the next.
+  ///
+  /// Actions without a [busyKey] (stop-order changes) keep the old
+  /// behaviour: they run with no busy tracking. The final emit is guarded
+  /// by [isClosed] — an action that outlives the bloc (driver navigated
+  /// away mid-transaction) must not crash on emit after close.
   Future<void> _runAction(
     Emitter<TripsState> emit,
-    Future<void> Function() action,
-  ) async {
+    Future<void> Function() action, {
+    String? busyKey,
+  }) async {
     final current = state;
     final snapshot = current is TripsLoaded ? current.snapshot : null;
     if (snapshot == null) return;
 
+    if (busyKey != null) {
+      if (_busyActionKeys.contains(busyKey)) return;
+      _busyActionKeys = {..._busyActionKeys, busyKey};
+      if (!isClosed) {
+        emit(
+          TripsLoaded(
+            snapshot,
+            trackingStatus: _lastTrackingStatus,
+            hasLivePosition: _hasLivePosition,
+            busyActions: _busyActionKeys,
+          ),
+        );
+      }
+    }
+
+    String? actionError;
+    TripOperationError? actionErrorCode;
     try {
       await action();
     } on TripOperationException catch (e) {
-      emit(
-        TripsLoaded(
-          snapshot,
-          actionError: e.message,
-          actionErrorCode: e.error,
-          trackingStatus: _lastTrackingStatus,
-          hasLivePosition: _hasLivePosition,
-        ),
-      );
+      actionError = e.message;
+      actionErrorCode = e.error;
     } catch (e) {
-      emit(
-        TripsLoaded(
-          snapshot,
-          actionError: e.toString(),
-          trackingStatus: _lastTrackingStatus,
-          hasLivePosition: _hasLivePosition,
-        ),
-      );
+      actionError = e.toString();
+    } finally {
+      if (busyKey != null) {
+        _busyActionKeys = _busyActionKeys
+            .where((key) => key != busyKey)
+            .toSet();
+      }
+      // The snapshot that arrived while the action ran (if any) is the
+      // freshest one — but only re-emit while still loaded: a snapshot
+      // failure mid-action already moved the bloc to TripsFailure, and
+      // resurrecting a loaded state here would hide it. A keyless action
+      // that succeeded emits nothing, exactly as before.
+      final latest = state;
+      if (!isClosed &&
+          latest is TripsLoaded &&
+          (busyKey != null || actionError != null)) {
+        emit(
+          TripsLoaded(
+            latest.snapshot,
+            actionError: actionError,
+            actionErrorCode: actionErrorCode,
+            trackingStatus: _lastTrackingStatus,
+            hasLivePosition: _hasLivePosition,
+            busyActions: _busyActionKeys,
+          ),
+        );
+      }
     }
   }
 
@@ -556,7 +641,7 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
       entityId: event.tripId,
       tripId: event.tripId,
     );
-  });
+  }, busyKey: TripActionKeys.start);
 
   Future<void> _onStopOrderChanged(
     TripStopOrderChanged event,
@@ -618,7 +703,7 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
       tripId: event.tripId,
       studentId: event.studentId,
     );
-  });
+  }, busyKey: TripActionKeys.board(event.studentId));
 
   Future<void> _onStudentDroppedOff(
     TripStudentDroppedOff event,
@@ -638,7 +723,7 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
       tripId: event.tripId,
       studentId: event.studentId,
     );
-  });
+  }, busyKey: TripActionKeys.dropOff(event.studentId));
 
   Future<void> _onStudentsDroppedOff(
     TripStudentsDroppedOff event,
@@ -674,7 +759,7 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
     if (firstError != null) {
       Error.throwWithStackTrace(firstError, firstStackTrace!);
     }
-  });
+  }, busyKey: TripActionKeys.dropOffAll);
 
   Future<void> _onPauseRequested(
     TripPauseRequested event,
@@ -695,7 +780,7 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
       entityId: event.tripId,
       tripId: event.tripId,
     );
-  });
+  }, busyKey: TripActionKeys.pause);
 
   Future<void> _onResumeRequested(
     TripResumeRequested event,
@@ -723,7 +808,7 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
       entityId: event.tripId,
       tripId: event.tripId,
     );
-  });
+  }, busyKey: TripActionKeys.resume);
 
   Future<void> _onCompleteRequested(
     TripCompleteRequested event,
@@ -749,7 +834,7 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
       entityId: event.tripId,
       tripId: event.tripId,
     );
-  });
+  }, busyKey: TripActionKeys.complete);
 
   Future<void> _onEmergencyRequested(
     TripEmergencyRequested event,
@@ -798,7 +883,7 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
       tripId: event.tripId,
       emergencyType: event.emergencyType.value,
     );
-  });
+  }, busyKey: TripActionKeys.emergency);
 
   Future<void> _onCancelRequested(
     TripCancelRequested event,
@@ -827,7 +912,7 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
       tripId: event.tripId,
       metadata: {if (event.reason != null) 'reason': event.reason},
     );
-  });
+  }, busyKey: TripActionKeys.cancel);
 
   @override
   Future<void> close() async {
