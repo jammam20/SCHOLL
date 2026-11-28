@@ -10,6 +10,7 @@
 'use strict';
 
 const test = require('node:test');
+const { randomUUID } = require('node:crypto');
 const { assertFails, assertSucceeds } = require('@firebase/rules-unit-testing');
 const { doc, setDoc, updateDoc, deleteDoc } = require('firebase/firestore');
 const { makeTestEnv, seed } = require('./helpers');
@@ -17,6 +18,15 @@ const { makeTestEnv, seed } = require('./helpers');
 const SCHOOL = 'school-audit';
 const ADMIN = 'admin-1';
 const SYSTEM_ADMIN = 'system-admin-1';
+
+// X1: these tests append with setDoc on fixed doc ids. A previous run's
+// entries survive in the emulator (testEnv.cleanup() does not clear data
+// written by an earlier process), and a setDoc on an *existing* document
+// is evaluated as an update — which the append-only audit rule rightly
+// refuses. A per-run suffix keeps every run's appends genuine creates.
+const RUN = randomUUID().slice(0, 8);
+const SCHOOL_CREATED_ID = `school-created-${RUN}`;
+const DRIVER_APPROVED_ID = `driver-approved-1-${RUN}`;
 
 let testEnv;
 
@@ -42,7 +52,7 @@ test.after(async () => {
 test('audit_trail: a system admin (not a member of the school) CAN append an audit entry for a platform action', async () => {
   const asSystemAdmin = testEnv.authenticatedContext(SYSTEM_ADMIN).firestore();
   await assertSucceeds(
-    setDoc(doc(asSystemAdmin, `schools/${SCHOOL}/auditLog/school-created`), {
+    setDoc(doc(asSystemAdmin, `schools/${SCHOOL}/auditLog/${SCHOOL_CREATED_ID}`), {
       schoolId: SCHOOL,
       actorUid: SYSTEM_ADMIN,
       actorRole: 'systemAdmin',
@@ -81,7 +91,7 @@ test('audit_trail: a system admin cannot forge actorUid as someone else', async 
 test('audit_trail: an admin can append their own action', async () => {
   const asAdmin = testEnv.authenticatedContext(ADMIN).firestore();
   await assertSucceeds(
-    setDoc(doc(asAdmin, `schools/${SCHOOL}/auditLog/driver-approved-1`), {
+    setDoc(doc(asAdmin, `schools/${SCHOOL}/auditLog/${DRIVER_APPROVED_ID}`), {
       schoolId: SCHOOL,
       actorUid: ADMIN,
       actorRole: 'admin',
@@ -94,7 +104,7 @@ test('audit_trail: an admin can append their own action', async () => {
 test('audit_trail: entries are immutable — even the acting admin cannot update one', async () => {
   const asAdmin = testEnv.authenticatedContext(ADMIN).firestore();
   await assertFails(
-    updateDoc(doc(asAdmin, `schools/${SCHOOL}/auditLog/driver-approved-1`), {
+    updateDoc(doc(asAdmin, `schools/${SCHOOL}/auditLog/${DRIVER_APPROVED_ID}`), {
       action: 'tampered',
     }),
   );
@@ -102,7 +112,7 @@ test('audit_trail: entries are immutable — even the acting admin cannot update
 
 test('audit_trail: entries are immutable — even a system admin cannot delete one', async () => {
   const asSystemAdmin = testEnv.authenticatedContext(SYSTEM_ADMIN).firestore();
-  await assertFails(deleteDoc(doc(asSystemAdmin, `schools/${SCHOOL}/auditLog/driver-approved-1`)));
+  await assertFails(deleteDoc(doc(asSystemAdmin, `schools/${SCHOOL}/auditLog/${DRIVER_APPROVED_ID}`)));
 });
 
 test('audit_trail: a driver/parent role cannot read the audit log of their own school', async () => {
@@ -117,5 +127,5 @@ test('audit_trail: a driver/parent role cannot read the audit log of their own s
   });
   const { getDoc } = require('firebase/firestore');
   const asParent = testEnv.authenticatedContext('parent-1').firestore();
-  await assertFails(getDoc(doc(asParent, `schools/${SCHOOL}/auditLog/driver-approved-1`)));
+  await assertFails(getDoc(doc(asParent, `schools/${SCHOOL}/auditLog/${DRIVER_APPROVED_ID}`)));
 });

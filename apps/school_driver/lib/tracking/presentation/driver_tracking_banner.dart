@@ -81,18 +81,6 @@ String tripOperationErrorMessage(
     fr: "Une urgence est déjà en cours pour ce trajet.",
     es: 'Ya existe una emergencia activa para este viaje.',
   ).of(context),
-  TripOperationError.emergencyNotFound => const S(
-    'This emergency could not be found.',
-    'حالة الطوارئ دي مش موجودة.',
-    fr: 'Cette urgence est introuvable.',
-    es: 'No se encontró esta emergencia.',
-  ).of(context),
-  TripOperationError.emergencyAlreadyResolved => const S(
-    'This emergency has already been resolved.',
-    'حالة الطوارئ دي اتقفلت خلاص.',
-    fr: 'Cette urgence a déjà été résolue.',
-    es: 'Esta emergencia ya fue resuelta.',
-  ).of(context),
   TripOperationError.locationUnavailable => const S(
     'Your current location is unavailable.',
     'موقعك الحالي مش متاح.',

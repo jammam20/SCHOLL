@@ -73,7 +73,7 @@ const TRIP_STATUS_TRANSITIONS: Record<string, string[]> = {
   starting: ["active", "cancelled"],
   active: ["paused", "completed", "emergency"],
   paused: ["active", "cancelled", "emergency"],
-  emergency: ["completed", "cancelled"],
+  emergency: ["active", "paused", "completed", "cancelled"],
   completed: [],
   cancelled: [],
 };

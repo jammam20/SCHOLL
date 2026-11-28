@@ -142,19 +142,6 @@ class TripEmergencyRequested extends TripsEvent {
   final String? driverNote;
 }
 
-class TripEmergencyResolveRequested extends TripsEvent {
-  TripEmergencyResolveRequested({
-    required this.schoolId,
-    required this.tripId,
-    required this.emergencyId,
-    this.resolutionNote,
-  });
-  final String schoolId;
-  final String tripId;
-  final String emergencyId;
-  final String? resolutionNote;
-}
-
 class TripCancelRequested extends TripsEvent {
   TripCancelRequested({
     required this.schoolId,
@@ -246,7 +233,6 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
     on<TripResumeRequested>(_onResumeRequested);
     on<TripCompleteRequested>(_onCompleteRequested);
     on<TripEmergencyRequested>(_onEmergencyRequested);
-    on<TripEmergencyResolveRequested>(_onEmergencyResolveRequested);
     on<TripCancelRequested>(_onCancelRequested);
     _trackingStatusSubscription = _tracking.statusStream.listen(
       (status) => add(_TrackingStatusChanged(status)),
@@ -680,19 +666,6 @@ class TripsBloc extends Bloc<TripsEvent, TripsState> {
       tripId: event.tripId,
       emergencyType: event.emergencyType.value,
     );
-  });
-
-  Future<void> _onEmergencyResolveRequested(
-    TripEmergencyResolveRequested event,
-    Emitter<TripsState> emit,
-  ) => _runAction(emit, () async {
-    await _emergencies.resolveEmergency(
-      schoolId: event.schoolId,
-      tripId: event.tripId,
-      emergencyId: event.emergencyId,
-      resolutionNote: event.resolutionNote,
-    );
-    AppAnalytics.logEmergencyResolved(tripId: event.tripId);
   });
 
   Future<void> _onCancelRequested(

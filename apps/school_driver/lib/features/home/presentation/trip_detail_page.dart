@@ -81,6 +81,34 @@ class _TripDetailPageState extends State<TripDetailPage> {
   // open.
   final _driverReportedAbsentIds = <String>{};
 
+  /// The trip status the last build saw, so the page can notice the two
+  /// transitions the driver must be told about out loud: into an
+  /// emergency (the banner below already shows, so nothing extra happens
+  /// here) and out of one — when the school resolves it, the trip resumes
+  /// and a one-time "resolved" banner is shown. Bookkeeping only; the
+  /// banner itself is flipped in a post-frame callback, never during
+  /// build.
+  TripStatus? _previousTripStatus;
+  bool _showEmergencyResolvedBanner = false;
+
+  void _noteTripStatusTransition(TripStatus status) {
+    final previous = _previousTripStatus;
+    _previousTripStatus = status;
+    if (previous == null || previous == status) return;
+    if (previous == TripStatus.emergency &&
+        (status == TripStatus.active || status == TripStatus.paused)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _showEmergencyResolvedBanner = true);
+      });
+    } else if (status == TripStatus.emergency ||
+        status == TripStatus.completed ||
+        status == TripStatus.cancelled) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _showEmergencyResolvedBanner = false);
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<SchoolTrip?>(
@@ -90,6 +118,7 @@ class _TripDetailPageState extends State<TripDetailPage> {
         final trip = snapshot.data ?? widget.trip;
         final schoolId = widget.schoolId;
         final isEmergency = trip.status == TripStatus.emergency;
+        _noteTripStatusTransition(trip.status);
         final actions = _TripActions(
           schoolId: schoolId,
           trip: trip,
@@ -212,6 +241,39 @@ class _TripDetailPageState extends State<TripDetailPage> {
               children: [
                 if (isEmergency) ...[
                   _ActiveEmergencyBanner(schoolId: schoolId, tripId: trip.id),
+                  const SizedBox(height: AppSpacing.md),
+                ],
+                // Shown once, when the school resolves the emergency and
+                // the trip resumes: the driver was watching a trip with
+                // only Complete/Cancel and no signal anything changed, so
+                // the resumed state — and the four buttons coming back —
+                // is announced, not left to be discovered.
+                if (_showEmergencyResolvedBanner &&
+                    (trip.status == TripStatus.active ||
+                        trip.status == TripStatus.paused)) ...[
+                  DriverAlertBanner(
+                    level: DriverAlertLevel.info,
+                    title: const S(
+                      'Emergency resolved',
+                      'تم حل الطوارئ',
+                      fr: 'Urgence résolue',
+                      es: 'Emergencia resuelta',
+                    ).of(context),
+                    message: const S(
+                      'Your school resolved the emergency — the trip has resumed.',
+                      'مدرستك حلّت الطوارئ — الرحلة مستأنفة.',
+                      fr: "Votre école a résolu l'urgence — le trajet a repris.",
+                      es: 'Tu escuela resolvió la emergencia — el viaje se reanudó.',
+                    ).of(context),
+                    actionLabel: const S(
+                      'Dismiss',
+                      'إغلاق',
+                      fr: 'Fermer',
+                      es: 'Cerrar',
+                    ).of(context),
+                    onAction: () =>
+                        setState(() => _showEmergencyResolvedBanner = false),
+                  ),
                   const SizedBox(height: AppSpacing.md),
                 ],
                 _TripSummaryHeader(trip: trip),
@@ -1052,6 +1114,20 @@ class _TripActions {
         driverNote: result.note,
       ),
     );
+    // The SOS button already confirms its own send this way; the dialog
+    // path did not, so a driver who reported through the form saw nothing
+    // at all until the trip itself flipped — the exact silence the 27
+    // November test caught.
+    if (!context.mounted) return;
+    AppSnackbar.error(
+      context,
+      const S(
+        'Emergency reported. Your school has been alerted.',
+        'تم الإبلاغ عن حالة الطوارئ. تم تنبيه مدرستك.',
+        fr: "Urgence signalée. Votre école a été alertée.",
+        es: 'Emergencia reportada. Se ha alertado a tu escuela.',
+      ).of(context),
+    );
   }
 }
 
@@ -1204,9 +1280,12 @@ class _EmergencyDialogState extends State<_EmergencyDialog> {
 }
 
 /// Shown whenever this trip is in [TripStatus.emergency] and has a
-/// still-active emergency record — lets the driver mark it resolved
-/// without changing the trip's own status (which stays 'emergency' until
-/// the driver explicitly completes or cancels the trip).
+/// still-active emergency record. Informational only: the driver cannot
+/// resolve an emergency — only the school decides the situation is over,
+/// and its resolve returns the trip to the status it had before the
+/// emergency (see the admin app's EmergenciesRepository). When that
+/// happens this banner disappears with the trip's own status flip, and
+/// the "Emergency resolved" banner above takes over.
 class _ActiveEmergencyBanner extends StatefulWidget {
   const _ActiveEmergencyBanner({required this.schoolId, required this.tripId});
 
@@ -1234,8 +1313,6 @@ class _ActiveEmergencyBannerState extends State<_ActiveEmergencyBanner> {
 
   @override
   Widget build(BuildContext context) {
-    final schoolId = widget.schoolId;
-    final tripId = widget.tripId;
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: _emergencyStream,
       builder: (context, snapshot) {
@@ -1258,19 +1335,6 @@ class _ActiveEmergencyBannerState extends State<_ActiveEmergencyBanner> {
                 fr: "Votre école a été alertée et peut voir ce trajet.",
                 es: 'Tu escuela ha sido alertada y puede ver este viaje.',
               ).of(context),
-          actionLabel: const S(
-            'Mark resolved',
-            'تم الحل',
-            fr: 'Marquer comme résolu',
-            es: 'Marcar como resuelto',
-          ).of(context),
-          onAction: () => context.read<TripsBloc>().add(
-            TripEmergencyResolveRequested(
-              schoolId: schoolId,
-              tripId: tripId,
-              emergencyId: emergency.id,
-            ),
-          ),
         );
       },
     );

@@ -9,7 +9,11 @@ import '../enums/trip_status.dart';
 /// can surface that friendlier, more specific message before ever reaching
 /// this pure check (see EmergenciesRepository.createEmergency in the
 /// driver app).
-enum EmergencyCreationEligibility { eligible, tripNotActive, locationUnavailable }
+enum EmergencyCreationEligibility {
+  eligible,
+  tripNotActive,
+  locationUnavailable,
+}
 
 EmergencyCreationEligibility checkEmergencyCreationEligibility({
   required TripStatus tripStatus,
@@ -24,11 +28,11 @@ EmergencyCreationEligibility checkEmergencyCreationEligibility({
 
 enum EmergencyResolutionEligibility { eligible, alreadyResolved, unauthorized }
 
-/// Shared by both the driver app (resolving their own emergency) and the
-/// admin app (resolving any emergency in their school) — `isAuthorized`
-/// is computed differently by each caller (driver: they raised it; admin:
-/// already gated by their role/school), but "already resolved" always
-/// means the same thing either way.
+/// Used by the admin app when resolving an emergency in its school —
+/// resolving is an admin-only act (the school decides the situation is
+/// over, and the trip resumes in the same transaction): `isAuthorized`
+/// is true for a school admin, and the driver app has no resolve path at
+/// all. "Already resolved" always means the same thing either way.
 EmergencyResolutionEligibility checkEmergencyResolutionEligibility({
   required EmergencyStatus status,
   required bool isAuthorized,
@@ -38,4 +42,21 @@ EmergencyResolutionEligibility checkEmergencyResolutionEligibility({
   }
   if (!isAuthorized) return EmergencyResolutionEligibility.unauthorized;
   return EmergencyResolutionEligibility.eligible;
+}
+
+/// The trip status an admin-resolved emergency resumes to: the status
+/// recorded on the emergency itself when it was raised (`active` or
+/// `paused`). A missing or unrecognised value — an emergency raised
+/// before `statusBeforeEmergency` was recorded — resumes to `active`:
+/// the trip was overwhelmingly likely running, and a paused trip resumed
+/// as active only asks its driver to pause again, while the reverse
+/// (resuming a running trip as paused) would silently stop a bus that
+/// should be moving. The result is always one of the two exits the state
+/// machine allows from `emergency`.
+TripStatus emergencyResolutionResumeStatus(Object? statusBeforeEmergency) {
+  return switch (TripStatusX.tryParse(statusBeforeEmergency)) {
+    TripStatus.active => TripStatus.active,
+    TripStatus.paused => TripStatus.paused,
+    _ => TripStatus.active,
+  };
 }

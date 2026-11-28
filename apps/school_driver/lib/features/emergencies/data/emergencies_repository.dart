@@ -5,10 +5,14 @@ import 'package:school_shared/school_shared.dart';
 import '../../../tracking/data/driver_tracking_repository.dart';
 import '../../trips/domain/trip_operation_exception.dart';
 
-/// Raising and resolving emergencies from the driver side. Reuses the same
-/// transaction + typed-exception shape TripsRepository/StopOrderRepository
-/// already established: re-read the live trip/emergency doc, validate
-/// against it, then write — never trust a possibly-stale cached snapshot.
+/// Raising emergencies from the driver side (and watching the trip's
+/// active one). Resolving is deliberately *not* here: only the school
+/// decides an emergency is over, and its resolve returns the trip to the
+/// status it had before the emergency in the same transaction — see the
+/// admin app's own EmergenciesRepository. Reuses the same transaction +
+/// typed-exception shape TripsRepository/StopOrderRepository already
+/// established: re-read the live trip/emergency doc, validate against it,
+/// then write — never trust a possibly-stale cached snapshot.
 class EmergenciesRepository {
   EmergenciesRepository({
     FirebaseFirestore? firestore,
@@ -31,14 +35,6 @@ class EmergenciesRepository {
         .doc(schoolId)
         .collection('trips')
         .doc(tripId);
-  }
-
-  DocumentReference<Map<String, dynamic>> _emergency(
-    String schoolId,
-    String tripId,
-    String emergencyId,
-  ) {
-    return _trip(schoolId, tripId).collection('emergencies').doc(emergencyId);
   }
 
   /// The trip's currently active emergency, if any — a plain (non-nested)
@@ -136,6 +132,11 @@ class EmergenciesRepository {
         if (trip.routeId.isNotEmpty) 'routeId': trip.routeId,
         'type': type.value,
         'status': EmergencyStatus.active.value,
+        // The trip's status right now — the school's resolve reads this
+        // back to return the trip to exactly where it was (see
+        // emergencyResolutionResumeStatus). The trip is active or paused
+        // here by the eligibility check above, never anything else.
+        'statusBeforeEmergency': trip.status.name,
         'latitude': location!.latitude,
         'longitude': location.longitude,
         'createdAt': FieldValue.serverTimestamp(),
@@ -156,76 +157,5 @@ class EmergenciesRepository {
     });
 
     return emergencyRef.id;
-  }
-
-  /// Marks the driver's own emergency resolved. Admin resolution is a
-  /// separate method in the admin app's own EmergenciesRepository (mirroring
-  /// how trip status updates are already split per app) since the two roles
-  /// are authorized differently — but both ultimately hit the exact same
-  /// firestore.rules `emergencies/{emergencyId}` update rule and the same
-  /// shared `checkEmergencyResolutionEligibility`.
-  Future<void> resolveEmergency({
-    required String schoolId,
-    required String tripId,
-    required String emergencyId,
-    String? resolutionNote,
-  }) async {
-    final driverId = _auth.currentUser?.uid;
-    if (driverId == null) {
-      throw const TripOperationException(
-        TripOperationError.unauthorized,
-        'You need to be signed in to do that.',
-      );
-    }
-
-    final ref = _emergency(schoolId, tripId, emergencyId);
-    final tripRef = _trip(schoolId, tripId);
-
-    await _firestore.runTransaction((transaction) async {
-      final snapshot = await transaction.get(ref);
-      final data = snapshot.data();
-      if (!snapshot.exists || data == null) {
-        throw const TripOperationException(
-          TripOperationError.emergencyNotFound,
-          'This emergency could not be found.',
-        );
-      }
-
-      final status =
-          EmergencyStatusX.tryParse(data['status']) ?? EmergencyStatus.active;
-      final eligibility = checkEmergencyResolutionEligibility(
-        status: status,
-        isAuthorized: (data['driverId'] as String?) == driverId,
-      );
-
-      switch (eligibility) {
-        case EmergencyResolutionEligibility.alreadyResolved:
-          throw const TripOperationException(
-            TripOperationError.emergencyAlreadyResolved,
-            'This emergency has already been resolved.',
-          );
-        case EmergencyResolutionEligibility.unauthorized:
-          throw const TripOperationException(
-            TripOperationError.unauthorized,
-            'You are not authorized to resolve this emergency.',
-          );
-        case EmergencyResolutionEligibility.eligible:
-          break;
-      }
-
-      transaction.update(ref, {
-        'status': EmergencyStatus.resolved.value,
-        'resolvedAt': FieldValue.serverTimestamp(),
-        'resolvedBy': driverId,
-        if (resolutionNote != null && resolutionNote.trim().isNotEmpty)
-          'resolutionNote': resolutionNote.trim(),
-      });
-
-      transaction.set(tripRef.collection('events').doc(), {
-        'type': 'emergency_resolved',
-        'driverId': driverId,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-    });
   }
 }

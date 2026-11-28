@@ -89,12 +89,33 @@ service cloud.firestore {
     // three in sync if the state machine changes. Re-implemented here so
     // the assigned driver can progress a trip's status with a direct write
     // instead of going through that undeployed callable.
+    //
+    // The `emergency → active/paused` exits exist in the machine but are
+    // NOT the driver's to use: only the school resolving the emergency
+    // may take them (see isDriverAllowedTripTransition below — a driver
+    // attempting one gets a 403, the same refusal the 27 November test
+    // saw for a data-layer patch). An admin's own trip writes go through
+    // the unrestricted `allow write` on trips, so no carve-out is needed
+    // there.
     function isValidTripTransition(current, next) {
       return (current == 'scheduled' && (next == 'starting' || next == 'cancelled')) ||
           (current == 'starting' && (next == 'active' || next == 'cancelled')) ||
           (current == 'active' && (next == 'paused' || next == 'completed' || next == 'emergency')) ||
           (current == 'paused' && (next == 'active' || next == 'cancelled' || next == 'emergency')) ||
-          (current == 'emergency' && (next == 'completed' || next == 'cancelled'));
+          (current == 'emergency' && (next == 'active' || next == 'paused' || next == 'completed' || next == 'cancelled'));
+    }
+
+    // The transitions the assigned driver may take with a direct write:
+    // every valid one except the two that return a trip from an emergency
+    // to running. Those belong to the school admin resolving the
+    // emergency (whose transaction flips the emergency record and the trip
+    // together — see the admin app's EmergenciesRepository), so a driver
+    // can never resume their own trip; the school decides the situation
+    // is over. A driver still ends an emergency trip the old way
+    // (`emergency → completed/cancelled`).
+    function isDriverAllowedTripTransition(current, next) {
+      return isValidTripTransition(current, next) &&
+          !(current == 'emergency' && (next == 'active' || next == 'paused'));
     }
 
     // Feature: school location must be set first. A school's own location
@@ -715,7 +736,7 @@ service cloud.firestore {
                   'cancelReason', 'updatedAt'
                 ]) &&
             (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['status']) ||
-                (isValidTripTransition(resource.data.status, request.resource.data.status) &&
+                (isDriverAllowedTripTransition(resource.data.status, request.resource.data.status) &&
                     (request.resource.data.status != 'starting' ||
                         isWithinTripStartWindow(schoolId, resource.data.scheduledAt)))) &&
             (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['boardedStudents']) ||
@@ -756,10 +777,15 @@ service cloud.firestore {
         // flips to 'emergency' via the update rule above, using the same
         // isValidTripTransition state machine) — see EmergenciesRepository
         // in the driver and admin apps. Only the driver assigned to this
-        // trip can raise one, for their own trip, in their own school;
-        // only that same driver or this school's admin can resolve it, and
-        // only while it's still active. Never deleted, so an emergency's
-        // history is never lost even after the trip itself finishes.
+        // trip can raise one, for their own trip, in their own school.
+        // Resolving is admin-only: the school decides the situation is
+        // over, and its resolve transaction flips this record *and* the
+        // trip's own status back to `statusBeforeEmergency` together — a
+        // driver resolving the record alone would leave the trip stuck in
+        // `emergency` with no active emergency left for anyone to resolve
+        // (the 27 November deadlock), so the driver app has no resolve
+        // path at all. Never deleted, so an emergency's history is never
+        // lost even after the trip itself finishes.
         match /emergencies/{emergencyId} {
           allow create: if isActiveMember(schoolId) &&
               get(/databases/$(database)/documents/schools/$(schoolId)/trips/$(tripId))
@@ -768,14 +794,12 @@ service cloud.firestore {
               request.resource.data.tripId == tripId &&
               request.resource.data.driverId == request.auth.uid &&
               request.resource.data.status == 'active';
-          allow update: if resource.data.status == 'active' &&
+          allow update: if (isSchoolAdmin(schoolId) || isSystemAdmin()) &&
+              resource.data.status == 'active' &&
               request.resource.data.status == 'resolved' &&
               request.resource.data.diff(resource.data).affectedKeys()
                   .hasOnly(['status', 'resolvedAt', 'resolvedBy', 'resolutionNote']) &&
-              request.resource.data.resolvedBy == request.auth.uid &&
-              (isSchoolAdmin(schoolId) || isSystemAdmin() ||
-                  (isActiveMember(schoolId) &&
-                      resource.data.driverId == request.auth.uid));
+              request.resource.data.resolvedBy == request.auth.uid;
           allow delete: if false;
         }
 

@@ -26,18 +26,23 @@ class EmergenciesRepository {
   final FirebaseAuth _auth;
   final AuditLogRepository _auditLog;
 
-  DocumentReference<Map<String, dynamic>> _emergency(
+  DocumentReference<Map<String, dynamic>> _trip(
     String schoolId,
     String tripId,
-    String emergencyId,
   ) {
     return _firestore
         .collection('schools')
         .doc(schoolId)
         .collection('trips')
-        .doc(tripId)
-        .collection('emergencies')
-        .doc(emergencyId);
+        .doc(tripId);
+  }
+
+  DocumentReference<Map<String, dynamic>> _emergency(
+    String schoolId,
+    String tripId,
+    String emergencyId,
+  ) {
+    return _trip(schoolId, tripId).collection('emergencies').doc(emergencyId);
   }
 
   /// Every active emergency in the school, newest first — used for live
@@ -67,12 +72,22 @@ class EmergenciesRepository {
     return watchEmergencies(schoolId: schoolId, status: EmergencyStatus.active);
   }
 
-  /// Resolves any emergency in this admin's school. Authorization itself is
-  /// enforced by firestore.rules (isSchoolAdmin(schoolId)) and by the app
-  /// only being reachable by a signed-in school admin in the first place —
-  /// unlike the driver app's own resolveEmergency, there's no narrower
-  /// per-record ownership to re-check client-side here (see
-  /// TripsRepository.updateStatus in this same app for the same reasoning).
+  /// Resolves any emergency in this admin's school — and, in the same
+  /// transaction, returns the trip to the status it had before the
+  /// emergency was raised (`statusBeforeEmergency`, recorded at raise
+  /// time; see [emergencyResolutionResumeStatus] for the fallback when an
+  /// older record has none). Those two writes must never land apart: a
+  /// resolved record with the trip still `emergency` is the deadlock the
+  /// 27 November test hit — drop-off and completion both refused, the
+  /// driver told to use a "Drop off all" button the emergency status
+  /// itself hides, and the only exit cancelling the trip. Authorization
+  /// itself is enforced by firestore.rules (isSchoolAdmin(schoolId)) and
+  /// by the app only being reachable by a signed-in school admin in the
+  /// first place — there's no narrower per-record ownership to re-check
+  /// client-side here (see TripsRepository.updateStatus in this same app
+  /// for the same reasoning). Only the school resolves: the driver app
+  /// has no resolve path at all, and the rules refuse a driver the
+  /// `emergency → active/paused` move.
   Future<void> resolveEmergency({
     required String schoolId,
     required String tripId,
@@ -88,6 +103,7 @@ class EmergenciesRepository {
     }
 
     final ref = _emergency(schoolId, tripId, emergencyId);
+    final tripRef = _trip(schoolId, tripId);
 
     await _firestore.runTransaction((transaction) async {
       final snapshot = await transaction.get(ref);
@@ -112,6 +128,30 @@ class EmergenciesRepository {
         );
       }
 
+      // The trip must still be in `emergency` — resolving an emergency
+      // whose trip already moved on (completed/cancelled by the driver
+      // while this dialog was open) would otherwise write a resume status
+      // onto a trip that no longer needs one.
+      final tripSnapshot = await transaction.get(tripRef);
+      final tripData = tripSnapshot.data();
+      if (!tripSnapshot.exists || tripData == null) {
+        throw const EmergencyOperationException(
+          EmergencyOperationError.emergencyNotFound,
+          'This trip could not be found.',
+        );
+      }
+      final tripStatus = TripStatusX.tryParse(tripData['status']);
+      if (tripStatus != TripStatus.emergency) {
+        throw const EmergencyOperationException(
+          EmergencyOperationError.tripNotInEmergency,
+          'This trip is not in an emergency.',
+        );
+      }
+
+      final resumeStatus = emergencyResolutionResumeStatus(
+        data['statusBeforeEmergency'],
+      );
+
       transaction.update(ref, {
         'status': EmergencyStatus.resolved.value,
         'resolvedAt': FieldValue.serverTimestamp(),
@@ -120,20 +160,16 @@ class EmergenciesRepository {
           'resolutionNote': resolutionNote.trim(),
       });
 
-      transaction.set(
-        _firestore
-            .collection('schools')
-            .doc(schoolId)
-            .collection('trips')
-            .doc(tripId)
-            .collection('events')
-            .doc(),
-        {
-          'type': 'emergency_resolved',
-          'resolvedBy': adminId,
-          'createdAt': FieldValue.serverTimestamp(),
-        },
-      );
+      transaction.update(tripRef, {
+        'status': resumeStatus.name,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+      transaction.set(tripRef.collection('events').doc(), {
+        'type': 'emergency_resolved',
+        'resolvedBy': adminId,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
     });
 
     // Written after the transaction commits, never inside it: an audit

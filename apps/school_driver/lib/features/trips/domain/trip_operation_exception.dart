@@ -18,8 +18,6 @@ enum TripOperationError {
   tripNotActive,
   invalidStopOrder,
   emergencyAlreadyActive,
-  emergencyNotFound,
-  emergencyAlreadyResolved,
   locationUnavailable,
   // Production hardening: bus capacity server enforcement — the boarding
   // transaction re-reads the assigned bus's capacity and the trip's live

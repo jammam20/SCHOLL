@@ -2,10 +2,28 @@ import 'package:school_shared/school_shared.dart';
 import 'package:test/test.dart';
 
 void main() {
+  group('TripStatus.tryParse', () {
+    test('parses every valid wire value', () {
+      for (final status in TripStatus.values) {
+        expect(TripStatusX.tryParse(status.name), status);
+      }
+    });
+
+    test('rejects an invalid/garbage value', () {
+      expect(TripStatusX.tryParse('flying'), isNull);
+      expect(TripStatusX.tryParse(''), isNull);
+      expect(TripStatusX.tryParse(null), isNull);
+      expect(TripStatusX.tryParse(42), isNull);
+    });
+  });
+
   group('EmergencyType.tryParse', () {
     test('parses every valid wire value', () {
       expect(EmergencyTypeX.tryParse('accident'), EmergencyType.accident);
-      expect(EmergencyTypeX.tryParse('vehicle_breakdown'), EmergencyType.vehicleBreakdown);
+      expect(
+        EmergencyTypeX.tryParse('vehicle_breakdown'),
+        EmergencyType.vehicleBreakdown,
+      );
       expect(EmergencyTypeX.tryParse('medical'), EmergencyType.medical);
       expect(EmergencyTypeX.tryParse('security'), EmergencyType.security);
       expect(EmergencyTypeX.tryParse('other'), EmergencyType.other);
@@ -36,21 +54,30 @@ void main() {
   group('checkEmergencyCreationEligibility', () {
     test('eligible when the trip is active and location is available', () {
       expect(
-        checkEmergencyCreationEligibility(tripStatus: TripStatus.active, hasLocation: true),
+        checkEmergencyCreationEligibility(
+          tripStatus: TripStatus.active,
+          hasLocation: true,
+        ),
         EmergencyCreationEligibility.eligible,
       );
     });
 
     test('eligible when the trip is paused and location is available', () {
       expect(
-        checkEmergencyCreationEligibility(tripStatus: TripStatus.paused, hasLocation: true),
+        checkEmergencyCreationEligibility(
+          tripStatus: TripStatus.paused,
+          hasLocation: true,
+        ),
         EmergencyCreationEligibility.eligible,
       );
     });
 
     test('location unavailable takes priority regardless of trip status', () {
       expect(
-        checkEmergencyCreationEligibility(tripStatus: TripStatus.active, hasLocation: false),
+        checkEmergencyCreationEligibility(
+          tripStatus: TripStatus.active,
+          hasLocation: false,
+        ),
         EmergencyCreationEligibility.locationUnavailable,
       );
     });
@@ -64,7 +91,10 @@ void main() {
         TripStatus.emergency,
       ]) {
         expect(
-          checkEmergencyCreationEligibility(tripStatus: status, hasLocation: true),
+          checkEmergencyCreationEligibility(
+            tripStatus: status,
+            hasLocation: true,
+          ),
           EmergencyCreationEligibility.tripNotActive,
           reason: 'status: $status',
         );
@@ -75,28 +105,43 @@ void main() {
   group('checkEmergencyResolutionEligibility', () {
     test('eligible for an active emergency and an authorized caller', () {
       expect(
-        checkEmergencyResolutionEligibility(status: EmergencyStatus.active, isAuthorized: true),
+        checkEmergencyResolutionEligibility(
+          status: EmergencyStatus.active,
+          isAuthorized: true,
+        ),
         EmergencyResolutionEligibility.eligible,
       );
     });
 
-    test('an already-resolved emergency is rejected even for an authorized caller', () {
-      expect(
-        checkEmergencyResolutionEligibility(status: EmergencyStatus.resolved, isAuthorized: true),
-        EmergencyResolutionEligibility.alreadyResolved,
-      );
-    });
+    test(
+      'an already-resolved emergency is rejected even for an authorized caller',
+      () {
+        expect(
+          checkEmergencyResolutionEligibility(
+            status: EmergencyStatus.resolved,
+            isAuthorized: true,
+          ),
+          EmergencyResolutionEligibility.alreadyResolved,
+        );
+      },
+    );
 
     test('an unauthorized caller is rejected for a still-active emergency', () {
       expect(
-        checkEmergencyResolutionEligibility(status: EmergencyStatus.active, isAuthorized: false),
+        checkEmergencyResolutionEligibility(
+          status: EmergencyStatus.active,
+          isAuthorized: false,
+        ),
         EmergencyResolutionEligibility.unauthorized,
       );
     });
 
     test('already-resolved is reported even for an unauthorized caller (no info leak either way)', () {
       expect(
-        checkEmergencyResolutionEligibility(status: EmergencyStatus.resolved, isAuthorized: false),
+        checkEmergencyResolutionEligibility(
+          status: EmergencyStatus.resolved,
+          isAuthorized: false,
+        ),
         EmergencyResolutionEligibility.alreadyResolved,
       );
     });
@@ -142,8 +187,32 @@ void main() {
       expect(emergency.driverNote, 'Engine stalled.');
     });
 
-    test('defaults sensibly for a minimal, freshly created active emergency', () {
-      final emergency = SchoolEmergency.fromMap('e2', {
+    test(
+      'defaults sensibly for a minimal, freshly created active emergency',
+      () {
+        final emergency = SchoolEmergency.fromMap('e2', {
+          'schoolId': 'school-1',
+          'tripId': 'trip-1',
+          'driverId': 'driver-1',
+          'busId': 'bus-1',
+          'type': 'medical',
+          'status': 'active',
+          'latitude': 30.0,
+          'longitude': 31.0,
+          'createdAt': DateTime(2026, 1, 1),
+        });
+
+        expect(emergency.routeId, isNull);
+        expect(emergency.isActive, isTrue);
+        expect(emergency.resolvedAt, isNull);
+        expect(emergency.resolvedBy, isNull);
+        expect(emergency.resolutionNote, isNull);
+        expect(emergency.driverNote, isNull);
+      },
+    );
+
+    test('parses statusBeforeEmergency when present', () {
+      final emergency = SchoolEmergency.fromMap('e3', {
         'schoolId': 'school-1',
         'tripId': 'trip-1',
         'driverId': 'driver-1',
@@ -153,14 +222,53 @@ void main() {
         'latitude': 30.0,
         'longitude': 31.0,
         'createdAt': DateTime(2026, 1, 1),
+        'statusBeforeEmergency': 'paused',
       });
 
-      expect(emergency.routeId, isNull);
-      expect(emergency.isActive, isTrue);
-      expect(emergency.resolvedAt, isNull);
-      expect(emergency.resolvedBy, isNull);
-      expect(emergency.resolutionNote, isNull);
-      expect(emergency.driverNote, isNull);
+      expect(emergency.statusBeforeEmergency, TripStatus.paused);
+    });
+
+    test(
+      'statusBeforeEmergency is null when the field is missing or garbage',
+      () {
+        for (final value in [null, 'flying', 42]) {
+          final emergency = SchoolEmergency.fromMap('e4', {
+            'schoolId': 'school-1',
+            'tripId': 'trip-1',
+            'driverId': 'driver-1',
+            'busId': 'bus-1',
+            'type': 'medical',
+            'status': 'active',
+            'latitude': 30.0,
+            'longitude': 31.0,
+            'createdAt': DateTime(2026, 1, 1),
+            'statusBeforeEmergency': value,
+          });
+
+          expect(
+            emergency.statusBeforeEmergency,
+            isNull,
+            reason: 'value: $value',
+          );
+        }
+      },
+    );
+  });
+
+  group('emergencyResolutionResumeStatus', () {
+    test('resumes to the recorded pre-emergency status', () {
+      expect(emergencyResolutionResumeStatus('active'), TripStatus.active);
+      expect(emergencyResolutionResumeStatus('paused'), TripStatus.paused);
+    });
+
+    test('a missing or unrecognised value resumes to active', () {
+      for (final value in [null, 'flying', 42, 'completed', 'emergency']) {
+        expect(
+          emergencyResolutionResumeStatus(value),
+          TripStatus.active,
+          reason: 'value: $value',
+        );
+      }
     });
   });
 }

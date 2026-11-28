@@ -33,12 +33,6 @@ class AppAnalytics {
     parameters: {'trip_id': tripId, 'emergency_type': emergencyType},
   );
 
-  static Future<void> logEmergencyResolved({required String tripId}) =>
-      _analytics.logEvent(
-        name: 'emergency_resolved',
-        parameters: {'trip_id': tripId},
-      );
-
   static Future<void> logNotificationOpened({required String type}) =>
       _analytics.logEvent(
         name: 'notification_opened',

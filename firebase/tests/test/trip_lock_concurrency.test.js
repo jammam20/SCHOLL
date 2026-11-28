@@ -12,13 +12,19 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
 const { doc, setDoc, runTransaction, getDoc } = require('firebase/firestore');
 const { makeTestEnv, seed } = require('./helpers');
 
 const SCHOOL = 'school-lock';
-const BUS = 'bus-1';
-const DRIVER_A = 'driver-a';
-const DRIVER_B = 'driver-b';
+// X2: the race asserts on lock documents at deterministic ids. A previous
+// run's locks survive in the emulator, so a second run would see both
+// transactions find the bus "already locked" and finish with 0 winners.
+// A per-run suffix keeps every run racing over fresh locks.
+const RUN = randomUUID().slice(0, 8);
+const BUS = `bus-1-${RUN}`;
+const DRIVER_A = `driver-a-${RUN}`;
+const DRIVER_B = `driver-b-${RUN}`;
 
 let testEnv;
 
@@ -68,8 +74,8 @@ test('trip_lock_concurrency: two admins racing to book the SAME bus — exactly 
   const asAdmin = testEnv.authenticatedContext('admin-1').firestore();
 
   const attempts = await Promise.allSettled([
-    tryCreateTrip(asAdmin, { tripId: 'race-trip-1', busId: BUS, driverId: DRIVER_A }),
-    tryCreateTrip(asAdmin, { tripId: 'race-trip-2', busId: BUS, driverId: DRIVER_B }),
+    tryCreateTrip(asAdmin, { tripId: `race-trip-1-${RUN}`, busId: BUS, driverId: DRIVER_A }),
+    tryCreateTrip(asAdmin, { tripId: `race-trip-2-${RUN}`, busId: BUS, driverId: DRIVER_B }),
   ]);
 
   const succeeded = attempts.filter((r) => r.status === 'fulfilled');
@@ -82,8 +88,8 @@ test('trip_lock_concurrency: two admins racing to book the SAME bus — exactly 
   // exist at all — a partial write would be a real data-integrity bug.
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
-    const trip1 = await getDoc(doc(db, `schools/${SCHOOL}/trips/race-trip-1`));
-    const trip2 = await getDoc(doc(db, `schools/${SCHOOL}/trips/race-trip-2`));
+    const trip1 = await getDoc(doc(db, `schools/${SCHOOL}/trips/race-trip-1-${RUN}`));
+    const trip2 = await getDoc(doc(db, `schools/${SCHOOL}/trips/race-trip-2-${RUN}`));
     const existing = [trip1, trip2].filter((d) => d.exists());
     assert.equal(existing.length, 1, 'exactly one trip document must exist, no partial writes');
 
@@ -123,8 +129,8 @@ test('trip_lock_concurrency: two admins racing to book DIFFERENT buses both succ
   }
 
   const attempts = await Promise.allSettled([
-    tryCreateTripFor('-2', 'trip-x', 'bus-x', 'driver-x'),
-    tryCreateTripFor('-2', 'trip-y', 'bus-y', 'driver-y'),
+    tryCreateTripFor('-2', `trip-x-${RUN}`, `bus-x-${RUN}`, `driver-x-${RUN}`),
+    tryCreateTripFor('-2', `trip-y-${RUN}`, `bus-y-${RUN}`, `driver-y-${RUN}`),
   ]);
 
   assert.equal(

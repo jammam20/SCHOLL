@@ -8,6 +8,7 @@ enum EmergencyOperationError {
   unauthorized,
   emergencyNotFound,
   emergencyAlreadyResolved,
+  tripNotInEmergency,
 }
 
 class EmergencyOperationException implements Exception {

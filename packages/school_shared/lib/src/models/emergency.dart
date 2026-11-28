@@ -1,5 +1,6 @@
 import '../enums/emergency_status.dart';
 import '../enums/emergency_type.dart';
+import '../enums/trip_status.dart';
 
 /// A structured emergency record raised by a driver mid-trip — separate
 /// from (but linked to) the trip's own `status` field, which still just
@@ -21,6 +22,7 @@ class SchoolEmergency {
     required this.latitude,
     required this.longitude,
     required this.createdAt,
+    this.statusBeforeEmergency,
     this.routeId,
     this.resolvedAt,
     this.resolvedBy,
@@ -39,6 +41,13 @@ class SchoolEmergency {
   final double latitude;
   final double longitude;
   final DateTime createdAt;
+
+  /// The trip's status at the moment this emergency was raised (`active`
+  /// or `paused`) — recorded so resolving the emergency can return the
+  /// trip to exactly where it was, instead of guessing. Null for
+  /// emergencies raised before this field existed; callers treat that as
+  /// `active` (see [emergencyResolutionResumeStatus]).
+  final TripStatus? statusBeforeEmergency;
   final DateTime? resolvedAt;
   final String? resolvedBy;
   final String? resolutionNote;
@@ -55,10 +64,14 @@ class SchoolEmergency {
       busId: data['busId'] as String? ?? '',
       routeId: data['routeId'] as String?,
       type: EmergencyTypeX.tryParse(data['type']) ?? EmergencyType.other,
-      status: EmergencyStatusX.tryParse(data['status']) ?? EmergencyStatus.active,
+      status:
+          EmergencyStatusX.tryParse(data['status']) ?? EmergencyStatus.active,
       latitude: (data['latitude'] as num?)?.toDouble() ?? 0,
       longitude: (data['longitude'] as num?)?.toDouble() ?? 0,
       createdAt: _asDateTime(data['createdAt']) ?? DateTime.now(),
+      statusBeforeEmergency: TripStatusX.tryParse(
+        data['statusBeforeEmergency'],
+      ),
       resolvedAt: _asDateTime(data['resolvedAt']),
       resolvedBy: data['resolvedBy'] as String?,
       resolutionNote: data['resolutionNote'] as String?,
