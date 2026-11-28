@@ -974,6 +974,7 @@ class _Body extends StatelessWidget {
           stage: stage,
           hasBoarded: hasBoarded,
           direction: trip.direction,
+          isDroppedOff: isDroppedOff,
         ),
         if (onFocusRequested != null) ...[
           const SizedBox(height: AppSpacing.sm),
@@ -1019,6 +1020,7 @@ class _Body extends StatelessWidget {
               stage: stage,
               hasBoarded: hasBoarded,
               direction: trip.direction,
+              isDroppedOff: isDroppedOff,
               stopNumber: eta?.stopNumber,
               totalStops: eta?.totalStops,
             ),
@@ -1074,6 +1076,7 @@ class _Body extends StatelessWidget {
           schoolId: student.schoolId,
           tripId: trip.id,
           tripStatus: trip.status,
+          direction: trip.direction,
           student: student,
           height: twoPane ? 460 : 320,
           onOpenFullScreen: () => Navigator.push(
@@ -1161,8 +1164,14 @@ class _Body extends StatelessWidget {
               // When there's no reliable ETA, say *why* rather than
               // leaving a gap where a number used to be — the shared
               // engine hands us the reason precisely so a parent isn't
-              // left wondering whether the app is broken.
-              if (_wantsEta(stage) &&
+              // left wondering whether the app is broken. A stale fix is
+              // always worth naming, even on a stage that doesn't
+              // otherwise show an ETA: the card and the tracking detail
+              // must agree on "old or new", and hiding it here is how
+              // the card kept saying "In 10 min" while the detail said
+              // the fix was too old.
+              if ((unavailableReason == EtaUnavailableReason.staleGps ||
+                      _wantsEta(stage)) &&
                   etaDuration == null &&
                   unavailableReason != null) ...[
                 const SizedBox(height: AppSpacing.xs),

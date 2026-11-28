@@ -47,6 +47,25 @@ const minReliableSpeedMetersPerSecond = 1.5;
 /// computed from a bus's location several minutes ago.
 const staleGpsThreshold = Duration(minutes: 3);
 
+/// How old a bus's last broadcast position is, or null when there is no
+/// position at all yet. The single place any screen computes fix age, so
+/// the home card and the tracking detail can never disagree about whether
+/// a fix is "old" — both read this, with the same threshold, instead of
+/// each doing its own `DateTime.now().difference(...)`.
+Duration? positionAge(DateTime? updatedAt, {DateTime? now}) {
+  if (updatedAt == null) return null;
+  return (now ?? DateTime.now()).difference(updatedAt);
+}
+
+/// True when a broadcast position exists but is older than
+/// [staleGpsThreshold]. A missing position is *not* stale — it is "no
+/// signal yet" ([EtaUnavailableReason.noGpsSignal]) — so callers must
+/// check for a position first and only ask this about a real fix.
+bool isPositionStale(DateTime? updatedAt, {DateTime? now}) {
+  final age = positionAge(updatedAt, now: now);
+  return age != null && age > staleGpsThreshold;
+}
+
 /// A single-stop-leg ETA beyond this is treated as unreliable rather than
 /// shown as a specific number — avoids an "absurd ETA" (e.g. a bad speed
 /// reading producing "ETA: 4 hours" for a stop that's actually 2km away).
@@ -148,8 +167,7 @@ TripEta computeTripEta({
     reason = EtaUnavailableReason.tripNotActive;
   } else if (busLatitude == null || busLongitude == null) {
     reason = EtaUnavailableReason.noGpsSignal;
-  } else if (busPositionUpdatedAt != null &&
-      nowTime.difference(busPositionUpdatedAt) > staleGpsThreshold) {
+  } else if (isPositionStale(busPositionUpdatedAt, now: nowTime)) {
     reason = EtaUnavailableReason.staleGps;
   }
 

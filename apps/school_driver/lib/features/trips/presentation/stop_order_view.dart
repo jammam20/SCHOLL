@@ -376,6 +376,8 @@ class _StopOrderViewState extends State<StopOrderView> {
     final progress = computeStopProgress(
       order: order,
       boardedStudents: boarded,
+      droppedOffStudents: droppedOff,
+      direction: widget.direction,
       schoolStopId: schoolStopId,
     );
 
@@ -781,9 +783,11 @@ class _StopOrderViewState extends State<StopOrderView> {
           schoolId: widget.schoolId,
           tripId: widget.tripId,
           tripStatus: widget.tripStatus,
+          direction: widget.direction,
           order: order,
           students: students,
           boarded: boarded,
+          droppedOff: droppedOff,
           routePolyline: widget.routePolyline,
         ),
         const SizedBox(height: AppSpacing.md),
@@ -932,18 +936,22 @@ class NextStopEtaCard extends StatefulWidget {
     required this.schoolId,
     required this.tripId,
     required this.tripStatus,
+    required this.direction,
     required this.order,
     required this.students,
     required this.boarded,
+    required this.droppedOff,
     this.routePolyline = const [],
   });
 
   final String schoolId;
   final String tripId;
   final TripStatus tripStatus;
+  final TripDirection direction;
   final List<String> order;
   final Map<String, Student> students;
   final Set<String> boarded;
+  final Set<String> droppedOff;
   final List<({double lat, double lng})> routePolyline;
 
   @override
@@ -981,6 +989,7 @@ class _NextStopEtaCardState extends State<NextStopEtaCard> {
             return _EtaPanel(
               eta: eta,
               nextStopLabel: _labelFor(eta.nextStopId, context),
+              direction: widget.direction,
             );
           },
         );
@@ -1017,12 +1026,20 @@ class _NextStopEtaCardState extends State<NextStopEtaCard> {
       }
       final student = widget.students[id];
       if (student == null || !student.hasLocation) continue;
+      // A stop counts as done once the driver has handled it — boarding
+      // on an outbound trip, dropping off on a return trip. Boarding
+      // alone on a return trip must not mark the stop done: every child
+      // boards at the school before the bus moves, and the next stop
+      // after that is the first drop-off home, not "every stop is done".
+      final handled = widget.direction == TripDirection.returnTrip
+          ? widget.droppedOff.contains(id)
+          : widget.boarded.contains(id) || widget.droppedOff.contains(id);
       points.add(
         TripStopPoint(
           stopId: id,
           latitude: student.latitude!,
           longitude: student.longitude!,
-          isCompleted: widget.boarded.contains(id),
+          isCompleted: handled,
         ),
       );
     }
@@ -1062,10 +1079,15 @@ class _NextStopEtaCardState extends State<NextStopEtaCard> {
 /// [EtaUnavailableReason]) rather than showing an empty frame: "no GPS
 /// signal yet" and "every stop is done" are very different situations.
 class _EtaPanel extends StatelessWidget {
-  const _EtaPanel({required this.eta, required this.nextStopLabel});
+  const _EtaPanel({
+    required this.eta,
+    required this.nextStopLabel,
+    required this.direction,
+  });
 
   final TripEta eta;
   final String? nextStopLabel;
+  final TripDirection direction;
 
   @override
   Widget build(BuildContext context) {
@@ -1189,29 +1211,16 @@ class _EtaPanel extends StatelessWidget {
               child: Row(
                 children: [
                   Icon(
-                    Icons.school_outlined,
+                    direction == TripDirection.returnTrip
+                        ? Icons.home_outlined
+                        : Icons.school_outlined,
                     size: 16,
                     color: colors.textMuted,
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
-                      S(
-                        'School in '
-                            '${formatEtaDuration(eta.etaToFinalStop!, context)} '
-                            '· ${eta.stopsRemaining} stops left',
-                        'المدرسة خلال '
-                            '${formatEtaDuration(eta.etaToFinalStop!, context)} '
-                            '· فاضل ${eta.stopsRemaining} محطة',
-                        fr:
-                            'École dans '
-                            '${formatEtaDuration(eta.etaToFinalStop!, context)} '
-                            '· ${eta.stopsRemaining} arrêts restants',
-                        es:
-                            'Escuela en '
-                            '${formatEtaDuration(eta.etaToFinalStop!, context)} '
-                            '· ${eta.stopsRemaining} paradas restantes',
-                      ).of(context),
+                      _finalStopText(context),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colors.textSecondary,
                       ),
@@ -1224,6 +1233,31 @@ class _EtaPanel extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// The "how long to the end of the run" line. The final stop is the
+  /// school on an outbound trip but the last child's home on a return
+  /// trip — the wording has to follow the trip, not the widget.
+  String _finalStopText(BuildContext context) {
+    final duration = formatEtaDuration(eta.etaToFinalStop!, context);
+    if (direction == TripDirection.returnTrip) {
+      return S(
+        'Last stop in $duration · ${eta.stopsRemaining} stops left',
+        'آخر محطة خلال $duration · فاضل ${eta.stopsRemaining} محطة',
+        fr:
+            'Dernier arrêt dans $duration · '
+            '${eta.stopsRemaining} arrêts restants',
+        es:
+            'Última parada en $duration · '
+            '${eta.stopsRemaining} paradas restantes',
+      ).of(context);
+    }
+    return S(
+      'School in $duration · ${eta.stopsRemaining} stops left',
+      'المدرسة خلال $duration · فاضل ${eta.stopsRemaining} محطة',
+      fr: 'École dans $duration · ${eta.stopsRemaining} arrêts restants',
+      es: 'Escuela en $duration · ${eta.stopsRemaining} paradas restantes',
+    ).of(context);
   }
 }
 

@@ -321,6 +321,7 @@ class _LiveOpsTabState extends State<LiveOpsTab> {
                       tripStatus: trip.trip.status,
                       stopOrder: toEtaStopPoints(
                         paths[trip.trip.id] ?? const [],
+                        direction: trip.trip.direction,
                       ),
                       busLatitude: _fixes[trip.trip.id]?.position.latitude,
                       busLongitude: _fixes[trip.trip.id]?.position.longitude,

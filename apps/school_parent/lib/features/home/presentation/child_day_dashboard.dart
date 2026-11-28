@@ -5,6 +5,8 @@ import 'package:school_shared/school_shared.dart';
 
 import '../../messages/presentation/contact_school_page.dart';
 import '../../students/presentation/child_settings_page.dart';
+import '../../trips/data/stop_order_repository.dart';
+import 'journey_stage_visuals.dart';
 
 /// What a parent sees for one child when there is **no bus on the road for
 /// them right now** — the state this app is in for most of the day.
@@ -41,7 +43,7 @@ class ChildDayDashboard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _TodayPanel(trip: trip, isTripToday: isTripToday),
+        _todayPanel(),
         if (student.isAbsentToday || _upcomingAbsences.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.md),
           _AbsencePanel(
@@ -58,6 +60,38 @@ class ChildDayDashboard extends StatelessWidget {
         const SizedBox(height: AppSpacing.lg),
         _QuickActions(user: user, student: student),
       ],
+    );
+  }
+
+  /// Whether this child was actually dropped off on today's trip, read
+  /// live from the trip's own progress — the "Today" panel's finished
+  /// state names the drop-off explicitly from this ("was dropped off at
+  /// home") instead of leaving it to the notifications list alone. A
+  /// failed or not-yet-loaded read reports "not dropped off", so the
+  /// panel never claims a drop-off it hasn't seen happen.
+  Widget _todayPanel() {
+    final trip = this.trip;
+    if (trip == null || !isTripToday) {
+      return _TodayPanel(
+        trip: trip,
+        isTripToday: isTripToday,
+        studentName: student.name,
+      );
+    }
+    return StreamBuilder<TripStopProgress>(
+      stream: StopOrderRepository().watchStopProgress(
+        schoolId: user.schoolId,
+        tripId: trip.id,
+      ),
+      builder: (context, snapshot) {
+        final progress = snapshot.data ?? const TripStopProgress();
+        return _TodayPanel(
+          trip: trip,
+          isTripToday: isTripToday,
+          studentName: student.name,
+          wasDroppedOff: progress.droppedOffStudents.contains(student.id),
+        );
+      },
     );
   }
 
@@ -129,10 +163,20 @@ class _Panel extends StatelessWidget {
 }
 
 class _TodayPanel extends StatelessWidget {
-  const _TodayPanel({required this.trip, required this.isTripToday});
+  const _TodayPanel({
+    required this.trip,
+    required this.isTripToday,
+    required this.studentName,
+    this.wasDroppedOff = false,
+  });
 
   final SchoolTrip? trip;
   final bool isTripToday;
+  final String studentName;
+
+  /// True once the driver marked this child dropped off on this trip —
+  /// the only fact that lets the finished state name the drop-off.
+  final bool wasDroppedOff;
 
   @override
   Widget build(BuildContext context) {
@@ -304,6 +348,27 @@ class _TodayPanel extends StatelessWidget {
         );
       case TripStatus.completed:
         final finishedAt = trip.completedAt;
+        final finishedText = finishedAt == null
+            ? null
+            : S(
+                'Completed at ${DateFormat.jm().format(finishedAt)}.',
+                'اكتملت الساعة ${DateFormat.jm().format(finishedAt)}.',
+                fr: 'Terminé à ${DateFormat.jm().format(finishedAt)}.',
+                es:
+                    'Completado a las '
+                    '${DateFormat.jm().format(finishedAt)}.',
+              ).of(context);
+        // The drop-off is the fact a parent actually asks about — it
+        // belongs on this card, not only in the notifications list.
+        final dropOff = dropOffSummaryText(
+          studentName: studentName,
+          direction: trip.direction,
+          wasDroppedOff: wasDroppedOff,
+        )?.of(context);
+        final detailParts = [
+          if (dropOff != null) dropOff,
+          if (finishedText != null) finishedText,
+        ];
         return (
           const S(
             "Today's trip is finished",
@@ -311,16 +376,7 @@ class _TodayPanel extends StatelessWidget {
             fr: "Le trajet d'aujourd'hui est terminé",
             es: 'El viaje de hoy ha terminado',
           ).of(context),
-          finishedAt == null
-              ? null
-              : S(
-                  'Completed at ${DateFormat.jm().format(finishedAt)}.',
-                  'اكتملت الساعة ${DateFormat.jm().format(finishedAt)}.',
-                  fr: 'Terminé à ${DateFormat.jm().format(finishedAt)}.',
-                  es:
-                      'Completado a las '
-                      '${DateFormat.jm().format(finishedAt)}.',
-                ).of(context),
+          detailParts.isEmpty ? null : detailParts.join(' · '),
           StatusTone.success,
         );
       case TripStatus.cancelled:

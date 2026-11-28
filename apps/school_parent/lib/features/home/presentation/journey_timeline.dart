@@ -135,6 +135,7 @@ class JourneyTimeline extends StatelessWidget {
     required this.stage,
     required this.hasBoarded,
     this.direction = TripDirection.outbound,
+    this.isDroppedOff = false,
     this.stopNumber,
     this.totalStops,
   });
@@ -142,6 +143,11 @@ class JourneyTimeline extends StatelessWidget {
   final JourneyStage stage;
   final bool hasBoarded;
   final TripDirection direction;
+
+  /// True once this child was actually dropped off — the only fact that
+  /// lets a paused/emergency/cancelled timeline on a return trip mark
+  /// its last step done (see [reachedStepCount]).
+  final bool isDroppedOff;
 
   /// This child's 1-based position in the trip's full stop order, or null
   /// when the driver hasn't computed today's order yet (or this child
@@ -161,7 +167,12 @@ class JourneyTimeline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final reached = reachedStepCount(stage, hasBoarded: hasBoarded);
+    final reached = reachedStepCount(
+      stage,
+      hasBoarded: hasBoarded,
+      direction: direction,
+      isDroppedOff: isDroppedOff,
+    );
     final labels = _labels;
     final tone = stageTone(stage);
     final accent = toneColor(context.appColors, tone);
@@ -466,17 +477,26 @@ class JourneyProgressRail extends StatelessWidget {
     required this.stage,
     required this.hasBoarded,
     this.direction = TripDirection.outbound,
+    this.isDroppedOff = false,
   });
 
   final JourneyStage stage;
   final bool hasBoarded;
   final TripDirection direction;
 
+  /// See [JourneyTimeline.isDroppedOff].
+  final bool isDroppedOff;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tones = context.appColors;
-    final reached = reachedStepCount(stage, hasBoarded: hasBoarded);
+    final reached = reachedStepCount(
+      stage,
+      hasBoarded: hasBoarded,
+      direction: direction,
+      isDroppedOff: isDroppedOff,
+    );
     final total = direction == TripDirection.returnTrip
         ? returnJourneyPath.length
         : mainJourneyPath.length;

@@ -201,4 +201,50 @@ void main() {
       });
     });
   });
+
+  // Note 9: fix age has one shared definition (positionAge/isPositionStale)
+  // that the home card and the tracking detail both read, so the two can
+  // never disagree about "old or new" again.
+  group('positionAge / isPositionStale', () {
+    final now = DateTime(2026, 1, 1, 12, 0);
+
+    test('reports null age and not-stale when there is no position at all', () {
+      expect(positionAge(null, now: now), isNull);
+      expect(isPositionStale(null, now: now), isFalse);
+    });
+
+    test('a fresh fix is not stale', () {
+      final updatedAt = now.subtract(const Duration(minutes: 1));
+      expect(positionAge(updatedAt, now: now), const Duration(minutes: 1));
+      expect(isPositionStale(updatedAt, now: now), isFalse);
+    });
+
+    test('a fix exactly at the threshold is not stale yet', () {
+      final updatedAt = now.subtract(staleGpsThreshold);
+      expect(isPositionStale(updatedAt, now: now), isFalse);
+    });
+
+    test('a fix one second past the threshold is stale', () {
+      final updatedAt = now.subtract(staleGpsThreshold + const Duration(seconds: 1));
+      expect(isPositionStale(updatedAt, now: now), isTrue);
+    });
+
+    test('computeTripEta and isPositionStale agree at the same instant', () {
+      // The card and the detail both feed the same timestamp through the
+      // same helper — if this ever diverges, one of them is doing its own
+      // arithmetic again.
+      final updatedAt = now.subtract(const Duration(minutes: 10));
+      final eta = computeTripEta(
+        tripStatus: TripStatus.active,
+        stopOrder: [student('s1', 30.001, 31.0), school],
+        busLatitude: 30.0,
+        busLongitude: 31.0,
+        busPositionUpdatedAt: updatedAt,
+        now: now,
+      );
+      expect(isPositionStale(updatedAt, now: now), isTrue);
+      expect(eta.unavailableReason, EtaUnavailableReason.staleGps);
+      expect(eta.hasEta, isFalse);
+    });
+  });
 }

@@ -1355,6 +1355,17 @@ async function evaluateRouteDeviation(args: {
   const previousMax = Number(previous?.maxDeviationMeters) || 0;
 
   const distance = distanceToPathMeters(busLatitude, busLongitude, points);
+  // A bus inside a named stop's safe zone (100 m — the same zone the
+  // pickup points carry) is AT a legitimate stop, not off-route: a real
+  // stop can sit 400 m+ off the straight line between its neighbours, so
+  // the road the bus drives to reach it must never read as a deviation.
+  // Mirrors stopSafeZoneMeters in
+  // packages/school_shared/lib/src/domain/deviation_engine.dart.
+  const STOP_SAFE_ZONE_METERS = 100;
+  const atNamedStop = points.some(
+    (p) => haversineMeters(busLatitude, busLongitude, p.latitude, p.longitude) <= STOP_SAFE_ZONE_METERS,
+  );
+  const effectiveDistance = atNamedStop ? 0 : distance;
   const wasDeviating = previousStatus === "deviation_started" || previousStatus === "deviating";
 
   let status: DeviationStatus;
@@ -1362,7 +1373,7 @@ async function evaluateRouteDeviation(args: {
   let shouldAlert = false;
   let episodeEnded = false;
 
-  if (distance <= toleranceMeters) {
+  if (effectiveDistance <= toleranceMeters) {
     if (wasDeviating) {
       status = "deviation_ended";
       maxDeviation = previousMax;
@@ -1394,7 +1405,7 @@ async function evaluateRouteDeviation(args: {
       startedAt: status === "normal" ? null : startedAt,
       endedAt: episodeEnded ? now : null,
       maxDeviationMeters: maxDeviation,
-      currentDeviationMeters: distance,
+      currentDeviationMeters: effectiveDistance,
     },
     { merge: false },
   );
@@ -1414,7 +1425,7 @@ async function evaluateRouteDeviation(args: {
         startedAt,
         endedAt: now,
         maxDeviationMeters: maxDeviation,
-        currentDeviationMeters: distance,
+        currentDeviationMeters: effectiveDistance,
       });
   }
 

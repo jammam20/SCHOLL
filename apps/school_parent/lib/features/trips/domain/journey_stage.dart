@@ -189,7 +189,21 @@ JourneyStage computeJourneyStage(JourneyInputs input) {
 /// emergency/cancelled/noActiveTrip) still has a well-defined "how far did
 /// we get" position — e.g. [JourneyStage.paused] means everything up to
 /// [JourneyStage.onTheWay] (say) already happened before the pause.
-int reachedStepCount(JourneyStage stage, {required bool hasBoarded}) {
+///
+/// A paused/emergency timeline must stop at the last step that *really*
+/// happened and never mark a step that hasn't: on a return trip boarding
+/// is not a step at all (every child boards at the school before the bus
+/// moves), so a return trip interrupted with its children still aboard
+/// has only certainly reached [JourneyStage.started] — marking the
+/// "Dropped off at home" step done would claim children are home while
+/// they are still on the bus. [isDroppedOff] is the one fact that proves
+/// the last return step really happened.
+int reachedStepCount(
+  JourneyStage stage, {
+  required bool hasBoarded,
+  TripDirection direction = TripDirection.outbound,
+  bool isDroppedOff = false,
+}) {
   switch (stage) {
     case JourneyStage.noActiveTrip:
       return 0;
@@ -219,8 +233,17 @@ int reachedStepCount(JourneyStage stage, {required bool hasBoarded}) {
       // Best-effort: we know whether boarding happened, which is the one
       // sub-stage that can't be inferred from "how far along" alone once
       // live position isn't the deciding factor anymore.
+      if (direction == TripDirection.returnTrip) {
+        return isDroppedOff ? returnJourneyPath.length : 2;
+      }
       return hasBoarded ? 6 : 2;
     case JourneyStage.cancelled:
+      // Same return-trip rule as paused/emergency above: boarding is not
+      // a step on the way home, so a cancelled return trip only counts
+      // as finished for this child once they were actually dropped off.
+      if (direction == TripDirection.returnTrip) {
+        return isDroppedOff ? returnJourneyPath.length : 1;
+      }
       return hasBoarded ? 6 : 1;
   }
 }

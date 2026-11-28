@@ -65,7 +65,17 @@ ParentTripEta computeParentTripEta({
   DateTime? now,
   TripDirection direction = TripDirection.outbound,
 }) {
-  final studentReached = progress.isCompletedStop(student.id);
+  // Whether this child's own stop is already behind the bus depends on
+  // the direction. Outbound, boarding *is* the stop being served, so a
+  // boarded (or dropped-off) child is done. On a return trip every child
+  // boards at the school before the bus moves, so boarding says nothing
+  // about the drive home — only the drop-off at their own stop counts.
+  // Getting this wrong is what made a return trip read "every stop is
+  // done" the moment the last child boarded, with three drop-offs still
+  // ahead of it.
+  final studentReached = direction == TripDirection.returnTrip
+      ? progress.droppedOffStudents.contains(student.id)
+      : progress.isCompletedStop(student.id);
   // The school is this trip's fixed *destination* for an outbound trip —
   // reached only once the trip itself is over — but its fixed *origin* for
   // a return trip (see StopOrderRepository.computeInitialOrder in the
@@ -101,11 +111,18 @@ ParentTripEta computeParentTripEta({
     // No order computed for the day yet. The two facts we still know for
     // certain are that this bus is going to this child's pickup point and
     // then to the school, in that order — that's the trip's definition,
-    // not a guess about the stops in between.
+    // not a guess about the stops in between. On a return trip the order
+    // is reversed: the school is where the bus starts, and home is where
+    // it is heading.
     final pickup = studentStop();
     final destination = schoolStop();
-    if (pickup != null) visibleStops.add(pickup);
-    if (destination != null) visibleStops.add(destination);
+    if (direction == TripDirection.returnTrip) {
+      if (destination != null) visibleStops.add(destination);
+      if (pickup != null) visibleStops.add(pickup);
+    } else {
+      if (pickup != null) visibleStops.add(pickup);
+      if (destination != null) visibleStops.add(destination);
+    }
   } else {
     for (final stopId in progress.stopOrder) {
       if (stopId == student.id) {

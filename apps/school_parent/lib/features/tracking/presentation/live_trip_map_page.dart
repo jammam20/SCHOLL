@@ -1,7 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:school_shared/school_shared.dart';
 
+import '../../home/presentation/journey_stage_visuals.dart';
+import '../../trips/data/stop_order_repository.dart';
 import '../../trips/data/trips_repository.dart';
 import 'live_trip_map.dart';
 
@@ -93,17 +96,115 @@ class LiveTripMapPage extends StatelessWidget {
           if (trip.status == TripStatus.completed ||
               trip.status == TripStatus.cancelled ||
               trip.status == TripStatus.scheduled) {
-            return _noLiveTrip(context);
+            // A finished trip still has something true to show for a
+            // child who was dropped off on it: the tracking page stays
+            // up as a "Dropped off" summary (no live map — the bus is
+            // done with this child) instead of vanishing into "nothing
+            // to track". A child who never got dropped off keeps the
+            // empty state, since there is no drop-off to summarize.
+            if (trip.status != TripStatus.completed) {
+              return _noLiveTrip(context);
+            }
+            return StreamBuilder<TripStopProgress>(
+              stream: StopOrderRepository().watchStopProgress(
+                schoolId: schoolId,
+                tripId: trip.id,
+              ),
+              builder: (context, progressSnapshot) {
+                final progress =
+                    progressSnapshot.data ?? const TripStopProgress();
+                final wasDroppedOff = progress.droppedOffStudents.contains(
+                  student.id,
+                );
+                if (!wasDroppedOff) return _noLiveTrip(context);
+                return _droppedOffSummary(context, trip);
+              },
+            );
           }
 
           return LiveTripMap(
             schoolId: schoolId,
             tripId: trip.id,
             tripStatus: trip.status,
+            direction: trip.direction,
             student: student,
             fillAvailableSpace: true,
           );
         },
+      ),
+    );
+  }
+
+  Widget _droppedOffSummary(BuildContext context, SchoolTrip trip) {
+    final dropOff = dropOffSummaryText(
+      studentName: student.name,
+      direction: trip.direction,
+      wasDroppedOff: true,
+    );
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            StageGlyph(
+              icon: Icons.home_rounded,
+              color: context.appColors.success,
+              size: 64,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              dropOff!.of(context),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: context.appColors.textPrimary,
+              ),
+            ),
+            if (trip.completedAt != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                S(
+                  'Completed at ${DateFormat.jm().format(trip.completedAt!)}.',
+                  'اكتملت الساعة ${DateFormat.jm().format(trip.completedAt!)}.',
+                  fr: 'Terminé à ${DateFormat.jm().format(trip.completedAt!)}.',
+                  es:
+                      'Completado a las '
+                      '${DateFormat.jm().format(trip.completedAt!)}.',
+                ).of(context),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: context.appColors.textSecondary),
+              ),
+            ],
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              const S(
+                'The live map is off now — the bus has finished with '
+                    'this child.',
+                'الخريطة المباشرة مقفولة دلوقتي — الأتوبيس خلّص مع الطفل ده.',
+                fr:
+                    "La carte en direct est désactivée — le bus en a "
+                    'terminé avec cet enfant.',
+                es:
+                    'El mapa en vivo está apagado ahora: el autobús ya '
+                    'terminó con este niño/a.',
+              ).of(context),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: context.appColors.textSecondary),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            AppButton.secondary(
+              label: const S(
+                'Back',
+                'رجوع',
+                fr: 'Retour',
+                es: 'Atrás',
+              ).of(context),
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
+          ],
+        ),
       ),
     );
   }

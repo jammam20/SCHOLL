@@ -249,6 +249,132 @@ void main() {
         findsOneWidget,
       );
     });
+
+    // Note 6: an emergency on a return trip with the children still
+    // aboard must not read as "Step 6 of 6" — the drop-off hasn't
+    // happened yet.
+    testWidgets('emergency on a return trip stops at step 2 of 6', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _harness(
+          locale: const Locale('en'),
+          brightness: Brightness.light,
+          child: const JourneyProgressRail(
+            stage: JourneyStage.emergency,
+            hasBoarded: true,
+            direction: TripDirection.returnTrip,
+          ),
+        ),
+      );
+
+      expect(find.textContaining('Step 2 of 6'), findsOneWidget);
+      expect(find.textContaining('Step 6 of 6'), findsNothing);
+    });
+
+    testWidgets('emergency after the drop-off really happened reads 6 of 6', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _harness(
+          locale: const Locale('en'),
+          brightness: Brightness.light,
+          child: const JourneyProgressRail(
+            stage: JourneyStage.emergency,
+            hasBoarded: true,
+            direction: TripDirection.returnTrip,
+            isDroppedOff: true,
+          ),
+        ),
+      );
+
+      expect(find.textContaining('Step 6 of 6'), findsOneWidget);
+    });
+  });
+
+  group('JourneyTimeline — emergency on a return trip (note 6)', () {
+    testWidgets('does not tick "Dropped off at home" while children are '
+        'still aboard', (tester) async {
+      await tester.pumpWidget(
+        _harness(
+          locale: const Locale('en'),
+          brightness: Brightness.light,
+          child: const JourneyTimeline(
+            stage: JourneyStage.emergency,
+            hasBoarded: true,
+            direction: TripDirection.returnTrip,
+          ),
+        ),
+      );
+
+      // Only the two steps that really happened read as done.
+      expect(find.byIcon(Icons.check_rounded), findsNWidgets(2));
+      expect(find.text('Dropped off at home'), findsOneWidget);
+    });
+
+    testWidgets('ticks every step once the drop-off really happened', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _harness(
+          locale: const Locale('en'),
+          brightness: Brightness.light,
+          child: const JourneyTimeline(
+            stage: JourneyStage.emergency,
+            hasBoarded: true,
+            direction: TripDirection.returnTrip,
+            isDroppedOff: true,
+          ),
+        ),
+      );
+
+      expect(find.byIcon(Icons.check_rounded), findsNWidgets(6));
+    });
+  });
+
+  group('dropOffSummaryText (notes 30/31)', () {
+    testWidgets('names the drop-off in the direction’s own words', (
+      tester,
+    ) async {
+      late BuildContext ctx;
+      await tester.pumpWidget(
+        _harness(
+          locale: const Locale('en'),
+          brightness: Brightness.light,
+          child: Builder(
+            builder: (context) {
+              ctx = context;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+
+      expect(
+        dropOffSummaryText(
+          studentName: 'Omar',
+          direction: TripDirection.returnTrip,
+          wasDroppedOff: true,
+        )?.of(ctx),
+        'Omar was dropped off at home',
+      );
+      expect(
+        dropOffSummaryText(
+          studentName: 'Omar',
+          direction: TripDirection.outbound,
+          wasDroppedOff: true,
+        )?.of(ctx),
+        'Omar was dropped off at school',
+      );
+      expect(
+        dropOffSummaryText(
+          studentName: 'Omar',
+          direction: TripDirection.returnTrip,
+          wasDroppedOff: false,
+        ),
+        isNull,
+      );
+    });
   });
 
   group('ChildSwitcher', () {

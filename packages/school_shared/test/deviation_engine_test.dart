@@ -106,4 +106,56 @@ void main() {
       expect(result.status, DeviationStatus.normal);
     });
   });
+
+  // Note 8: a bus inside a named stop's safe zone (100 m) is AT a
+  // legitimate stop, not off-route — even when the road to that stop
+  // runs further from the straight corridor than the route's tolerance
+  // allows. The tolerance is configurable per route, so the tests use a
+  // tight 50 m tolerance to make the safe zone observable: 77 m from the
+  // stop is beyond tolerance but inside the zone.
+  group('named-stop safe zone', () {
+    test('does not alert inside a stop safe zone, however tight the tolerance', () {
+      final result = evaluateDeviation(
+        previousStatus: DeviationStatus.normal,
+        previousMaxDeviationMeters: 0,
+        // ~77 m east of stop b — beyond a 50 m tolerance, inside the
+        // 100 m safe zone.
+        busLatitude: 30.02,
+        busLongitude: 31.0008,
+        stopOrder: path,
+        toleranceMeters: 50,
+      );
+      expect(result.status, DeviationStatus.normal);
+      expect(result.shouldAlert, isFalse);
+      expect(result.distanceMeters, 0);
+    });
+
+    test('ends an open episode once the bus enters a stop safe zone', () {
+      final result = evaluateDeviation(
+        previousStatus: DeviationStatus.deviating,
+        previousMaxDeviationMeters: 600,
+        busLatitude: 30.02,
+        busLongitude: 31.0008,
+        stopOrder: path,
+        toleranceMeters: 50,
+      );
+      expect(result.status, DeviationStatus.deviationEnded);
+      expect(result.episodeEnded, isTrue);
+      expect(result.shouldAlert, isFalse);
+      expect(result.maxDeviationMeters, 600);
+    });
+
+    test('still alerts far from every named stop', () {
+      final result = evaluateDeviation(
+        previousStatus: DeviationStatus.normal,
+        previousMaxDeviationMeters: 0,
+        busLatitude: 30.01,
+        busLongitude: 31.02,
+        stopOrder: path,
+        toleranceMeters: 50,
+      );
+      expect(result.status, DeviationStatus.deviationStarted);
+      expect(result.shouldAlert, isTrue);
+    });
+  });
 }

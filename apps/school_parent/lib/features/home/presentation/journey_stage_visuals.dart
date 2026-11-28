@@ -340,6 +340,36 @@ S stageHeadline(
   };
 }
 
+/// The explicit drop-off sentence for a finished trip, in the direction's
+/// own words — "$name was dropped off at home" on a return trip,
+/// "$name was dropped off at school" on an outbound one. Null when this
+/// child was never actually dropped off, so a completed trip never claims
+/// a drop-off that didn't happen (e.g. a child marked absent that day).
+/// The home card's finished-trip panel and the tracking page's
+/// dropped-off summary both read this one sentence, so the card can never
+/// say "finished" while the tracking page says "dropped off at home".
+S? dropOffSummaryText({
+  required String studentName,
+  required TripDirection direction,
+  required bool wasDroppedOff,
+}) {
+  if (!wasDroppedOff) return null;
+  if (direction == TripDirection.returnTrip) {
+    return S(
+      '$studentName was dropped off at home',
+      '$studentName اتسلّم في البيت',
+      fr: '$studentName a été déposé(e) à la maison',
+      es: '$studentName fue dejado/a en casa',
+    );
+  }
+  return S(
+    '$studentName was dropped off at school',
+    '$studentName اتسلّم في المدرسة',
+    fr: "$studentName a été déposé(e) à l'école",
+    es: '$studentName fue dejado/a en la escuela',
+  );
+}
+
 /// True for the stages where a bus is actually out on the road for this
 /// child right now — i.e. where a live map is worth putting on screen and
 /// a "Track live" affordance is honest rather than decorative.

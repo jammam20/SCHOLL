@@ -123,19 +123,35 @@ List<TripPathStop> buildTripPath({
 
 /// Converts a resolved path into the [TripStopPoint] list the shared ETA
 /// engine consumes. A stop counts as "completed" for ETA purposes once the
-/// driver has handled it (boarded or dropped off) — which is exactly what
-/// makes `computeTripEta` treat the *next* unhandled stop as the one the
-/// bus is heading for.
-List<TripStopPoint> toEtaStopPoints(List<TripPathStop> path) {
+/// driver has handled it — boarding on an outbound trip, dropping off on
+/// a return trip (where every child boards at the school before the bus
+/// moves, so boarding alone must not mark the drive home done) — which is
+/// exactly what makes `computeTripEta` treat the *next* unhandled stop as
+/// the one the bus is heading for.
+List<TripStopPoint> toEtaStopPoints(
+  List<TripPathStop> path, {
+  TripDirection direction = TripDirection.outbound,
+}) {
+  final isReturn = direction == TripDirection.returnTrip;
+
+  bool isDone(TripPathStop stop) {
+    // The school itself is the origin on a return trip (already behind
+    // the bus) and the destination on an outbound one (only reached when
+    // the trip finishes) — same asymmetry the driver app's own
+    // stop-point builder accounts for.
+    if (stop.isSchool) return isReturn;
+    if (isReturn) return stop.progress == TripStopProgress.droppedOff;
+    return stop.progress == TripStopProgress.boarded ||
+        stop.progress == TripStopProgress.droppedOff;
+  }
+
   return [
     for (final stop in path)
       TripStopPoint(
         stopId: stop.stopId,
         latitude: stop.latitude,
         longitude: stop.longitude,
-        isCompleted:
-            stop.progress == TripStopProgress.boarded ||
-            stop.progress == TripStopProgress.droppedOff,
+        isCompleted: isDone(stop),
         isSchool: stop.isSchool,
       ),
   ];

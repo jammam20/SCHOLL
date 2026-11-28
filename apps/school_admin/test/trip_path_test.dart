@@ -142,6 +142,61 @@ void main() {
       expect(eta.stopsCompleted, 1);
       expect(eta.etaToNextStop, isNotNull);
     });
+
+    // Note 5, admin side: on a return trip boarding is not progress —
+    // every child boards at the school before the bus moves, so a
+    // boarded-but-not-dropped stop must still read as remaining, and the
+    // school itself reads as already left.
+    test('on a return trip only dropped-off stops count as completed', () {
+      final path = buildTripPath(
+        stopOrder: const [schoolStopSentinel, 'a', 'b'],
+        studentsById: {
+          'a': _student('a', lat: 30.0, lng: 31.0),
+          'b': _student('b', lat: 30.01, lng: 31.0),
+        },
+        boardedStudentIds: const ['a', 'b'],
+        droppedOffStudentIds: const [],
+        schoolLatitude: 30.05,
+        schoolLongitude: 31.0,
+      );
+
+      final points = toEtaStopPoints(
+        path,
+        direction: TripDirection.returnTrip,
+      );
+      expect(points.map((p) => p.isCompleted), [true, false, false]);
+
+      final eta = computeTripEta(
+        tripStatus: TripStatus.active,
+        stopOrder: points,
+        busLatitude: 30.05,
+        busLongitude: 31.0,
+        busSpeedMetersPerSecond: 8,
+        busPositionUpdatedAt: DateTime.now(),
+      );
+      expect(eta.nextStopId, 'a');
+      expect(eta.stopsRemaining, 2);
+    });
+
+    test('on a return trip a dropped-off stop counts as completed', () {
+      final path = buildTripPath(
+        stopOrder: const [schoolStopSentinel, 'a', 'b'],
+        studentsById: {
+          'a': _student('a', lat: 30.0, lng: 31.0),
+          'b': _student('b', lat: 30.01, lng: 31.0),
+        },
+        boardedStudentIds: const ['a', 'b'],
+        droppedOffStudentIds: const ['a'],
+        schoolLatitude: 30.05,
+        schoolLongitude: 31.0,
+      );
+
+      final points = toEtaStopPoints(
+        path,
+        direction: TripDirection.returnTrip,
+      );
+      expect(points.map((p) => p.isCompleted), [true, true, false]);
+    });
   });
 
   group('closestPointOnPath', () {

@@ -158,6 +158,76 @@ void main() {
       expect(result.eta.stopsCompleted, 1);
     });
 
+    // Note 5: on a return trip boarding is not progress — every child
+    // boards at the school before the bus moves. The next stop after
+    // everyone has boarded is the first drop-off home, not "every stop
+    // is done".
+    test(
+      'a return trip with everyone boarded still heads for the first '
+      'drop-off',
+      () {
+        final result = computeParentTripEta(
+          tripStatus: TripStatus.active,
+          progress: const TripStopProgress(
+            stopOrder: [schoolStopId, 'student-1'],
+            boardedStudents: {'student-1'},
+          ),
+          student: student,
+          school: school,
+          busPosition: busNearby,
+          now: now,
+          direction: TripDirection.returnTrip,
+        );
+
+        expect(result.eta.nextStopId, 'student-1');
+        expect(result.eta.stopsRemaining, 1);
+        expect(result.eta.hasEta, isTrue);
+        expect(
+          result.eta.unavailableReason,
+          isNot(EtaUnavailableReason.allStopsCompleted),
+        );
+      },
+    );
+
+    test('a dropped-off child on a return trip has no stops left', () {
+      final result = computeParentTripEta(
+        tripStatus: TripStatus.active,
+        progress: const TripStopProgress(
+          stopOrder: [schoolStopId, 'student-1'],
+          boardedStudents: {'student-1'},
+          droppedOffStudents: {'student-1'},
+        ),
+        student: student,
+        school: school,
+        busPosition: busNearby,
+        now: now,
+        direction: TripDirection.returnTrip,
+      );
+
+      expect(result.eta.nextStopId, isNull);
+      expect(result.eta.stopsRemaining, 0);
+      expect(result.eta.unavailableReason, EtaUnavailableReason.allStopsCompleted);
+    });
+
+    test(
+      'a return trip with no order yet still heads home first, not to '
+      'the school it just left',
+      () {
+        final result = computeParentTripEta(
+          tripStatus: TripStatus.active,
+          progress: const TripStopProgress(),
+          student: student,
+          school: school,
+          busPosition: busNearby,
+          now: now,
+          direction: TripDirection.returnTrip,
+        );
+
+        expect(result.eta.nextStopId, 'student-1');
+        expect(result.eta.hasEta, isTrue);
+      },
+    );
+
     test('falls back to pickup-then-school before the order is computed', () {
       final result = computeParentTripEta(
         tripStatus: TripStatus.active,

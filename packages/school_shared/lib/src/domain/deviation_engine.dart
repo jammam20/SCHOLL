@@ -29,12 +29,21 @@ class DeviationEvaluation {
   final bool episodeEnded;
 }
 
+/// Within this distance of any named stop a bus is *at* that stop, not
+/// off-route — a stop's own safe zone (the same 100 m the pickup points
+/// carry). A legitimate stop can sit well off the straight line between
+/// its neighbours (e.g. شارع 9 sits 400 m+ off the drawn route), so the
+/// road the bus drives to reach it must never read as a deviation.
+const stopSafeZoneMeters = 100.0;
+
 /// Expected path = the straight-line corridor connecting every stop in trip
 /// order (there is no separately-stored route polyline in this system —
 /// see SchoolRoute's own doc comment — so the trip's own stop-by-stop
 /// sequence is the closest thing to "the expected route" that actually
 /// exists). A bus further than [toleranceMeters] from every segment of that
-/// corridor is considered off-route.
+/// corridor is considered off-route — unless it is inside the safe zone of
+/// a named stop ([safeZoneMeters]), where it is at a legitimate stop
+/// instead, whatever the corridor says.
 DeviationEvaluation evaluateDeviation({
   required DeviationStatus previousStatus,
   required double previousMaxDeviationMeters,
@@ -42,17 +51,29 @@ DeviationEvaluation evaluateDeviation({
   required double busLongitude,
   required List<TripStopPoint> stopOrder,
   required double toleranceMeters,
+  double safeZoneMeters = stopSafeZoneMeters,
 }) {
   final distance = _distanceToPathMeters(busLatitude, busLongitude, stopOrder);
+
+  // A bus inside a named stop's safe zone is at a legitimate stop, not
+  // off-route — however far that stop sits from the straight corridor
+  // between its neighbours. This check comes first so it also ends an
+  // episode the bus drove into on the road *to* that stop.
+  final atNamedStop = stopOrder.any(
+    (stop) =>
+        _haversine(busLatitude, busLongitude, stop.latitude, stop.longitude) <=
+        safeZoneMeters,
+  );
+  final effectiveDistance = atNamedStop ? 0.0 : distance;
 
   final wasDeviating = previousStatus == DeviationStatus.deviationStarted ||
       previousStatus == DeviationStatus.deviating;
 
-  if (distance <= toleranceMeters) {
+  if (effectiveDistance <= toleranceMeters) {
     if (wasDeviating) {
       return DeviationEvaluation(
         status: DeviationStatus.deviationEnded,
-        distanceMeters: distance,
+        distanceMeters: effectiveDistance,
         maxDeviationMeters: previousMaxDeviationMeters,
         shouldAlert: false,
         episodeEnded: true,
@@ -60,7 +81,7 @@ DeviationEvaluation evaluateDeviation({
     }
     return DeviationEvaluation(
       status: DeviationStatus.normal,
-      distanceMeters: distance,
+      distanceMeters: effectiveDistance,
       maxDeviationMeters: 0,
       shouldAlert: false,
       episodeEnded: false,
@@ -70,7 +91,7 @@ DeviationEvaluation evaluateDeviation({
   if (wasDeviating) {
     return DeviationEvaluation(
       status: DeviationStatus.deviating,
-      distanceMeters: distance,
+      distanceMeters: effectiveDistance,
       maxDeviationMeters: math.max(previousMaxDeviationMeters, distance),
       shouldAlert: false,
       episodeEnded: false,
@@ -79,7 +100,7 @@ DeviationEvaluation evaluateDeviation({
 
   return DeviationEvaluation(
     status: DeviationStatus.deviationStarted,
-    distanceMeters: distance,
+    distanceMeters: effectiveDistance,
     maxDeviationMeters: distance,
     shouldAlert: true,
     episodeEnded: false,

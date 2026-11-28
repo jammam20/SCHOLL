@@ -46,6 +46,7 @@ class LiveTripMap extends StatefulWidget {
     required this.tripId,
     required this.tripStatus,
     required this.student,
+    this.direction = TripDirection.outbound,
     this.height = 300,
     this.fillAvailableSpace = false,
     this.onOpenFullScreen,
@@ -59,6 +60,11 @@ class LiveTripMap extends StatefulWidget {
   /// the trip's own status — this map is also shown while a trip is
   /// starting, paused or in an emergency.
   final TripStatus tripStatus;
+
+  /// Which way the bus is travelling: a return trip heads for this
+  /// child's home, not the school, so the "arriving at … in X min" line
+  /// has to say home.
+  final TripDirection direction;
 
   final Student student;
 
@@ -443,6 +449,7 @@ class _MapSurface extends StatelessWidget {
       distanceToStudent: distanceToStudent,
       tripEta: tripEta,
       hasBusPosition: busPosition != null,
+      busPositionUpdatedAt: busPosition?.updatedAt,
       locationUnavailable: locationUnavailable,
     );
 
@@ -827,6 +834,7 @@ class _MapSurface extends StatelessWidget {
     required double? distanceToStudent,
     required ParentTripEta tripEta,
     required bool hasBusPosition,
+    required DateTime? busPositionUpdatedAt,
     required bool locationUnavailable,
   }) {
     final colors = context.appColors;
@@ -843,34 +851,6 @@ class _MapSurface extends StatelessWidget {
         ).of(context),
       );
     }
-    if (hasBoarded) {
-      final toSchool = tripEta.eta.nextStopId == schoolStopId
-          ? tripEta.eta.etaToNextStop
-          : null;
-      return _MapStatus(
-        color: colors.success,
-        icon: Icons.check_circle_rounded,
-        title: S(
-          '${student.name} is on the bus',
-          '${student.name} في الأتوبيس',
-          fr: '${student.name} est dans le bus',
-          es: '${student.name} está en el autobús',
-        ).of(context),
-        detail: toSchool == null
-            ? null
-            : S(
-                'At school in about ${formatEtaDuration(context, toSchool)}',
-                'هيوصل المدرسة خلال ${formatEtaDuration(context, toSchool)} تقريبًا',
-                fr:
-                    "À l'école dans environ "
-                    '${formatEtaDuration(context, toSchool)}',
-                es:
-                    'En la escuela en aproximadamente '
-                    '${formatEtaDuration(context, toSchool)}',
-              ).of(context),
-      );
-    }
-
     if (widget.tripStatus == TripStatus.emergency) {
       return _MapStatus(
         color: colors.emergency,
@@ -918,6 +898,74 @@ class _MapSurface extends StatelessWidget {
         ).of(context),
       );
     }
+    // A stale fix is judged before anything that quotes an ETA from it
+    // — but after emergency/paused, which outrank it: a paused trip with
+    // a dead feed is paused first and stale second. The home card and
+    // this detail share the one [isPositionStale] verdict, so they can
+    // never disagree about "old or new" again — a boarded child is no
+    // exception, since "on the bus" with a three-minutes-dead feed is
+    // exactly when a parent most needs to be told the signal dropped. A
+    // dropped-off child is already home, so that case returns above and
+    // never reaches this check.
+    if (hasBusPosition && isPositionStale(busPositionUpdatedAt)) {
+      return _MapStatus(
+        color: colors.warning,
+        icon: Icons.gps_off_rounded,
+        title: const S(
+          'Live signal has dropped',
+          'الإشارة المباشرة اتقطعت',
+          fr: 'Le signal en direct a été perdu',
+          es: 'Se perdió la señal en vivo',
+        ).of(context),
+        detail: etaUnavailableText(EtaUnavailableReason.staleGps).of(context),
+      );
+    }
+    if (hasBoarded) {
+      final isReturn = widget.direction == TripDirection.returnTrip;
+      // On the way home the bus is heading for this child's own stop,
+      // not the school — the ETA below is to that stop. Outbound it
+      // really is the school.
+      final toDestination = isReturn
+          ? (tripEta.eta.nextStopId == student.id
+                ? tripEta.eta.etaToNextStop
+                : null)
+          : (tripEta.eta.nextStopId == schoolStopId
+                ? tripEta.eta.etaToNextStop
+                : null);
+      return _MapStatus(
+        color: colors.success,
+        icon: Icons.check_circle_rounded,
+        title: S(
+          '${student.name} is on the bus',
+          '${student.name} في الأتوبيس',
+          fr: '${student.name} est dans le bus',
+          es: '${student.name} está en el autobús',
+        ).of(context),
+        detail: toDestination == null
+            ? null
+            : isReturn
+            ? S(
+                'At home in about ${formatEtaDuration(context, toDestination)}',
+                'هيوصل البيت خلال ${formatEtaDuration(context, toDestination)} تقريبًا',
+                fr:
+                    'À la maison dans environ '
+                    '${formatEtaDuration(context, toDestination)}',
+                es:
+                    'En casa en aproximadamente '
+                    '${formatEtaDuration(context, toDestination)}',
+              ).of(context)
+            : S(
+                'At school in about ${formatEtaDuration(context, toDestination)}',
+                'هيوصل المدرسة خلال ${formatEtaDuration(context, toDestination)} تقريبًا',
+                fr:
+                    "À l'école dans environ "
+                    '${formatEtaDuration(context, toDestination)}',
+                es:
+                    'En la escuela en aproximadamente '
+                    '${formatEtaDuration(context, toDestination)}',
+              ).of(context),
+      );
+    }
 
     if (!hasBusPosition) {
       return _MapStatus(
@@ -950,20 +998,6 @@ class _MapSurface extends StatelessWidget {
                 fr: "Le chauffeur n'a pas encore commencé à diffuser.",
                 es: 'El conductor aún no ha comenzado a transmitir.',
               ).of(context),
-      );
-    }
-
-    if (tripEta.eta.unavailableReason == EtaUnavailableReason.staleGps) {
-      return _MapStatus(
-        color: colors.warning,
-        icon: Icons.gps_off_rounded,
-        title: const S(
-          'Live signal has dropped',
-          'الإشارة المباشرة اتقطعت',
-          fr: 'Le signal en direct a été perdu',
-          es: 'Se perdió la señal en vivo',
-        ).of(context),
-        detail: etaUnavailableText(EtaUnavailableReason.staleGps).of(context),
       );
     }
 
